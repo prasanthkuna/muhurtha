@@ -36,6 +36,7 @@ import { natalGrahas } from "./grahas.ts";
 import { moonSiderealLongitudeDeg, siderealMetaFromNameOrMoon } from "./ephemeris.ts";
 import { birthCertainty } from "./birth_certainty.ts";
 import { type Stage, isStage, stageInsight } from "./bond_stage.ts";
+import { assertNoFamilyDates, familyOutlook, memberTiming, parentChildMatch } from "./family.ts";
 import { type CalDay, type CalPlace, type Purpose, PURPOSES, purposeMonth, coupleDayType, dayFacts, monthDays, moonDates, scoreDay, yearMonths } from "./calendar.ts";
 import { costUsd, createResponse, modelForAttempt, providerOf, readingModel, type ResponseObject, retrieveResponse } from "./openai_responses.ts";
 import { sendOneOffToProfile } from "./push.ts";
@@ -615,7 +616,7 @@ export const BOND_ACTIONS = new Set([
   "bond_status", "match_quick", "partner_add", "partner_invite_create", "partner_invite_accept", "partner_unlink",
   "match_get", "bond_month_get", "bond_action_done", "calendar_month_get", "calendar_year_get", "birth_context_get",
   "calendar_purpose_get", "bond_stage_get", "bond_stage_set", "bond_insight", "bond_partners_list", "bond_partner_save",
-  "bond_partner_delete",
+  "bond_partner_delete", "family_get",
 ]);
 
 const proRequired = (code = "pro_required_bond") => new BondError(code, "This is a Pro thing.", 403);
@@ -721,6 +722,36 @@ export async function handleBondAction(
     const { error } = await admin.from("bond_saved_partners").delete().eq("id", String(body.id ?? "")).eq("profile_id", profileId);
     if (error) throw error;
     return { ok: true };
+  }
+
+  if (action === "family_get") {
+    // Family: phase themes (no dates for conception/pregnancy/birth), family chapters and timings,
+    // parent–child match. Engine-only; no birth dates leave the server.
+    const bi = await ownBirth(admin, profileId);
+    if (!bi) throw new BondError("birth_required", "Add your birth details first", 409);
+    const me = personFrom(bi, "", base);
+    const now = new Date();
+    const outlook = assertNoFamilyDates(familyOutlook(deps.segmentsFor(bi, base.zone), now));
+    const { data: charts } = await admin.from("chart_profiles").select("id, label, birth_input_id").eq("owner_profile_id", profileId).limit(12);
+    const rows = (charts ?? []) as { id: string; label: string | null; birth_input_id: string }[];
+    const members = [];
+    for (const r of rows) {
+      const cbi = await birthById(admin, r.birth_input_id);
+      if (!cbi?.date_of_birth) continue;
+      const p = personFrom(cbi, "", base);
+      const age = Math.floor(DateTime.fromISO(today).diff(DateTime.fromISO(String(cbi.date_of_birth).slice(0, 10)), "years").years);
+      const cal = calendarDayForBirth(cbi, prof, today);
+      members.push({
+        id: r.id,
+        label: firstName(r.label, ""),
+        child: age < 18,
+        approximate: p.starApprox,
+        timing: memberTiming(deps.segmentsFor(cbi, base.zone), now),
+        today_tone: cal?.tone ?? null,
+        match: age < 18 ? parentChildMatch(me.star, p.star, me.starApprox || p.starApprox) : null,
+      });
+    }
+    return { outlook, members, approximate: me.starApprox, version: "fam-1" };
   }
 
   if (action === "calendar_purpose_get") {

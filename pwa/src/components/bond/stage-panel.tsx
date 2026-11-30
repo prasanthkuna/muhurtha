@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useLocale } from "@/context/locale-context";
 import { bondPost, shortDate, type Band } from "@/lib/bond";
@@ -119,6 +120,9 @@ export function StageInsightCard({ stage, source }: { stage: Stage | null; sourc
           {ins.timing.dates.length ? ins.timing.dates.map((d) => shortDate(d, locale)).join(" · ") : t("bstage.t.none")}
         </p>
       </div>
+      {ins.stage === "married" || ins.stage === "planning_marriage" ? (
+        <Link href="/family" className="inline-block text-sm font-semibold text-gold-text underline-offset-4 hover:underline" data-testid="bond-family-link">{t("fam.open")} →</Link>
+      ) : null}
       <p className="text-[11px] text-ink-tertiary">{t("bstage.noTime")}{ins.approximate ? ` ${t("bond.approx")}` : ""}</p>
     </section>
   );

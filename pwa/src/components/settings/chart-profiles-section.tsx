@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Lock, Plus, Trash2, Users } from "@/components/celestial/muh-icon";
 import { usePaywall } from "@/context/paywall-context";
@@ -126,6 +127,7 @@ export function ChartProfilesSection() {
         <h2 className="text-sm font-semibold text-gold-text">{t("chart.sectionTitle")}</h2>
       </div>
       <p className="text-sm text-ink-secondary">{t("chart.sectionHint")}</p>
+      <Link href="/family" className="inline-block text-sm font-semibold text-gold-text underline-offset-4 hover:underline" data-testid="open-family">{t("fam.open")} →</Link>
 
       <button
         type="button"

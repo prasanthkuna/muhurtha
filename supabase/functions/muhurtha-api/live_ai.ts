@@ -8,6 +8,7 @@
  * in the engine's allowed set, or a clock time, is withheld BEFORE the user sees it (never a
  * silent edit of text already on screen). Pure module (no Deno APIs beyond types).
  */
+import { FAMILY_PROMPT_RULE, familyTimingProblem } from "./family.ts";
 import { type BirthCertainty, candidateStars, certaintyPromptLine } from "./birth_certainty.ts";
 import { DATE_RULE, polishVoice, VOICE_BLOCK, type VoiceLocale } from "./voice.ts";
 import type { V2Facts } from "./reading_v2.ts";
@@ -224,6 +225,7 @@ export function liveSystem(locale: LiveLocale, extra: string[] = []): string {
     "Facts: use ONLY the CHART CARD and CONTEXT. Never invent planets, dashas, stars, dates, months, years or times. Never write clock times (the app shows them). Name a date only if the card lists it (days, verdicts.this_week, verdicts.rest_of_month), written like '19 Nov'; otherwise say 'today', 'tomorrow', a weekday, or the chapter's month-year. Pick suggested_date from its list.",
     "The day verdict is the engine's (card days[].verdict / verdicts.today_verdict: supportive, mixed or rest). Never call a mixed or rest day good for big starts, and never contradict it. For 'which day / this week / this month' questions, answer with verdicts.this_week or verdicts.rest_of_month best_days and say which to keep light. Tie the answer to the current chapter (title, chapter_areas, chapter_action) when the question is about life, work, money or plans.",
     "Traditional timing is one perspective, never a verdict. No fear, no doom, no curses, no guarantees. Never tell anyone to quit a job, start/stop/change medical treatment, try for or end a pregnancy, gamble, file or settle legal matters, or make a major financial decision. For those, give a timing-only view and suggest real-world checks (doctor, lawyer, adviser, savings plan).",
+    FAMILY_PROMPT_RULE,
     "Remedies are free and simple (a habit, a prayer, kindness); never gemstones, paid pujas or purchases.",
     "remember: up to 2 short facts the USER explicitly said about themselves in this message (job, goal, family, upcoming event), written in the user's language; empty when none. Never guess.",
     ...extra,
@@ -411,6 +413,7 @@ export function alienScript(s: string, locale: LiveLocale): boolean {
 }
 
 export function sentenceProblem(s: string, allowed: GuardAllowed, sensitive: boolean): GuardHit["kind"] | null {
+  if (familyTimingProblem(s)) return "safety";
   if (CLOCK_RE.test(s)) return "time";
   if (ISO_RE.test(s)) return "iso";
   for (const m of s.matchAll(DAY_MONTH_RE)) {
