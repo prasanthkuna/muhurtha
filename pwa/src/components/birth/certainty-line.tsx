@@ -24,20 +24,25 @@ export function certaintyText(c: Certainty, t: (k: string) => string, locale: Pa
  */
 export function CertaintyLine({ certainty, always = false, className = "" }: { certainty?: Certainty | null; always?: boolean; className?: string }) {
   const { t, locale } = useLocale();
-  const { userId } = useAppData();
-  const [c, setC] = useState<Certainty | null>(certainty ?? cachedBirthContext(userId)?.certainty ?? null);
+  const { userId, activeChartProfileId, chartProfiles } = useAppData();
+  // A family chart in view: its own birth details, not the owner's.
+  const chartBi = activeChartProfileId ? chartProfiles?.find((p) => p.id === activeChartProfileId)?.birthInputId : undefined;
+  // A screen that passes its own certainty (Calendar: always the owner's month) wins.
+  const useOwn = certainty !== undefined;
+  const [c, setC] = useState<Certainty | null>(useOwn ? certainty ?? null : cachedBirthContext(userId, chartBi)?.certainty ?? null);
   useEffect(() => {
-    if (certainty !== undefined) {
-      setC(certainty);
+    if (useOwn) {
+      setC(certainty ?? null);
       return;
     }
     if (!userId) return;
     let alive = true;
-    fetchBirthContext(userId).then((r) => alive && setC(r.certainty)).catch(() => {});
+    setC(cachedBirthContext(userId, chartBi)?.certainty ?? null);
+    fetchBirthContext(userId, chartBi).then((r) => alive && setC(r.certainty)).catch(() => {});
     return () => {
       alive = false;
     };
-  }, [certainty, userId]);
+  }, [certainty, userId, chartBi, useOwn]);
   if (!c) return null;
   if (!always && c.star_status === "confirmed" && c.time === "exact") return null;
   return (
