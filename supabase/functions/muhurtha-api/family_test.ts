@@ -9,6 +9,9 @@ Deno.test("family outlook: three phase themes, never a date; validator catches p
   assertNoFamilyDates(ph);
   assert(!/\d/.test(JSON.stringify(ph)), "no digits at all in the outlook payload");
   assertThrows(() => assertNoFamilyDates([{ slot: "now", lord: "Jupiter", theme: "2027" }]));
+  assertThrows(() => assertNoFamilyDates([{ slot: "now", lord: "Jupiter", theme: "march" }]));
+  // Every lord name passes (Mars must not look like a month).
+  for (const lord of ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"]) assertNoFamilyDates([{ slot: "now", lord, theme: "rest_inner" }]);
   for (const bad of [
     "You may conceive in March 2027.",
     "Pregnancy is likely during the Jupiter period.",

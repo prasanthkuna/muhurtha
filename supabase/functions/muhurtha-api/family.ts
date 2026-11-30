@@ -34,7 +34,7 @@ export function familyOutlook(segments: MdSegment[], now: Date): FamilyPhase[] {
   return ads.slice(i, i + 3).map((a, k) => ({ slot: slots[k], lord: a.adLord, theme: LORD_THEME[a.adLord] ?? "patient_building" }));
 }
 
-const DATEISH = /\b(19|20)\d{2}\b|\d{4}-\d{2}|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i;
+const DATEISH = /\d|\b(january|february|march|april|may|june|july|august|september|october|november|december)\b/i;
 /** Runtime + test guard: the family-planning payload must never carry a date-like value. */
 export function assertNoFamilyDates(phases: FamilyPhase[]): FamilyPhase[] {
   for (const p of phases) for (const v of Object.values(p)) if (DATEISH.test(String(v))) throw new Error("family outlook must not carry dates");
