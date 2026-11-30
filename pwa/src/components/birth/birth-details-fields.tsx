@@ -14,11 +14,29 @@ export type BirthDetailsValues = {
   dateOfBirth: string;
   birthPlace: ResolvedPlace | null;
   currentPlace: ResolvedPlace | null;
-  timeMode: "bucket" | "exact";
+  /** "" until the user picks: a rough window, an exact time, or "Don't know my time". */
+  timeMode: "" | "bucket" | "exact" | "unknown";
   timeBucket: string;
   exactTime: string;
   janmaNakshatra: string;
 };
+
+export type BirthTimeMode = BirthDetailsValues["timeMode"];
+
+/** The message key to show when the birth-time choice is incomplete, else null. */
+export function birthTimeError(v: Pick<BirthDetailsValues, "timeMode" | "timeBucket" | "exactTime">): string | null {
+  if (v.timeMode === "exact") return v.exactTime ? null : "onboarding.exactRequired";
+  if (v.timeMode === "bucket") return v.timeBucket && v.timeBucket !== "unknown" ? null : "onboarding.timeRequired";
+  if (v.timeMode === "unknown") return null;
+  return "onboarding.timeRequired";
+}
+
+/** What to store as time_bucket: the window, "unknown" for Don't know, null for an exact time. */
+export function birthTimeBucket(v: Pick<BirthDetailsValues, "timeMode" | "timeBucket">): string | null {
+  if (v.timeMode === "bucket") return v.timeBucket || null;
+  if (v.timeMode === "unknown") return "unknown";
+  return null;
+}
 
 export function BirthDetailsFields({
   values,
@@ -105,23 +123,35 @@ export function BirthDetailsFields({
         <span className="text-xs font-medium text-ink-tertiary">{t("onboarding.birthTime")}</span>
         <MuhSegment
           value={values.timeMode}
-          onChange={(id) => onChange({ timeMode: id as "bucket" | "exact" })}
+          onChange={(id) => onChange({ timeMode: id as BirthTimeMode })}
           options={[
             { id: "bucket", label: t("onboarding.timeWindow") },
             { id: "exact", label: t("onboarding.exactTime") },
+            { id: "unknown", label: t("onboarding.dontKnow") },
           ]}
         />
         {values.timeMode === "bucket" ? (
-          <MuhSelect value={values.timeBucket} onChange={(e) => onChange({ timeBucket: e.target.value })}>
+          <MuhSelect
+            aria-label={t("onboarding.pickWindow")}
+            value={values.timeBucket === "unknown" ? "" : values.timeBucket}
+            onChange={(e) => onChange({ timeBucket: e.target.value })}
+          >
+            <option value="" disabled>
+              {t("onboarding.pickWindow")}
+            </option>
             {TIME_BUCKETS.filter((b) => b.value !== "unknown").map((b) => (
               <option key={b.value} value={b.value}>
                 {t(b.key)}
               </option>
             ))}
           </MuhSelect>
-        ) : (
+        ) : values.timeMode === "exact" ? (
           <MuhInput type="time" value={values.exactTime} onChange={(e) => onChange({ exactTime: e.target.value })} />
-        )}
+        ) : values.timeMode === "unknown" ? (
+          <p className="text-xs leading-relaxed text-ink-secondary" data-testid="time-unknown-note">
+            {t("onboarding.unknownNote")}
+          </p>
+        ) : null}
       </div>
 
       <MuhField label={t("onboarding.nakshatra")} htmlFor="birth-nak">

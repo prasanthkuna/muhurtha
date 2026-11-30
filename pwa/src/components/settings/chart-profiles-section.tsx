@@ -5,6 +5,8 @@ import { Lock, Plus, Trash2, Users } from "@/components/celestial/muh-icon";
 import { usePaywall } from "@/context/paywall-context";
 import {
   BirthDetailsFields,
+  birthTimeBucket,
+  birthTimeError,
   type BirthDetailsValues,
 } from "@/components/birth/birth-details-fields";
 import { PrimaryButton } from "@/components/editorial/primary-button";
@@ -18,8 +20,8 @@ const emptyPartner: BirthDetailsValues = {
   dateOfBirth: "",
   birthPlace: null,
   currentPlace: null,
-  timeMode: "bucket",
-  timeBucket: "morning",
+  timeMode: "",
+  timeBucket: "",
   exactTime: "",
   janmaNakshatra: "",
 };
@@ -69,8 +71,9 @@ export function ChartProfilesSection() {
       setMsg(t("chart.incomplete"));
       return;
     }
-    if (values.timeMode === "exact" && !values.exactTime) {
-      setMsg(t("onboarding.exactRequired"));
+    const timeErr = birthTimeError(values);
+    if (timeErr) {
+      setMsg(t(timeErr));
       return;
     }
 
@@ -81,7 +84,7 @@ export function ChartProfilesSection() {
         values.timeMode === "exact" && values.exactTime
           ? `${values.exactTime.split(":")[0].padStart(2, "0")}:${values.exactTime.split(":")[1].padStart(2, "0")}:00`
           : null;
-      const bucket = values.timeMode === "bucket" ? values.timeBucket : null;
+      const bucket = birthTimeBucket(values);
       const birthInputMode = resolveBirthInputMode({
         exactBirthTime: exactDb,
         timeBucket: bucket,

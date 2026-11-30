@@ -247,7 +247,9 @@ function requireProfile(prof: ProfRow | null, action: string): ProfRow {
 
 export function resolveEngineMode(bi: BioRow): string {
   const hasExact = bi.exact_birth_time != null;
-  const hasBucket = bi.time_bucket != null;
+  // "unknown" is the explicit "Don't know my time" answer: same as no window (date-only path,
+  // or the star when known); the range estimate then samples the whole day.
+  const hasBucket = bi.time_bucket != null && bi.time_bucket !== "" && bi.time_bucket !== "unknown";
   const hasNak = bi.janma_nakshatra != null && bi.janma_nakshatra.length > 0;
   if (hasExact) return "full_chart";
   if (hasBucket && hasNak) return "strong_phase";

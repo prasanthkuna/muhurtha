@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { BirthDetailsFields, type BirthDetailsValues } from "@/components/birth/birth-details-fields";
+import { BirthDetailsFields, birthTimeBucket, birthTimeError, type BirthDetailsValues } from "@/components/birth/birth-details-fields";
 import { MuhSegment } from "@/components/ui/form-fields";
 import { useLocale } from "@/context/locale-context";
 import { bondPost } from "@/lib/bond";
@@ -22,8 +22,8 @@ export function PartnerForm({ initial, replace, onSaved, onProRequired, onCancel
     dateOfBirth: "",
     birthPlace: null,
     currentPlace: null,
-    timeMode: "bucket",
-    timeBucket: "morning",
+    timeMode: "",
+    timeBucket: "",
     exactTime: "",
     janmaNakshatra: "",
     ...initial,
@@ -38,6 +38,11 @@ export function PartnerForm({ initial, replace, onSaved, onProRequired, onCancel
       setMsg(t("bond.add.incomplete"));
       return;
     }
+    const timeErr = birthTimeError(values);
+    if (timeErr) {
+      setMsg(t(timeErr));
+      return;
+    }
     if (!consent) {
       setMsg(t("bond.add.consentNeeded"));
       return;
@@ -45,7 +50,7 @@ export function PartnerForm({ initial, replace, onSaved, onProRequired, onCancel
     const exact = values.timeMode === "exact" && values.exactTime
       ? `${values.exactTime.split(":")[0].padStart(2, "0")}:${values.exactTime.split(":")[1].padStart(2, "0")}:00`
       : null;
-    const bucket = values.timeMode === "bucket" ? values.timeBucket : null;
+    const bucket = birthTimeBucket(values);
     setBusy(true);
     setMsg(null);
     try {

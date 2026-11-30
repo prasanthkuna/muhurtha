@@ -6,6 +6,8 @@ import { GrahaMedallion } from "@/components/celestial/lord-medallion";
 import { OrbitBackdrop } from "@/components/celestial/orbit-backdrop";
 import {
   BirthDetailsFields,
+  birthTimeBucket,
+  birthTimeError,
   type BirthDetailsValues,
 } from "@/components/birth/birth-details-fields";
 import { PrimaryButton } from "@/components/editorial/primary-button";
@@ -29,8 +31,8 @@ const emptyValues: BirthDetailsValues = {
   dateOfBirth: "",
   birthPlace: null,
   currentPlace: null,
-  timeMode: "bucket",
-  timeBucket: "morning",
+  timeMode: "",
+  timeBucket: "",
   exactTime: "",
   janmaNakshatra: "",
 };
@@ -57,7 +59,11 @@ export function OnboardingScreen() {
       setValues((v) => ({
         ...v,
         dateOfBirth: v.dateOfBirth || teaser.dob,
-        timeBucket: teaser.timeBucket ?? v.timeBucket,
+        ...(teaser.timeBucket === "unknown"
+          ? { timeMode: "unknown" as const }
+          : teaser.timeBucket
+            ? { timeMode: "bucket" as const, timeBucket: teaser.timeBucket }
+            : {}),
       }));
       setPrefilled(true);
     }
@@ -91,8 +97,9 @@ export function OnboardingScreen() {
       setError(t("onboarding.incomplete"));
       return;
     }
-    if (values.timeMode === "exact" && !values.exactTime) {
-      setError(t("onboarding.exactRequired"));
+    const timeErr = birthTimeError(values);
+    if (timeErr) {
+      setError(t(timeErr));
       return;
     }
 
@@ -110,7 +117,7 @@ export function OnboardingScreen() {
         birthPlace: values.birthPlace,
         currentPlace: values.currentPlace,
         languageCode: locale,
-        timeBucket: values.timeMode === "bucket" ? values.timeBucket : null,
+        timeBucket: birthTimeBucket(values),
         exactBirthTime: values.timeMode === "exact" ? values.exactTime : null,
         janmaNakshatra: values.janmaNakshatra.trim() || null,
       });
