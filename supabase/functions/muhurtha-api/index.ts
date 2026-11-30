@@ -33,7 +33,7 @@ async function runLlmProbe(body: Record<string, unknown>): Promise<Record<string
   return out;
 }
 import { dispatchDuePush, recordPushClick } from "./push.ts";
-import { invitePreview, quickMatch } from "./bond.ts";
+import { invitePreview, pushPlanMoments, quickMatch } from "./bond.ts";
 import { panchangToday, StarInputError, starTeaser } from "./star_public.ts";
 import { ensurePlan, type PlanCode, PRO_PLANS, razorpayConfig } from "./razorpay.ts";
 import type { AppLocale } from "./vedic_labels.ts";
@@ -379,6 +379,7 @@ Deno.serve(async (req) => {
         briefLine: pushBriefLine,
         savedEvents: pushSavedEvents,
         verdict: pushVerdict,
+        planMoments: pushPlanMoments,
       });
       if (result.considered > 0 || result.suppressed > 0) console.log("[push_dispatch]", JSON.stringify(result));
       return new Response(JSON.stringify(result), {

@@ -23,7 +23,11 @@ export type PushKind =
   | "reading_ready"
   | "bond_month_ready"
   | "bond_heads_up"
-  | "saved_event";
+  | "saved_event"
+  | "dasha_change"
+  | "monthly_outlook"
+  | "purpose_opportunity"
+  | "caution_period";
 export type PushPrefs = {
   daily: boolean;
   good: boolean;
@@ -36,6 +40,12 @@ export type PushPrefs = {
   bond: boolean;
   /** Day-before reminder for events the user saved ("Remind me"). */
   events: boolean;
+  /** Monthly outlook on the 1st. */
+  monthly: boolean;
+  /** A favourable day is coming for a purpose the user follows. */
+  purpose: boolean;
+  /** Evening-before note for a quieter (Chandrashtama) stretch. */
+  caution: boolean;
 };
 
 export const DEFAULT_PUSH_PREFS: PushPrefs = {
@@ -48,7 +58,14 @@ export const DEFAULT_PUSH_PREFS: PushPrefs = {
   weekly: false,
   bond: true,
   events: true,
+  monthly: true,
+  purpose: true,
+  caution: true,
 };
+// Lighter by default: the morning brief already carries the day's best window, so the separate
+// good-window and Rahu alerts are opt-in for new subscriptions (stored prefs always win).
+DEFAULT_PUSH_PREFS.good = false;
+DEFAULT_PUSH_PREFS.rahu = false;
 
 /** AI line for the morning brief (daily context summary; engine.ts injects it). Times stay engine-owned. */
 export type BriefLineFn = (
@@ -88,7 +105,7 @@ export type ChartMomentsFn = (
   prefs: { chapter: boolean; child: boolean; friends: boolean },
   goodWindowText: string,
 ) => Promise<
-  { key: string; kind: "chapter_change" | "child_milestone" | "friend_birthday"; title: string; body: string; url: string; image: string }[]
+  { key: string; kind: "chapter_change" | "child_milestone" | "friend_birthday" | "dasha_change"; title: string; body: string; url: string; image: string }[]
 >;
 
 /** Bond heads-up for tomorrow (engine.ts / bond.ts, injected like chart moments). */
@@ -100,6 +117,21 @@ export type BondMomentsFn = (
   locale: string | null,
 ) => Promise<{ key: string; title: string; body: string; url: string }[]>;
 const BOND_LOCAL = "19:30";
+
+/**
+ * Plan moments (bond.ts, injected): monthly outlook on the 1st, purpose opportunities and the
+ * evening-before caution note. `at` is a local HH:mm slot. Deterministic engine data, no LLM.
+ */
+export type PlanMoment = { key: string; kind: "monthly_outlook" | "purpose_opportunity" | "caution_period"; at: string; title: string; body: string; url: string };
+export type PlanMomentsFn = (
+  admin: SupabaseClient,
+  profileId: string,
+  tz: string,
+  dateStr: string,
+  locale: PushLocale,
+  prefs: { monthly: boolean; purpose: boolean; caution: boolean },
+) => Promise<PlanMoment[]>;
+export const PLAN_SLOTS = ["09:30", "19:00"] as const;
 
 // Spam-safety rules (Chrome's on-device classifier and plain good manners):
 /** No scheduled alert in the first hour after someone turns notifications on. */
@@ -127,6 +159,10 @@ const KIND_PRIORITY: Record<PushKind, number> = {
   bond_month_ready: 0,
   bond_heads_up: 3,
   saved_event: 2,
+  dasha_change: 2,
+  monthly_outlook: 3,
+  purpose_opportunity: 3,
+  caution_period: 4,
 };
 const DAILY_BRIEF_LOCAL = "06:45";
 const LEAD_MINUTES = 10;
@@ -502,6 +538,9 @@ export function normalizePrefs(raw: unknown): PushPrefs {
     weekly: flag("weekly"),
     bond: flag("bond"),
     events: flag("events"),
+    monthly: flag("monthly"),
+    purpose: flag("purpose"),
+    caution: flag("caution"),
   };
 }
 
@@ -726,6 +765,12 @@ const EVENT_COPY: Record<PushLocale, { title: (t: string) => string; body: (when
   },
 };
 
+const EVENT7_COPY: Record<PushLocale, { title: (t: string) => string; body: string }> = {
+  en: { title: (t) => `In a week: ${t}`.slice(0, 60), body: "Your saved date is a week away. A good time to start getting ready." },
+  te: { title: (t) => `వారంలో: ${t}`.slice(0, 60), body: "మీరు సేవ్ చేసిన తేదీకి ఇంకో వారం ఉంది. ఏర్పాట్లు మొదలుపెట్టడానికి మంచి సమయం." },
+  hi: { title: (t) => `एक हफ़्ते में: ${t}`.slice(0, 60), body: "आपकी सेव की गई तारीख एक हफ़्ते दूर है। तैयारी शुरू करने का अच्छा समय।" },
+};
+
 /** SW reports a tap on a notification (or one of its actions). Best effort, first tap wins. */
 export async function recordPushClick(admin: SupabaseClient, sid: string, nid: string, action: string): Promise<boolean> {
   if (!/^[0-9a-f-]{36}$/i.test(sid) || !nid || nid.length > 160) return false;
@@ -741,7 +786,7 @@ export async function dispatchDuePush(
   nowMs = Date.now(),
   chartMoments?: ChartMomentsFn,
   bondMoments?: BondMomentsFn,
-  extras: { briefLine?: BriefLineFn; savedEvents?: SavedEventsFn; verdict?: VerdictFn } = {},
+  extras: { briefLine?: BriefLineFn; savedEvents?: SavedEventsFn; verdict?: VerdictFn; planMoments?: PlanMomentsFn } = {},
 ) {
   const { data, error } = await admin
     .from("push_subscriptions")
@@ -821,6 +866,57 @@ export async function dispatchDuePush(
             actions: [{ action: "open", title: c.openTiming, url: `/calendar?date=${ev.event_date}&src=push_event` }],
           },
         });
+      }
+    }
+
+    // Saved date, a week ahead (the day-before reminder is above).
+    if (extras.savedEvents && prefs.events && isDue(eventAt)) {
+      const inWeek = DateTime.fromISO(dateStr, { zone: tz }).plus({ days: 7 }).toISODate()!;
+      const evs = await extras.savedEvents(admin, sub.profile_id, inWeek).catch(() => []);
+      for (const ev of evs.slice(0, 1)) {
+        const url = `/calendar?date=${ev.event_date}&src=push_event7`;
+        due.push({
+          key: `event7:${ev.id}:${ev.event_date}`,
+          at: eventAt,
+          urgency: "normal",
+          ttl: 6 * 60 * 60,
+          payload: {
+            ...basePayload("saved_event", l, `muh-event7-${ev.id}`),
+            renotify: false,
+            title: EVENT7_COPY[l].title(ev.title),
+            body: EVENT7_COPY[l].body,
+            image: "/notifications/good.png",
+            url,
+            actions: [{ action: "open", title: COPY[l].openTiming, url }],
+          },
+        });
+      }
+    }
+
+    if (extras.planMoments && (prefs.monthly || prefs.purpose || prefs.caution)) {
+      const slot = PLAN_SLOTS.find((s) => isDue(DateTime.fromISO(`${dateStr}T${s}`, { zone: tz }).toMillis()));
+      if (slot) {
+        const ms = await extras.planMoments(admin, sub.profile_id, tz, dateStr, l, prefs).catch((e) => {
+          console.warn("[push_dispatch] plan moments failed", e instanceof Error ? e.message : e);
+          return [] as PlanMoment[];
+        });
+        for (const m of ms.filter((x) => x.at === slot)) {
+          due.push({
+            key: m.key,
+            at: DateTime.fromISO(`${dateStr}T${slot}`, { zone: tz }).toMillis(),
+            urgency: "normal",
+            ttl: 6 * 60 * 60,
+            payload: {
+              ...basePayload(m.kind, l, `muh-${m.kind}-${dateStr}`),
+              renotify: false,
+              title: m.title,
+              body: m.body,
+              image: m.kind === "caution_period" ? "/notifications/daily.png" : "/notifications/good.png",
+              url: m.url,
+              actions: [{ action: "open", title: COPY[l].openTiming, url: m.url }],
+            },
+          });
+        }
       }
     }
 

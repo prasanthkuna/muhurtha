@@ -7068,7 +7068,7 @@ async function handlePushAction(
 // Chart moments for Web Push (called by push.ts via index.ts, once per day slot).
 // ---------------------------------------------------------------------------
 
-export type ChartMomentKind = "chapter_change" | "child_milestone" | "friend_birthday";
+export type ChartMomentKind = "chapter_change" | "child_milestone" | "friend_birthday" | "dasha_change";
 export type ChartMoment = {
   key: string;
   kind: ChartMomentKind;
@@ -7093,6 +7093,10 @@ const CHILD_MILESTONES: {
 
 const MOMENT_COPY: Record<AppLocale, {
   chapterSoonTitle: (who: string, lord: string) => string;
+  chapterMonthTitle: (who: string, lord: string) => string;
+  chapterMonthBody: (date: string, lord: string) => string;
+  adTitle: (lord: string) => string;
+  adBody: (date: string, md: string, lord: string, approx: boolean) => string;
   chapterSoonBody: (date: string, lord: string) => string;
   chapterTodayTitle: (who: string, lord: string) => string;
   chapterTodayBody: (lord: string) => string;
@@ -7105,6 +7109,10 @@ const MOMENT_COPY: Record<AppLocale, {
 }> = {
   en: {
     chapterSoonTitle: (who, lord) => who ? `${who}'s ${lord} chapter begins next week` : `Your ${lord} chapter begins next week`,
+    chapterMonthTitle: (who, lord) => who ? `${who}'s ${lord} chapter is a month away` : `Your ${lord} chapter is a month away`,
+    chapterMonthBody: (date, lord) => `A new ${lord} chapter begins around ${date}. There's time to read about it and plan calmly.`,
+    adTitle: (lord) => `A new ${lord} sub-period begins next week`,
+    adBody: (date, md, lord, approx) => `${approx ? "Around" : "From"} ${date}, ${lord} colours your ${md} chapter. Your Life page shows what shifts.`,
     chapterSoonBody: (date, lord) => `A new ${lord} chapter starts on ${date}. See what it brings and plan your first steps.`,
     chapterTodayTitle: (who, lord) => who ? `${who}'s ${lord} chapter begins today` : `Your ${lord} chapter starts today ✨`,
     chapterTodayBody: (lord) => `The ${lord} chapter starts today. Your Life page has what it's about.`,
@@ -7117,6 +7125,10 @@ const MOMENT_COPY: Record<AppLocale, {
   },
   te: {
     chapterSoonTitle: (who, lord) => who ? `${who}కి వచ్చే వారం ${lord} దశ స్టార్ట్` : `వచ్చే వారం మీ ${lord} దశ స్టార్ట్`,
+    chapterMonthTitle: (who, lord) => who ? `${who}కి ఇంకో నెలలో ${lord} దశ` : `ఇంకో నెలలో మీ ${lord} దశ`,
+    chapterMonthBody: (date, lord) => `${date} ప్రాంతంలో కొత్త ${lord} దశ మొదలవుతుంది. ప్రశాంతంగా చదివి ప్లాన్ చేసుకోవడానికి సమయం ఉంది.`,
+    adTitle: (lord) => `వచ్చే వారం కొత్త ${lord} అంతర్దశ`,
+    adBody: (date, md, lord, approx) => `${date} ${approx ? "ప్రాంతం నుంచి" : "నుంచి"} మీ ${md} దశలో ${lord} అంతర్దశ. ఏం మారుతుందో లైఫ్ పేజీలో చూడండి.`,
     chapterSoonBody: (date, lord) => `${date} నుంచి కొత్త ${lord} దశ. ఏం తెస్తుందో చదివి, మొదటి స్టెప్స్ ప్లాన్ చేసుకోండి.`,
     chapterTodayTitle: (who, lord) => who ? `ఈరోజు ${who}కి ${lord} దశ స్టార్ట్` : `ఈరోజు మీ ${lord} దశ స్టార్ట్ ✨`,
     chapterTodayBody: (lord) => `${lord} దశ ఈరోజే స్టార్ట్. ఈ చాప్టర్ వివరాలు లైఫ్ పేజీలో ఉన్నాయి.`,
@@ -7129,6 +7141,10 @@ const MOMENT_COPY: Record<AppLocale, {
   },
   hi: {
     chapterSoonTitle: (who, lord) => who ? `${who} की ${lord} दशा अगले हफ़्ते शुरू` : `आपकी ${lord} दशा अगले हफ़्ते शुरू`,
+    chapterMonthTitle: (who, lord) => who ? `${who} की ${lord} दशा एक महीने में` : `आपकी ${lord} दशा एक महीने में`,
+    chapterMonthBody: (date, lord) => `${date} के आसपास नई ${lord} दशा शुरू होगी। आराम से पढ़कर योजना बनाने का समय है।`,
+    adTitle: (lord) => `अगले हफ़्ते नई ${lord} अंतर्दशा`,
+    adBody: (date, md, lord, approx) => `${date} ${approx ? "के आसपास" : "से"} आपकी ${md} दशा में ${lord} अंतर्दशा। क्या बदलता है, जीवन पेज पर देखें।`,
     chapterSoonBody: (date, lord) => `${date} से नया ${lord} काल। पढ़ें यह क्या लाता है और पहले कदम तय करें।`,
     chapterTodayTitle: (who, lord) => who ? `${who} की ${lord} दशा आज से` : `आपकी ${lord} दशा आज से`,
     chapterTodayBody: (lord) => `${lord} काल आज शुरू होता है। इस अध्याय की बातें जीवन पेज पर हैं।`,
@@ -7202,22 +7218,41 @@ export async function pushChartMoments(
 
     if (allowChapter) {
       try {
-        const { segments } = computeTimeline(s.bi, ownerTimezone);
+        const { segments, estimate } = computeTimeline(s.bi, ownerTimezone);
         for (const seg of segments) {
           const start = DateTime.fromJSDate(seg.start, { zone: ownerTimezone }).startOf("day");
           const daysTo = Math.round(start.diff(today, "days").days);
-          if (daysTo !== 7 && daysTo !== 0) continue;
+          if (daysTo !== 30 && daysTo !== 7 && daysTo !== 0) continue;
           if (seg.start.getTime() <= dob.toMillis() + 86400_000) continue; // birth segment
           const lord = planetLabel(seg.lord, loc);
           const startIso = start.toISODate() ?? dateStr;
+          const sd = shortDateLocalized(startIso, loc);
           out.push({
-            key: `chapter:${s.bi.id}:${startIso}:${daysTo === 0 ? "day" : "pre"}`,
+            key: `chapter:${s.bi.id}:${startIso}:${daysTo === 0 ? "day" : daysTo === 30 ? "pre30" : "pre"}`,
             kind: "chapter_change",
-            title: daysTo === 0 ? c.chapterTodayTitle(s.label, lord) : c.chapterSoonTitle(s.label, lord),
-            body: daysTo === 0 ? c.chapterTodayBody(lord) : c.chapterSoonBody(shortDateLocalized(startIso, loc), lord),
+            title: daysTo === 0 ? c.chapterTodayTitle(s.label, lord) : daysTo === 30 ? c.chapterMonthTitle(s.label, lord) : c.chapterSoonTitle(s.label, lord),
+            body: daysTo === 0 ? c.chapterTodayBody(lord) : daysTo === 30 ? c.chapterMonthBody(sd, lord) : c.chapterSoonBody(sd, lord),
             url: `/life?${chartQ}&src=push_chapter`,
             image: "/notifications/chart.png",
           });
+        }
+        // Dasha change (sub-period), own chart only, a week ahead.
+        if (s.chartId == null) {
+          const nowMd = segments.find((m) => m.start.getTime() <= today.plus({ days: 7 }).toMillis() && m.end.getTime() > today.plus({ days: 7 }).toMillis());
+          for (const ad of nowMd ? antardashasInMahadasha(nowMd) : []) {
+            const start = DateTime.fromJSDate(ad.start, { zone: ownerTimezone }).startOf("day");
+            if (Math.round(start.diff(today, "days").days) !== 7) continue;
+            if (ad.adLord === ad.mdLord) continue; // the chapter alert already covers it
+            const startIso = start.toISODate() ?? dateStr;
+            out.push({
+              key: `dasha:${s.bi.id}:${startIso}`,
+              kind: "dasha_change",
+              title: c.adTitle(planetLabel(ad.adLord, loc)),
+              body: c.adBody(shortDateLocalized(startIso, loc), planetLabel(ad.mdLord, loc), planetLabel(ad.adLord, loc), !!estimate),
+              url: `/life?${chartQ}&src=push_dasha`,
+              image: "/notifications/chart.png",
+            });
+          }
         }
       } catch (_e) {
         // No nakshatra / timeline for this chart; skip.

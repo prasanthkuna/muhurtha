@@ -30,17 +30,24 @@ export type PushPrefs = {
   bond: boolean;
   /** Day-before reminder for saved plans. */
   events: boolean;
+  monthly: boolean;
+  purpose: boolean;
+  caution: boolean;
 };
 export const DEFAULT_PREFS: PushPrefs = {
   daily: true,
-  good: true,
-  rahu: true,
+  // The morning brief carries the day's best window; separate good/Rahu alerts are opt-in.
+  good: false,
+  rahu: false,
   chapter: true,
   child: true,
   friends: false,
   weekly: false,
   bond: true,
   events: true,
+  monthly: true,
+  purpose: true,
+  caution: true,
 };
 
 const SYNC_KEY = "muh_push_sync_v1";

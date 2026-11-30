@@ -16,6 +16,7 @@ import { upcomingWindows } from "@/lib/day-dedupe";
 
 import { cachedMonth, cachedPurpose, cachedYear, fetchMonth, fetchPurpose, fetchYear, PURPOSE_IDS, type MonthResp, type PurposeDay, type PurposeId, type PurposeResp, type YearResp } from "@/lib/cal-cache";
 import { CertaintyLine } from "@/components/birth/certainty-line";
+import { listSavedPlans, savePlan } from "@/lib/saved-plans";
 
 const PTONE: Record<PurposeDay["tone"], { cell: string; dot: string; chip: string }> = {
   favourable: TONE_FIX("supportive"),
@@ -62,6 +63,8 @@ function PurposeGrid({ data, picked, onPick }: { data: PurposeResp; picked: stri
 
 function PurposeDetail({ d, purpose }: { d: PurposeDay; purpose: PurposeId }) {
   const { t, locale } = useLocale();
+  const [saved, setSaved] = useState(false);
+  useEffect(() => setSaved(listSavedPlans().some((p) => p.eventDate === d.date && p.purposeType === purpose)), [d.date, purpose]);
   const checks = (["tithi", "vara", "nakshatra", "yoga", "karana", "tara", "chandra"] as const).filter((k) => d.checks[k] !== null);
   return (
     <div className="rounded-2xl border border-line bg-paper px-4 py-4" data-testid={`calp-detail-${d.date}`}>
@@ -82,6 +85,23 @@ function PurposeDetail({ d, purpose }: { d: PurposeDay; purpose: PurposeId }) {
         {d.window ? <span>{t("calp.window")}: <b className="text-ink">{clock(d.window.start)}–{clock(d.window.end)}</b></span> : null}
         {d.sunrise ? <span>{t("calp.sunrise")}: {clock(d.sunrise)}</span> : null}
       </div>
+      {d.tone !== "caution" ? (
+        saved ? (
+          <p className="mt-3 text-xs font-semibold text-success-ink" data-testid="calp-saved">{t("calp.saved")}</p>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              savePlan({ purposeType: purpose, purposeLabel: t(`calp.p.${purpose}`), eventDate: d.date, cityLabel: "", windowStart: d.window?.start, windowEnd: d.window?.end, method: "purpose_calendar" });
+              setSaved(true);
+            }}
+            className="mt-3 inline-flex min-h-10 items-center rounded-full border border-gold-accent/40 px-4 text-xs font-semibold text-gold-text"
+            data-testid="calp-save"
+          >
+            {t("calp.save")}
+          </button>
+        )
+      ) : null}
     </div>
   );
 }
@@ -302,6 +322,17 @@ export default function CalendarPage() {
 
   // Purpose calendar: the engine recolours the month for one purpose (no AI).
   const [purpose, setPurpose] = useState<PurposeId | null>(null);
+  // Deep links from notifications: /calendar?purpose=travel&date=2026-12-12
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const p = q.get("purpose");
+    const d = q.get("date");
+    if (p && (PURPOSE_IDS as string[]).includes(p)) setPurpose(p as PurposeId);
+    if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) {
+      setMonth(d.slice(0, 7));
+      setPicked(d);
+    }
+  }, []);
   const [pdata, setPdata] = useState<PurposeResp | null>(null);
   useEffect(() => {
     if (!purpose || !data || data.locked) {

@@ -4,14 +4,18 @@ import { PageHeader } from "@/components/editorial/page-header";
 import { PrimaryButton } from "@/components/editorial/primary-button";
 import { ProseBlock } from "@/components/editorial/prose-block";
 import { useLocale } from "@/context/locale-context";
-import { deleteSavedPlan, listSavedPlans } from "@/lib/saved-plans";
+import { deleteSavedPlan, listSavedPlans, syncSavedPlans } from "@/lib/saved-plans";
 import { formatWindowRange } from "@/lib/format-time";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 export default function PlansPage() {
   const { t } = useLocale();
   const [version, setVersion] = useState(0);
   const plans = useMemo(() => listSavedPlans(), [version]);
+  // Server copy is the source across devices; merge it in once on open.
+  useEffect(() => {
+    void syncSavedPlans().then(() => setVersion((x) => x + 1));
+  }, []);
 
   return (
     <div className="space-y-6">

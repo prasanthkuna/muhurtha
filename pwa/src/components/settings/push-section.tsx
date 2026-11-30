@@ -190,19 +190,22 @@ export function PushSection() {
           <div className="rounded-2xl border border-line bg-paper px-4 py-2">
             {(
               [
-                ["daily", t("settings.pushPrefDaily")],
-                ["good", t("settings.pushPrefGood")],
-                ["rahu", t("settings.pushPrefRahu")],
                 ["chapter", t("settings.pushPrefChapter")],
+                ["monthly", t("push.prefMonthly")],
+                ["events", t("live.eventsToggle")],
+                ["purpose", t("push.prefPurpose")],
+                ["caution", t("push.prefCaution")],
                 ...(chartProfiles.length > 0
                   ? ([
                       ["child", t("settings.pushPrefChild")],
                       ["friends", t("settings.pushPrefFriends")],
                     ] as const)
                   : []),
-                ["weekly", t("settings.pushPrefWeekly")],
                 ["bond", t("settings.pushPrefBond")],
-                ["events", t("live.eventsToggle")],
+                ["daily", t("settings.pushPrefDaily")],
+                ["good", t("settings.pushPrefGood")],
+                ["rahu", t("settings.pushPrefRahu")],
+                ["weekly", t("settings.pushPrefWeekly")],
               ] as const
             ).map(([key, label]) => (
               <label key={key} className="flex min-h-11 items-center justify-between gap-3 text-sm text-ink">

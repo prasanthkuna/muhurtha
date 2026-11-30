@@ -195,6 +195,18 @@ export function personFrom(bi: BioLite, name: string, base: Omit<CalPlace, "nata
   return { name, star, starApprox: approx, natal, place: placeFor(star, base) };
 }
 
+/** Places to score for purpose muhurta: the star, plus the runner-up when it is below 70%. */
+export function purposePlacesFor(bi: BioLite, base: Omit<CalPlace, "natalNakshatra" | "natalRashi">) {
+  const me = personFrom(bi, "", base);
+  const certainty = birthCertainty(bi, base.zone);
+  const places = [me.place];
+  if (certainty.show_both && certainty.alt) {
+    const altIdx = NAKSHATRAS.indexOf(certainty.alt.nakshatra as never);
+    if (altIdx >= 0 && altIdx !== me.star.nak) places.push(placeFor({ nak: altIdx, pada: 2 }, base));
+  }
+  return { me, places, certainty };
+}
+
 function baseOf(p: ProfLite | null) {
   return {
     zone: p?.current_timezone || DEFAULT_ZONE,
@@ -637,14 +649,10 @@ export async function handleBondAction(
     if (!bi) throw new BondError("birth_required", "Add your birth details first", 409);
     const purpose = PURPOSES.includes(body.purpose as Purpose) ? body.purpose as Purpose : "business_start";
     const month = typeof body.month === "string" && /^\d{4}-\d{2}$/.test(body.month) ? body.month : today.slice(0, 7);
-    const me = personFrom(bi, "", base);
-    const certainty = birthCertainty(bi, base.zone);
-    const places = [me.place];
-    if (certainty.show_both && certainty.alt) {
-      const altIdx = NAKSHATRAS.indexOf(certainty.alt.nakshatra as never);
-      if (altIdx >= 0 && altIdx !== me.star.nak) places.push(placeFor({ nak: altIdx, pada: 2 }, base));
-    }
+    const { places, certainty } = purposePlacesFor(bi, base);
     let days = purposeMonth(month, places, purpose);
+    // Remember the purpose the user looks at, for the gentle "favourable day coming" push.
+    if (body.watch !== false) await admin.from("purpose_watches").upsert({ profile_id: profileId, purpose, updated_at: new Date().toISOString() }, { onConflict: "profile_id,purpose" }).then(() => {}, () => {});
     const tomorrow = DateTime.fromISO(today).plus({ days: 1 }).toISODate()!;
     if (!pro) days = days.filter((d) => d.date === today || d.date === tomorrow);
     return { locked: !pro, month, today, purpose, days, certainty, stars_checked: places.length, version: "cal-p1" };
@@ -902,4 +910,125 @@ export function calendarDayForBirth(bi: BioLite, prof: Pick<ProfLite, "current_t
   } catch {
     return null;
   }
+}
+
+
+// ------------------------------------------------------------------ plan pushes (no LLM)
+
+const PLAN_COPY: Record<BondLocale, {
+  monthTitle: (m: string) => string;
+  monthBody: (sup: number, dates: string, rest: number) => string;
+  cautionTitle: string;
+  cautionBody: (days: number) => string;
+  purposeTitle: (p: string) => string;
+  purposeBody: (date: string, win: string) => string;
+  purpose: Record<Purpose, string>;
+}> = {
+  en: {
+    monthTitle: (m) => `Your ${m} at a glance`,
+    monthBody: (sup, dates, rest) => `${sup} supportive days${dates ? `, best around ${dates}` : ""}. ${rest} quieter days to keep light.`,
+    cautionTitle: "A quieter stretch starts tomorrow",
+    cautionBody: (d) => `For about ${d} days, keep big starts for later and go easy on yourself. Routine work is fine.`,
+    purposeTitle: (p) => `A favourable day for ${p}`,
+    purposeBody: (date, win) => `${date} lines up well${win ? `, best around ${win}` : ""}. Tap to see why.`,
+    purpose: { marriage: "marriage", housewarming: "housewarming", vehicle_property: "a vehicle or property", business_start: "starting a business", travel: "travel", education: "starting studies" },
+  },
+  te: {
+    monthTitle: (m) => `మీ ${m} ఒక్క చూపులో`,
+    monthBody: (sup, dates, rest) => `${sup} అనుకూల రోజులు${dates ? `, ముఖ్యంగా ${dates}` : ""}. ${rest} రోజులు నెమ్మదిగా ఉంచుకోండి.`,
+    cautionTitle: "రేపటి నుంచి కాస్త నెమ్మది రోజులు",
+    cautionBody: (d) => `సుమారు ${d} రోజులు పెద్ద మొదళ్లు తర్వాతకి ఉంచండి, మీపై ఒత్తిడి పెట్టుకోకండి. రోజువారీ పనులు బాగానే సాగుతాయి.`,
+    purposeTitle: (p) => `${p}కి అనుకూలమైన రోజు`,
+    purposeBody: (date, win) => `${date} బాగా కలిసొస్తుంది${win ? `, మంచి సమయం ${win}` : ""}. ఎందుకో చూడండి.`,
+    purpose: { marriage: "పెళ్లి", housewarming: "గృహప్రవేశం", vehicle_property: "వాహనం లేదా ఆస్తి", business_start: "వ్యాపారం మొదలు", travel: "ప్రయాణం", education: "చదువు మొదలు" },
+  },
+  hi: {
+    monthTitle: (m) => `आपका ${m} एक नज़र में`,
+    monthBody: (sup, dates, rest) => `${sup} अनुकूल दिन${dates ? `, खासकर ${dates}` : ""}। ${rest} दिन हल्के रखें।`,
+    cautionTitle: "कल से कुछ शांत दिन",
+    cautionBody: (d) => `लगभग ${d} दिन बड़ी शुरुआत बाद के लिए रखें और खुद पर दबाव न डालें। रोज़ के काम ठीक चलेंगे।`,
+    purposeTitle: (p) => `${p} के लिए अनुकूल दिन`,
+    purposeBody: (date, win) => `${date} अच्छा बैठता है${win ? `, सबसे अच्छा समय ${win}` : ""}। कारण देखें।`,
+    purpose: { marriage: "विवाह", housewarming: "गृह प्रवेश", vehicle_property: "वाहन या संपत्ति", business_start: "व्यापार शुरू", travel: "यात्रा", education: "पढ़ाई शुरू" },
+  },
+};
+
+function fmtHm(hm: string | null | undefined): string {
+  const m = /^(\d{1,2}):(\d{2})/.exec(hm ?? "");
+  if (!m) return "";
+  const h = Number(m[1]);
+  return `${h % 12 || 12}:${m[2]} ${h >= 12 ? "PM" : "AM"}`;
+}
+
+/**
+ * Monthly outlook (1st, 09:30), purpose opportunity (Mondays 09:30, for purposes the user looked
+ * at, the first favourable day in the next 14 days) and the evening-before caution note (19:00,
+ * the day before a Chandrashtama stretch). Engine data only; copy is calm and never fearful.
+ */
+export async function pushPlanMoments(
+  admin: SupabaseClient,
+  profileId: string,
+  tz: string,
+  dateStr: string,
+  localeRaw: string | null,
+  prefs: { monthly: boolean; purpose: boolean; caution: boolean },
+) {
+  const out: { key: string; kind: "monthly_outlook" | "purpose_opportunity" | "caution_period"; at: string; title: string; body: string; url: string }[] = [];
+  const [prof, bi] = await Promise.all([loadProfile(admin, profileId), ownBirth(admin, profileId)]);
+  if (!prof || !bi) return out;
+  const l = locOf(localeRaw ?? prof.language_code);
+  const c = PLAN_COPY[l];
+  const base = { ...baseOf(prof), zone: tz || baseOf(prof).zone };
+  const { me, places } = purposePlacesFor(bi, base);
+  const d = DateTime.fromISO(dateStr, { zone: base.zone });
+  const dl = d.setLocale(l === "te" ? "te-IN" : l === "hi" ? "hi-IN" : "en-IN");
+
+  if (prefs.monthly && d.day === 1) {
+    const days = monthDays(d.toFormat("yyyy-MM"), me.place);
+    const sup = days.filter((x) => x.tone === "supportive");
+    const top = [...sup].sort((a, b) => b.peak - a.peak).slice(0, 3).sort((a, b) => a.date.localeCompare(b.date));
+    const dates = top.map((x) => DateTime.fromISO(x.date).setLocale(dl.locale!).toFormat("d MMM")).join(", ");
+    out.push({
+      key: `month:${d.toFormat("yyyy-MM")}`,
+      kind: "monthly_outlook",
+      at: "09:30",
+      title: c.monthTitle(dl.toFormat("LLLL")),
+      body: c.monthBody(sup.length, dates, days.filter((x) => x.tone === "rest").length),
+      url: `/calendar?src=push_month`,
+    });
+  }
+
+  if (prefs.caution) {
+    const tmr = d.plus({ days: 1 });
+    const qT = dayFacts(tmr.toISODate()!, me.place);
+    const qD = dayFacts(dateStr, me.place);
+    if (qT?.chandraHouse === 8 && qD?.chandraHouse !== 8) {
+      let n = 1;
+      while (n < 4 && dayFacts(tmr.plus({ days: n }).toISODate()!, me.place)?.chandraHouse === 8) n++;
+      out.push({ key: `ch8:${tmr.toISODate()}`, kind: "caution_period", at: "19:00", title: c.cautionTitle, body: c.cautionBody(n), url: `/calendar?date=${tmr.toISODate()}&src=push_caution` });
+    }
+  }
+
+  if (prefs.purpose && d.weekday === 1) {
+    const { data } = await admin.from("purpose_watches").select("purpose").eq("profile_id", profileId).order("updated_at", { ascending: false }).limit(2);
+    const from = d.plus({ days: 1 }).toISODate()!;
+    const to = d.plus({ days: 14 }).toISODate()!;
+    for (const w of (data ?? []) as { purpose: string }[]) {
+      if (!PURPOSES.includes(w.purpose as Purpose)) continue;
+      const p = w.purpose as Purpose;
+      const months = [...new Set([from.slice(0, 7), to.slice(0, 7)])];
+      const days = months.flatMap((m) => purposeMonth(m, places, p)).filter((x) => x.date >= from && x.date <= to && x.tone === "favourable");
+      const hit = days[0];
+      if (!hit) continue;
+      out.push({
+        key: `purp:${p}:${hit.date}`,
+        kind: "purpose_opportunity",
+        at: "09:30",
+        title: c.purposeTitle(c.purpose[p]),
+        body: c.purposeBody(DateTime.fromISO(hit.date).setLocale(dl.locale!).toFormat("ccc d MMM"), hit.window ? `${fmtHm(hit.window.start)}–${fmtHm(hit.window.end)}` : ""),
+        url: `/calendar?purpose=${p}&date=${hit.date}&src=push_purpose`,
+      });
+    }
+  }
+  return out;
 }

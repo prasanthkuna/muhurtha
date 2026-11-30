@@ -142,7 +142,7 @@ Deno.test("v5 view: arcs, life story, action and stage reach the client; no chap
 });
 
 Deno.test("cross-screen: one day verdict across Today/Calendar, reading days, Ask and push (45 days x 5 charts)", () => {
-  const prefs = normalizePrefs({});
+  const prefs = normalizePrefs({ good: true, rahu: true });
   let checked = 0;
   for (const bi of CHARTS) {
     // deno-lint-ignore no-explicit-any
@@ -217,7 +217,7 @@ Deno.test("Ask fallback answers the question asked, in all three languages", () 
 });
 
 Deno.test("push copy: verdict-driven brief in three languages, no good alert on keep-light days", () => {
-  const prefs = normalizePrefs({});
+  const prefs = normalizePrefs({ good: true });
   const { good } = todayWindows(PROF as never, DATE);
   for (const l of ["en", "te", "hi"]) {
     const rest = eventsForDay(DATE, "Asia/Kolkata", 17.385, 78.4867, l, prefs, { tone: "rest", best: good[0] ?? null, best_kind: "calm" });

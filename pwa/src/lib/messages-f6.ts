@@ -6,6 +6,12 @@ import type { AppLocale } from "./locale";
  */
 export const F6: Record<AppLocale, Record<string, string>> = {
   en: {
+    "push.prefMonthly": "Monthly outlook on the 1st",
+    "push.prefPurpose": "Favourable days for plans you follow",
+    "push.prefCaution": "Evening note before quieter days",
+    "live.eventsToggle": "Saved dates: a week and a day before",
+    "calp.save": "Save this date",
+    "calp.saved": "Saved. We'll remind you a week and a day before.",
     "cert.confirmed": "Birth star: {star}",
     "cert.likely": "Birth star: likely {star} ({pct}%)",
     "cert.both": "Birth star: likely {star} ({pct}%) or {alt} ({altPct}%)",
@@ -50,6 +56,12 @@ export const F6: Record<AppLocale, Record<string, string>> = {
     "calp.engineNote": "Worked out from the panchangam for your place, not guessed by AI.",
   },
   te: {
+    "push.prefMonthly": "ప్రతి నెల 1న నెల సారాంశం",
+    "push.prefPurpose": "మీరు చూసే పనులకు అనుకూల రోజులు",
+    "push.prefCaution": "నెమ్మది రోజుల ముందు సాయంత్రం సూచన",
+    "live.eventsToggle": "సేవ్ చేసిన తేదీలు: వారం ముందు, ఒక రోజు ముందు",
+    "calp.save": "ఈ తేదీ సేవ్ చేయండి",
+    "calp.saved": "సేవ్ అయింది. వారం ముందు, ఒక రోజు ముందు గుర్తు చేస్తాం.",
     "cert.confirmed": "జన్మ నక్షత్రం: {star}",
     "cert.likely": "జన్మ నక్షత్రం: బహుశా {star} ({pct}%)",
     "cert.both": "జన్మ నక్షత్రం: బహుశా {star} ({pct}%) లేదా {alt} ({altPct}%)",
@@ -94,6 +106,12 @@ export const F6: Record<AppLocale, Record<string, string>> = {
     "calp.engineNote": "మీ ఊరి పంచాంగం నుంచి లెక్కించినది, ఊహించినది కాదు.",
   },
   hi: {
+    "push.prefMonthly": "हर महीने 1 तारीख को महीने की झलक",
+    "push.prefPurpose": "आपकी योजनाओं के लिए अनुकूल दिन",
+    "push.prefCaution": "शांत दिनों से पहले शाम की सूचना",
+    "live.eventsToggle": "सेव की गई तारीखें: एक हफ़्ता और एक दिन पहले",
+    "calp.save": "यह तारीख सेव करें",
+    "calp.saved": "सेव हो गया। हम एक हफ़्ता और एक दिन पहले याद दिलाएँगे।",
     "cert.confirmed": "जन्म नक्षत्र: {star}",
     "cert.likely": "जन्म नक्षत्र: संभवतः {star} ({pct}%)",
     "cert.both": "जन्म नक्षत्र: संभवतः {star} ({pct}%) या {alt} ({altPct}%)",
