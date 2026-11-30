@@ -8,6 +8,7 @@ import { PRO } from "./messages-pro";
 import { WELCOME } from "./messages-welcome";
 import { LIVE } from "./messages-live";
 import { V5 } from "./messages-v5";
+import { F6 } from "./messages-f6";
 
 type MessageTree = { [key: string]: string | MessageTree };
 
@@ -939,6 +940,7 @@ function lookup(tree: MessageTree, path: string): string | undefined {
 
 export function t(locale: AppLocale, key: string): string {
   return (
+    F6[locale]?.[key] ??
     V5[locale]?.[key] ??
     LIVE[locale]?.[key] ??
     PRO[locale]?.[key] ??
@@ -958,6 +960,7 @@ export function t(locale: AppLocale, key: string): string {
     WELCOME.en[key] ??
     LIVE.en[key] ??
     V5.en[key] ??
+    F6.en[key] ??
     key
   );
 }

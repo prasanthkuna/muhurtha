@@ -29,6 +29,7 @@ import { PushSection } from "@/components/settings/push-section";
 import { MemorySection } from "@/components/settings/memory-section";
 import { PlanSection } from "@/components/settings/plan-section";
 import { BirthEditSection } from "@/components/settings/birth-edit-section";
+import { clearBirthDerivedCache } from "@/lib/cal-cache";
 import { usePaywall } from "@/context/paywall-context";
 import { setServerLanguage } from "@/lib/billing";
 
@@ -262,7 +263,7 @@ export default function SettingsPage() {
         {pending ? (
           <p className="px-1 text-sm text-ink-tertiary" aria-live="polite">{t("ui.loadingBirth")}</p>
         ) : null}
-        {birthState === "ok" ? <div id="birth" className="scroll-mt-20"><BirthEditSection onSaved={() => void loadBirth()} /></div> : null}
+        {birthState === "ok" ? <div id="birth" className="scroll-mt-20"><BirthEditSection onSaved={() => { clearBirthDerivedCache(); void loadBirth(); }} /></div> : null}
         {birthState === "missing" ? (
           <p className="px-1 text-sm text-ink-secondary">{t("settings.birthMissing")}</p>
         ) : null}

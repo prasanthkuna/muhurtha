@@ -5,7 +5,28 @@ import { bondPost, type CalDay, type YearMonth } from "@/lib/bond";
 /** Calendar payloads cached per user + plan + month (memory + localStorage), with retries.
  *  The engine's month is deterministic for a chart, so a cached copy is shown instantly and
  *  refreshed in the background; it is only reused while its "today" is still today. */
-export type MonthResp = { locked: boolean; month: string; today: string; zone?: string; days: CalDay[]; approximate: boolean };
+export type Certainty = {
+  time: "exact" | "range" | "unknown";
+  star_status: "confirmed" | "likely" | "unknown";
+  star: { nakshatra: string; pada: number | null; share: number | null } | null;
+  alt: { nakshatra: string; share: number | null } | null;
+  show_both: boolean;
+  time_dependent_ok: boolean;
+  nudge: boolean;
+};
+export type MonthResp = { locked: boolean; month: string; today: string; zone?: string; days: CalDay[]; approximate: boolean; certainty?: Certainty };
+export type PurposeId = "marriage" | "housewarming" | "vehicle_property" | "business_start" | "travel" | "education";
+export const PURPOSE_IDS: PurposeId[] = ["marriage", "housewarming", "vehicle_property", "business_start", "travel", "education"];
+export type PurposeDay = {
+  date: string;
+  tone: "favourable" | "mixed" | "caution";
+  checks: { tithi: boolean; vara: boolean; nakshatra: boolean; yoga: boolean; karana: boolean; tara: boolean | null; chandra: boolean | null };
+  window: { start: string; end: string } | null;
+  sunrise: string | null;
+  why: string;
+  stars_disagree?: boolean;
+};
+export type PurposeResp = { locked: boolean; month: string; today: string; purpose: PurposeId; days: PurposeDay[]; certainty?: Certainty; stars_checked: number };
 export type YearResp = { locked: boolean; from: string; months: YearMonth[]; approximate: boolean };
 
 const PREFIX = "muhurta.cal.v1.";
@@ -116,4 +137,33 @@ export function prefetchCalendar(uid: string | null | undefined, pro: boolean) {
   if (!cachedMonth(uid, pro, null)) void fetchMonth(uid, pro, null).catch(() => {});
   // The Year view (Pro) is warmed alongside the month so the toggle opens instantly.
   if (pro && !cachedYear(uid, pro)) void fetchYear(uid, pro).catch(() => {});
+}
+
+export function cachedPurpose(uid: string | null | undefined, pro: boolean, month: string, purpose: PurposeId): PurposeResp | null {
+  return read<PurposeResp>(key(uid, pro, `p.${purpose}.${month}`));
+}
+
+export function fetchPurpose(uid: string | null | undefined, pro: boolean, month: string, purpose: PurposeId): Promise<PurposeResp> {
+  return load<PurposeResp>(key(uid, pro, `p.${purpose}.${month}`), "calendar_purpose_get", { month, purpose });
+}
+
+/** Birth-detail certainty for the signed-in user (or one of their saved charts). */
+export function fetchBirthContext(uid: string | null | undefined, birthInputId?: string): Promise<{ certainty: Certainty | null }> {
+  return load<{ certainty: Certainty | null }>(key(uid, false, `bc.${birthInputId ?? "me"}`), "birth_context_get", birthInputId ? { birth_input_id: birthInputId } : {});
+}
+export function cachedBirthContext(uid: string | null | undefined, birthInputId?: string): { certainty: Certainty | null } | null {
+  return read<{ certainty: Certainty | null }>(key(uid, false, `bc.${birthInputId ?? "me"}`));
+}
+
+/** After a birth-details edit, drop cached certainty and calendar payloads so screens refetch. */
+export function clearBirthDerivedCache() {
+  for (const k of [...mem.keys()]) if (k.startsWith(PREFIX)) mem.delete(k);
+  try {
+    for (let i = window.localStorage.length - 1; i >= 0; i--) {
+      const k = window.localStorage.key(i);
+      if (k?.startsWith(PREFIX)) window.localStorage.removeItem(k);
+    }
+  } catch {
+    /* private mode */
+  }
 }

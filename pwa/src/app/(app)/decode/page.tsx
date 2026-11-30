@@ -1,6 +1,7 @@
 "use client";
 
 import { ExplainRow } from "@/components/explainer/explain-sheet";
+import { CertaintyLine } from "@/components/birth/certainty-line";
 import { ReadingUnavailable } from "@/components/shell/reading-unavailable";
 import Link from "next/link";
 import { ChevronRight } from "@/components/celestial/muh-icon";
@@ -153,6 +154,7 @@ export default function DecodePage() {
 
       {luck ? <LuckyStrip luck={luck} compact showMedallion={false} /> : null}
 
+      <CertaintyLine />
       <ExplainRow
         screen="decode"
         className=""

@@ -8,6 +8,7 @@
  * in the engine's allowed set, or a clock time, is withheld BEFORE the user sees it (never a
  * silent edit of text already on screen). Pure module (no Deno APIs beyond types).
  */
+import { type BirthCertainty, candidateStars, certaintyPromptLine } from "./birth_certainty.ts";
 import { DATE_RULE, polishVoice, VOICE_BLOCK, type VoiceLocale } from "./voice.ts";
 import type { V2Facts } from "./reading_v2.ts";
 import { GLOSSARY, type GlossTerm } from "./glossary.ts";
@@ -147,6 +148,8 @@ export type LiveContextInput = {
   dailySummary?: { headline?: string; line?: string } | null;
   memory: string[];
   history: { role: string; content: string }[];
+  /** Confirmed / likely / unknown birth details: a likely star is never stated as fact. */
+  certainty?: BirthCertainty;
   /** Days the model may pick for suggested_date (engine list). */
   upcomingDates: string[];
   /** Engine day verdict, the week's/month's best and light dates, the chapter's areas (ask_grounded.ts). */
@@ -181,7 +184,15 @@ export function chartCard(c: LiveContextInput): string {
   }));
   const card = {
     subject: c.subject,
-    natal: { birth_star: natal.nakshatra ?? null, moon_sign: natal.moon_sign ?? natal.moonSign ?? null, lagna: natal.lagna ?? null },
+    natal: c.certainty
+      ? {
+        birth_star: c.certainty.star_status === "confirmed" ? c.certainty.star?.nakshatra ?? null : null,
+        likely_birth_star: c.certainty.star_status === "likely" ? candidateStars(c.certainty) : undefined,
+        moon_sign: c.certainty.star_status === "confirmed" ? natal.moon_sign ?? natal.moonSign ?? null : null,
+        lagna: c.certainty.time_dependent_ok ? natal.lagna ?? null : null,
+      }
+      : { birth_star: natal.nakshatra ?? null, moon_sign: natal.moon_sign ?? natal.moonSign ?? null, lagna: natal.lagna ?? null },
+    ...(c.certainty ? { birth_details: certaintyPromptLine(c.certainty) } : {}),
     // v4 rule-engine facts (D1, Parashari): the few strongest placements/yogas, plus the current
     // dasha lords' natal role, so answers can say *why* without inventing chart facts.
     ...(f?.chart ? { chart_notes: chartNotes(f) } : {}),

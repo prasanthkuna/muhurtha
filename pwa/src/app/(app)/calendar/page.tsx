@@ -15,6 +15,7 @@ import { AREA_ICON as AREA_GLYPH, AREA_ORDER, calWhyLine, tithiLabel } from "@/l
 import { upcomingWindows } from "@/lib/day-dedupe";
 
 import { cachedMonth, cachedYear, fetchMonth, fetchYear, type MonthResp, type YearResp } from "@/lib/cal-cache";
+import { CertaintyLine } from "@/components/birth/certainty-line";
 
 // Three clearly different tints (green / warm sand / lavender) at a strength that still reads on
 // a phone in daylight; cell, legend swatch and chip use the same colour per tone.
@@ -234,6 +235,7 @@ export default function CalendarPage() {
   return (
     <div className="mx-auto max-w-lg">
       <PageHeader eyebrow={t("nav.calendar")} title={t("cal.title")} subtitle={t("cal.sub")} className="mb-5" />
+      <CertaintyLine certainty={data?.certainty} className="mb-3" />
       <ExplainRow screen="calendar" terms={[{ term: "tara_bala", value: pickedDay?.tara ?? undefined }, { term: "nakshatra", value: pickedDay?.nakshatra ?? undefined }, { term: "chandrashtama" }, { term: "good_slot" }]} />
       <div className="mb-4 flex gap-1 rounded-full bg-canvas p-1" role="tablist">
         {(["month", "year"] as const).map((v) => (

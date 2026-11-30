@@ -34,6 +34,7 @@ import {
 import { ashtakoota, type MoonStar, starFromLon } from "./koota.ts";
 import { natalGrahas } from "./grahas.ts";
 import { moonSiderealLongitudeDeg, siderealMetaFromNameOrMoon } from "./ephemeris.ts";
+import { birthCertainty } from "./birth_certainty.ts";
 import { type CalDay, type CalPlace, coupleDayType, dayFacts, monthDays, moonDates, scoreDay, yearMonths } from "./calendar.ts";
 import { costUsd, createResponse, modelForAttempt, providerOf, readingModel, type ResponseObject, retrieveResponse } from "./openai_responses.ts";
 import { sendOneOffToProfile } from "./push.ts";
@@ -599,7 +600,7 @@ export async function invitePreview(admin: SupabaseClient, token: string) {
 
 export const BOND_ACTIONS = new Set([
   "bond_status", "match_quick", "partner_add", "partner_invite_create", "partner_invite_accept", "partner_unlink",
-  "match_get", "bond_month_get", "bond_action_done", "calendar_month_get", "calendar_year_get",
+  "match_get", "bond_month_get", "bond_action_done", "calendar_month_get", "calendar_year_get", "birth_context_get",
 ]);
 
 const proRequired = (code = "pro_required_bond") => new BondError(code, "This is a Pro thing.", 403);
@@ -616,6 +617,17 @@ export async function handleBondAction(
   const base = baseOf(prof);
   const today = DateTime.now().setZone(base.zone).toISODate()!;
   const locale = locOf(prof.language_code);
+
+  if (action === "birth_context_get") {
+    // One context for every screen: confirmed / likely(%) / unknown, for the owner or a family chart.
+    const id = typeof body.birth_input_id === "string" ? body.birth_input_id : null;
+    let bi = await ownBirth(admin, profileId);
+    if (id && id !== bi?.id) {
+      const other = await birthById(admin, id);
+      if (other && other.profile_id === profileId) bi = other;
+    }
+    return { birth_input_id: bi?.id ?? null, certainty: birthCertainty(bi, base.zone) };
+  }
 
   if (action === "calendar_month_get" || action === "calendar_year_get") {
     const [bi, pro] = await Promise.all([ownBirth(admin, profileId), deps.isPro(profileId)]);
@@ -636,7 +648,7 @@ export async function handleBondAction(
     if (!pro && !days.length) {
       days = [today, tomorrow].map((d) => dayFacts(d, me.place)).filter((q) => q != null).map((q) => scoreDay(q!));
     }
-    return { locked: !pro, month, today, zone: me.place.zone, days, approximate: me.starApprox, version: "cal-v1" };
+    return { locked: !pro, month, today, zone: me.place.zone, days, approximate: me.starApprox, certainty: birthCertainty(bi, base.zone), version: "cal-v1" };
   }
 
   if (action === "match_quick") {

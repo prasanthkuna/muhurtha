@@ -1,6 +1,7 @@
 "use client";
 
 import { ExplainRow } from "@/components/explainer/explain-sheet";
+import { CertaintyLine } from "@/components/birth/certainty-line";
 import { ReadingUnavailable } from "@/components/shell/reading-unavailable";
 import Link from "next/link";
 import { TodayBondLine } from "@/components/bond/today-bond-line";
@@ -410,6 +411,7 @@ export default function TodayPage() {
       ) : null}
 
       <PrimaryButton href="/timing">{t("today.checkTiming")}</PrimaryButton>
+      <CertaintyLine />
       {!dayLoading ? (
         <ExplainRow
           screen="today"

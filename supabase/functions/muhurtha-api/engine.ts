@@ -1,4 +1,5 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
+import { birthCertainty } from "./birth_certainty.ts";
 import { estimateTimeline, type TimelineEstimate } from "./timeline_estimate.ts";
 import { nakshatraIndex, NAKSHATRAS as VIM_NAKSHATRAS } from "./vimshottari.ts";
 import { DateTime } from "luxon";
@@ -7396,6 +7397,7 @@ export async function getDailyContext(
     subject: { name: subject ?? profile.display_name ?? null, isOwner: !subject, isChild: calculateAge(bi.date_of_birth) < 13 },
     date, nowIst: nowIstLabel(profile.current_timezone ?? "Asia/Kolkata"), windows: liveWindowsFrom(good, caution),
     screen: "today", memory, history: [], upcomingDates: upcomingFrom(facts, date),
+    certainty: bi ? birthCertainty(bi, profile.current_timezone ?? "Asia/Kolkata") : undefined,
   };
   const t0 = Date.now();
   try {
@@ -7477,6 +7479,7 @@ async function explainTerm(admin: SupabaseClient, supabase: SupabaseClient, prof
     locale, facts, reading: null,
     subject: { name: subject ?? profile.display_name ?? null, isOwner: !subject, isChild: bi ? calculateAge(bi.date_of_birth) < 13 : false },
     date, nowIst: nowIstLabel(tz), windows: liveWindowsFrom(good, caution), screen, memory: [], history: [], upcomingDates: upcomingFrom(facts, date),
+    certainty: bi ? birthCertainty(bi, profile.current_timezone ?? "Asia/Kolkata") : undefined,
   };
   const bond = BOND_TERMS.has(term as never);
   const t0 = Date.now();
@@ -7721,6 +7724,8 @@ export async function askStreamResponse(
               date: targetDate, nowIst: nowIstLabel(tz), windows, screen,
               dailySummary: daily ? { headline: daily.summary.headline, line: daily.summary.line } : null,
               memory, history, upcomingDates: upcoming,
+
+              certainty: bi ? birthCertainty(bi, profile.current_timezone ?? "Asia/Kolkata") : undefined,
             };
             const allowed = allowedDates(facts, targetDate, upcoming);
             let resp: ResponseObject | null = null;
