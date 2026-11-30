@@ -6,6 +6,7 @@ import type { AppLocale } from "./locale";
  */
 export const F6: Record<AppLocale, Record<string, string>> = {
   en: {
+    "plans.subtitle": "What, when and the time you picked. Kept with your account, with reminders a week and a day before.",
     "fam.eyebrow": "Family",
     "fam.title": "Your family",
     "fam.sub": "Phases for home and family life, and how everyone's chapters line up.",
@@ -130,11 +131,12 @@ export const F6: Record<AppLocale, Record<string, string>> = {
     "calp.c.chandra": "Chandrabala",
     "calp.window": "Best window",
     "calp.sunrise": "Sunrise",
-    "calp.count": "{n} favourable days this month",
-    "calp.none": "No fully favourable day this month. The mixed days are the next best.",
+    "calp.count": "{n} favourable days ahead this month",
+    "calp.none": "No fully favourable day left this month. The mixed days are the next best.",
     "calp.engineNote": "Worked out from the panchangam for your place, not guessed by AI.",
   },
   te: {
+    "plans.subtitle": "మీరు ఎంచుకున్న పని, తేదీ, సమయం. మీ ఖాతాలో భద్రంగా ఉంటాయి; వారం ముందు, ఒక రోజు ముందు గుర్తు చేస్తాం.",
     "fam.eyebrow": "కుటుంబం",
     "fam.title": "మీ కుటుంబం",
     "fam.sub": "ఇల్లు, కుటుంబ జీవితానికి దశలు, అందరి చాప్టర్లు ఎలా కలుస్తాయో.",
@@ -259,11 +261,12 @@ export const F6: Record<AppLocale, Record<string, string>> = {
     "calp.c.chandra": "చంద్రబలం",
     "calp.window": "మంచి సమయం",
     "calp.sunrise": "సూర్యోదయం",
-    "calp.count": "ఈ నెలలో {n} అనుకూల రోజులు",
-    "calp.none": "ఈ నెలలో పూర్తిగా అనుకూలమైన రోజు లేదు. మిశ్రమ రోజులు తర్వాతి మంచి ఎంపిక.",
+    "calp.count": "ఈ నెలలో ఇంకా {n} అనుకూల రోజులు",
+    "calp.none": "ఈ నెలలో ఇంకా పూర్తిగా అనుకూలమైన రోజు లేదు. మిశ్రమ రోజులు తర్వాతి మంచి ఎంపిక.",
     "calp.engineNote": "మీ ఊరి పంచాంగం నుంచి లెక్కించినది, ఊహించినది కాదు.",
   },
   hi: {
+    "plans.subtitle": "आपने जो काम, तारीख और समय चुना। आपके खाते में सुरक्षित, एक हफ़्ता और एक दिन पहले याद दिलाएँगे।",
     "fam.eyebrow": "परिवार",
     "fam.title": "आपका परिवार",
     "fam.sub": "घर और परिवार के लिए दौर, और सबके अध्याय कैसे मिलते हैं।",
@@ -388,8 +391,8 @@ export const F6: Record<AppLocale, Record<string, string>> = {
     "calp.c.chandra": "चंद्र बल",
     "calp.window": "सबसे अच्छा समय",
     "calp.sunrise": "सूर्योदय",
-    "calp.count": "इस महीने {n} अनुकूल दिन",
-    "calp.none": "इस महीने कोई पूरी तरह अनुकूल दिन नहीं। मिश्रित दिन अगला अच्छा विकल्प हैं।",
+    "calp.count": "इस महीने आगे {n} अनुकूल दिन",
+    "calp.none": "इस महीने आगे कोई पूरी तरह अनुकूल दिन नहीं। मिश्रित दिन अगला अच्छा विकल्प हैं।",
     "calp.engineNote": "आपके स्थान के पंचांग से गणना, अंदाज़ा नहीं।",
   },
 };

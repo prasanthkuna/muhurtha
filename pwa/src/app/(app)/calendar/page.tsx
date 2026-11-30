@@ -61,7 +61,7 @@ function PurposeGrid({ data, picked, onPick }: { data: PurposeResp; picked: stri
   );
 }
 
-function PurposeDetail({ d, purpose }: { d: PurposeDay; purpose: PurposeId }) {
+function PurposeDetail({ d, purpose, today }: { d: PurposeDay; purpose: PurposeId; today: string }) {
   const { t, locale } = useLocale();
   const [saved, setSaved] = useState(false);
   useEffect(() => setSaved(listSavedPlans().some((p) => p.eventDate === d.date && p.purposeType === purpose)), [d.date, purpose]);
@@ -85,7 +85,7 @@ function PurposeDetail({ d, purpose }: { d: PurposeDay; purpose: PurposeId }) {
         {d.window ? <span>{t("calp.window")}: <b className="text-ink">{clock(d.window.start)}–{clock(d.window.end)}</b></span> : null}
         {d.sunrise ? <span>{t("calp.sunrise")}: {clock(d.sunrise)}</span> : null}
       </div>
-      {d.tone !== "caution" ? (
+      {d.tone !== "caution" && d.date >= today ? (
         saved ? (
           <p className="mt-3 text-xs font-semibold text-success-ink" data-testid="calp-saved">{t("calp.saved")}</p>
         ) : (
@@ -351,7 +351,8 @@ export default function CalendarPage() {
     };
   }, [purpose, data, isPro, userId]);
   const pickedPurposeDay = useMemo(() => pdata?.days.find((d) => d.date === picked) ?? null, [pdata, picked]);
-  const favCount = pdata ? pdata.days.filter((d) => d.tone === "favourable").length : 0;
+  // Count only days still ahead (past days stay coloured for reference).
+  const favCount = pdata ? pdata.days.filter((d) => d.tone === "favourable" && d.date >= pdata.today).length : 0;
   const pickedDay = useMemo(() => data?.days.find((d) => d.date === picked) ?? null, [data, picked]);
 
   return (
@@ -427,7 +428,7 @@ export default function CalendarPage() {
                   ))}
                 </div>
                 <p className="text-center text-xs text-ink-secondary" data-testid="calp-count">{favCount ? fill(t("calp.count"), { n: favCount }) : t("calp.none")}</p>
-                {pickedPurposeDay ? <PurposeDetail d={pickedPurposeDay} purpose={purpose} /> : null}
+                {pickedPurposeDay ? <PurposeDetail d={pickedPurposeDay} purpose={purpose} today={pdata.today} /> : null}
                 <p className="text-center text-[11px] text-ink-tertiary">{t("calp.engineNote")}</p>
               </>
             ) : purpose ? (
