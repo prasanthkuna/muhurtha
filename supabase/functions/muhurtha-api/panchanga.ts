@@ -171,6 +171,8 @@ export type QuickDayFacts = {
   paksha: "shukla" | "krishna";
   nakshatra: string;
   yoga: string;
+  /** Sunrise karana (Vishti = Bhadra). */
+  karana?: string;
   moonRashi: string;
   tara: string | null;
   taraSupport: -1 | 0 | 1 | null;
@@ -228,6 +230,7 @@ export function quickDayFacts(args: {
     paksha: n.tithi < 15 ? "shukla" : "krishna",
     nakshatra: NAKSHATRAS[n.nakshatra] ?? "Unknown",
     yoga: YOGAS[n.yoga] ?? "Unknown",
+    karana: karana(n.karana),
     moonRashi: RASHIS[n.moonRashi] ?? "unknown",
     tara,
     taraSupport,

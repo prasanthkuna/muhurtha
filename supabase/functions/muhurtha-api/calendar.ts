@@ -371,3 +371,91 @@ export function yearMonths(
   YEAR_CACHE.set(ck, out);
   return out;
 }
+
+// ------------------------------------------------------------------ purpose calendar (muhurta)
+
+export const PURPOSES = ["marriage", "housewarming", "vehicle_property", "business_start", "travel", "education"] as const;
+export type Purpose = (typeof PURPOSES)[number];
+export type PurposeTone = "favourable" | "mixed" | "caution";
+
+/** Classical muhurta nakshatra lists (0-based) and weekdays (0 Sun .. 6 Sat) per purpose. */
+const PURPOSE_RULES: Record<Purpose, { naks: number[]; days: number[]; shuklaPlus: boolean }> = {
+  marriage: { naks: [3, 4, 9, 11, 12, 14, 16, 18, 20, 25, 26], days: [1, 3, 4, 5], shuklaPlus: true },
+  housewarming: { naks: [3, 4, 11, 13, 16, 20, 22, 23, 25, 26], days: [1, 3, 4, 5], shuklaPlus: true },
+  vehicle_property: { naks: [0, 3, 4, 6, 7, 12, 13, 14, 16, 21, 22, 23, 26], days: [1, 3, 4, 5], shuklaPlus: false },
+  business_start: { naks: [0, 3, 4, 7, 11, 12, 13, 16, 20, 21, 25, 26], days: [1, 3, 4, 5], shuklaPlus: true },
+  travel: { naks: [0, 4, 6, 7, 12, 16, 21, 22, 26], days: [0, 1, 3, 4, 5], shuklaPlus: false },
+  education: { naks: [0, 4, 6, 7, 12, 13, 14, 21, 22, 23, 26], days: [0, 3, 4, 5], shuklaPlus: false },
+};
+/** Yogas avoided for auspicious starts. */
+const BAD_YOGAS = new Set(["vishkambha", "atiganda", "shula", "shoola", "ganda", "vyaghata", "vajra", "vyatipata", "parigha", "vaidhriti"]);
+
+export type PurposeChecks = { tithi: boolean; vara: boolean; nakshatra: boolean; yoga: boolean; karana: boolean; tara: boolean | null; chandra: boolean | null };
+export type PurposeDay = {
+  date: string;
+  tone: PurposeTone;
+  checks: PurposeChecks;
+  /** The day's best daylight window (after sunrise, outside Rahu kalam), only on non-caution days. */
+  window: { start: string; end: string } | null;
+  sunrise: string | null;
+  /** Main reason code for the phrase bank (cal.p.why.*). */
+  why: "all_clear" | "chandrashtama" | "amavasya" | "rikta" | "tara_bad" | "yoga" | "nakshatra" | "weekday" | "stars_disagree";
+  stars_disagree?: boolean;
+};
+
+export function purposeDay(q: QuickDayFacts, purpose: Purpose): PurposeDay {
+  const r = PURPOSE_RULES[purpose];
+  const tnum = (q.tithiIndex % 15) + 1;
+  const amavasya = q.tithiIndex === 29;
+  const rikta = [4, 9, 14].includes(tnum) && !amavasya;
+  const ch8 = q.chandraHouse === 8;
+  const checks: PurposeChecks = {
+    tithi: !amavasya && !rikta && (!r.shuklaPlus || q.tithiIndex < 15 || tnum <= 5),
+    vara: r.days.includes(q.weekday),
+    nakshatra: r.naks.includes(q.nakIndex),
+    yoga: !BAD_YOGAS.has(String(q.yoga ?? "").toLowerCase().replace(/[^a-z]/g, "")),
+    karana: q.karana !== "Vishti",
+    tara: q.taraSupport == null ? null : q.taraSupport >= 0,
+    chandra: q.chandraSupport == null ? null : q.chandraSupport >= 0 && !ch8,
+  };
+  let why: PurposeDay["why"] = "all_clear";
+  let tone: PurposeTone;
+  const hard = ch8 || amavasya;
+  const softFails = [!checks.tithi, !checks.yoga, !checks.karana, checks.tara === false, !checks.nakshatra, !checks.vara].filter(Boolean).length;
+  // Favourable: the core limbs pass (purpose star, tithi, tarabala, chandrabala) with at most one
+  // minor limb (weekday, yoga, karana) off. Caution: Chandrashtama, Amavasya, or most limbs failing.
+  const core = checks.nakshatra && checks.tithi && checks.tara !== false && checks.chandra !== false;
+  const minorFails = [!checks.vara, !checks.yoga, !checks.karana].filter(Boolean).length;
+  if (hard || (rikta && checks.tara === false) || softFails >= 4) tone = "caution";
+  else if (core && minorFails <= 1) tone = "favourable";
+  else tone = "mixed";
+  if (ch8) why = "chandrashtama";
+  else if (amavasya) why = "amavasya";
+  else if (rikta) why = "rikta";
+  else if (checks.tara === false) why = "tara_bad";
+  else if (!checks.yoga || !checks.karana) why = "yoga";
+  else if (!checks.nakshatra) why = "nakshatra";
+  else if (!checks.vara) why = "weekday";
+  return { date: q.date, tone, checks, window: tone === "caution" ? null : pickBest(q, false), sunrise: q.sunrise ?? null, why };
+}
+
+/**
+ * A month for one purpose. With a likely (unconfirmed) star, every candidate star is scored and
+ * any day where they disagree is shown as mixed, never favourable.
+ */
+export function purposeMonth(month: string, places: CalPlace[], purpose: Purpose): PurposeDay[] {
+  if (!places.length) return [];
+  const start = DateTime.fromISO(`${month}-01`, { zone: places[0].zone });
+  const out: PurposeDay[] = [];
+  for (let d = start; d.month === start.month; d = d.plus({ days: 1 })) {
+    const iso = d.toISODate()!;
+    const days = places.map((p) => dayFacts(iso, p)).filter((q): q is QuickDayFacts => q != null).map((q) => purposeDay(q, purpose));
+    if (!days.length) continue;
+    const first = days[0];
+    if (days.some((x) => x.tone !== first.tone)) {
+      const anyCaution = days.some((x) => x.tone === "caution");
+      out.push({ ...first, tone: "mixed", why: "stars_disagree", stars_disagree: true, window: anyCaution ? null : first.window });
+    } else out.push(first);
+  }
+  return out;
+}

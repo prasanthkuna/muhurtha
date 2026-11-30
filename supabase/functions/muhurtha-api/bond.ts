@@ -35,7 +35,7 @@ import { ashtakoota, type MoonStar, starFromLon } from "./koota.ts";
 import { natalGrahas } from "./grahas.ts";
 import { moonSiderealLongitudeDeg, siderealMetaFromNameOrMoon } from "./ephemeris.ts";
 import { birthCertainty } from "./birth_certainty.ts";
-import { type CalDay, type CalPlace, coupleDayType, dayFacts, monthDays, moonDates, scoreDay, yearMonths } from "./calendar.ts";
+import { type CalDay, type CalPlace, type Purpose, PURPOSES, purposeMonth, coupleDayType, dayFacts, monthDays, moonDates, scoreDay, yearMonths } from "./calendar.ts";
 import { costUsd, createResponse, modelForAttempt, providerOf, readingModel, type ResponseObject, retrieveResponse } from "./openai_responses.ts";
 import { sendOneOffToProfile } from "./push.ts";
 import { BOND_PUSH, bondLoc } from "./bond_phrases.ts";
@@ -601,6 +601,7 @@ export async function invitePreview(admin: SupabaseClient, token: string) {
 export const BOND_ACTIONS = new Set([
   "bond_status", "match_quick", "partner_add", "partner_invite_create", "partner_invite_accept", "partner_unlink",
   "match_get", "bond_month_get", "bond_action_done", "calendar_month_get", "calendar_year_get", "birth_context_get",
+  "calendar_purpose_get",
 ]);
 
 const proRequired = (code = "pro_required_bond") => new BondError(code, "This is a Pro thing.", 403);
@@ -627,6 +628,26 @@ export async function handleBondAction(
       if (other && other.profile_id === profileId) bi = other;
     }
     return { birth_input_id: bi?.id ?? null, certainty: birthCertainty(bi, base.zone) };
+  }
+
+  if (action === "calendar_purpose_get") {
+    // Purpose muhurta month: engine-only (panchanga shuddhi, tarabala, chandrabala, purpose rules,
+    // local sunrise and daily windows). Likely star below 70%: both candidates; disagreement = mixed.
+    const [bi, pro] = await Promise.all([ownBirth(admin, profileId), deps.isPro(profileId)]);
+    if (!bi) throw new BondError("birth_required", "Add your birth details first", 409);
+    const purpose = PURPOSES.includes(body.purpose as Purpose) ? body.purpose as Purpose : "business_start";
+    const month = typeof body.month === "string" && /^\d{4}-\d{2}$/.test(body.month) ? body.month : today.slice(0, 7);
+    const me = personFrom(bi, "", base);
+    const certainty = birthCertainty(bi, base.zone);
+    const places = [me.place];
+    if (certainty.show_both && certainty.alt) {
+      const altIdx = NAKSHATRAS.indexOf(certainty.alt.nakshatra as never);
+      if (altIdx >= 0 && altIdx !== me.star.nak) places.push(placeFor({ nak: altIdx, pada: 2 }, base));
+    }
+    let days = purposeMonth(month, places, purpose);
+    const tomorrow = DateTime.fromISO(today).plus({ days: 1 }).toISODate()!;
+    if (!pro) days = days.filter((d) => d.date === today || d.date === tomorrow);
+    return { locked: !pro, month, today, purpose, days, certainty, stars_checked: places.length, version: "cal-p1" };
   }
 
   if (action === "calendar_month_get" || action === "calendar_year_get") {

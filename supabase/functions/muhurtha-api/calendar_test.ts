@@ -94,3 +94,18 @@ Deno.test("moon dates: next full moon from 24 Oct 2026 is 26 Oct", () => {
   assertEquals(m.purnima, "2026-10-26");
   assert(m.amavasya && m.amavasya > "2026-10-26", String(m.amavasya));
 });
+
+Deno.test("purpose calendar: tones, caution on chandrashtama/amavasya, mixed when stars disagree", async () => {
+  const { purposeMonth } = await import("./calendar.ts");
+  const P1 = { zone: "Asia/Kolkata", lat: 17.385, lng: 78.4867, natalNakshatra: "Hasta", natalRashi: "kanya" };
+  const P2 = { ...P1, natalNakshatra: "Chitra", natalRashi: "tula" };
+  const one = purposeMonth("2026-12", [P1], "marriage");
+  if (one.length !== 31) throw new Error("31 days");
+  const tones = new Set(one.map((d) => d.tone));
+  if (!tones.has("caution") || !(tones.has("favourable") || tones.has("mixed"))) throw new Error("tones " + [...tones]);
+  for (const d of one) if (d.why === "chandrashtama" || d.why === "amavasya") { if (d.tone !== "caution") throw new Error("hard caution"); }
+  for (const d of one) if (d.tone === "favourable" && (!d.checks.nakshatra || !d.checks.tithi || d.checks.tara === false)) throw new Error("fav must pass shuddhi");
+  const both = purposeMonth("2026-12", [P1, P2], "marriage");
+  if (!both.some((d) => d.stars_disagree && d.tone === "mixed")) throw new Error("expected disagreement days");
+  if (both.some((d) => d.stars_disagree && d.tone === "favourable")) throw new Error("disagree never favourable");
+});

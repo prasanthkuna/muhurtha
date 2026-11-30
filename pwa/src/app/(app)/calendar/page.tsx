@@ -14,8 +14,77 @@ import { fill, nakLabel } from "@/lib/messages-bond";
 import { AREA_ICON as AREA_GLYPH, AREA_ORDER, calWhyLine, tithiLabel } from "@/lib/cal-text";
 import { upcomingWindows } from "@/lib/day-dedupe";
 
-import { cachedMonth, cachedYear, fetchMonth, fetchYear, type MonthResp, type YearResp } from "@/lib/cal-cache";
+import { cachedMonth, cachedPurpose, cachedYear, fetchMonth, fetchPurpose, fetchYear, PURPOSE_IDS, type MonthResp, type PurposeDay, type PurposeId, type PurposeResp, type YearResp } from "@/lib/cal-cache";
 import { CertaintyLine } from "@/components/birth/certainty-line";
+
+const PTONE: Record<PurposeDay["tone"], { cell: string; dot: string; chip: string }> = {
+  favourable: TONE_FIX("supportive"),
+  mixed: TONE_FIX("mixed"),
+  caution: { cell: "bg-[#f4d3cc] text-[#8a3324]", dot: "bg-[#f4d3cc] border-[#d9907f]", chip: "bg-[#f4d3cc] text-[#8a3324]" },
+};
+function TONE_FIX(k: "supportive" | "mixed") {
+  return k === "supportive"
+    ? { cell: "bg-[#cfe7d7] text-success-ink font-semibold", dot: "bg-[#cfe7d7] border-[#8fc2a1]", chip: "bg-[#cfe7d7] text-success-ink" }
+    : { cell: "bg-[#f3e2bd] text-gold-text", dot: "bg-[#f3e2bd] border-[#d9b874]", chip: "bg-[#f3e2bd] text-gold-text" };
+}
+
+function PurposeGrid({ data, picked, onPick }: { data: PurposeResp; picked: string | null; onPick: (d: string) => void }) {
+  const { locale } = useLocale();
+  const first = data.days[0];
+  const lead = first ? (new Date(`${first.date}T12:00:00Z`).getUTCDay() + 6) % 7 : 0;
+  const wd = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(locale === "te" ? "te-IN" : locale === "hi" ? "hi-IN" : "en-IN", { weekday: "narrow" }));
+  return (
+    <section className="rounded-3xl border border-line bg-paper px-3 py-4" data-testid="calp-month">
+      <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-ink-tertiary">{wd.map((w, i) => <span key={i}>{w}</span>)}</div>
+      <div className="mt-1 grid grid-cols-7 gap-1">
+        {Array.from({ length: lead }, (_, i) => <span key={`x${i}`} />)}
+        {data.days.map((d) => (
+          <button
+            key={d.date}
+            type="button"
+            onClick={() => onPick(d.date)}
+            className={cn(
+              "relative flex aspect-square items-center justify-center rounded-xl text-sm tabular-nums",
+              d.date === picked ? "bg-ink font-semibold text-paper" : PTONE[d.tone].cell,
+              d.date === data.today && d.date !== picked ? "ring-2 ring-gold-accent" : "",
+            )}
+            data-testid={`calp-day-${d.date}`}
+            data-tone={d.tone}
+          >
+            {Number(d.date.slice(8))}
+            {d.stars_disagree ? <span className="absolute right-1 top-1 text-[9px] leading-none">½</span> : null}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function PurposeDetail({ d, purpose }: { d: PurposeDay; purpose: PurposeId }) {
+  const { t, locale } = useLocale();
+  const checks = (["tithi", "vara", "nakshatra", "yoga", "karana", "tara", "chandra"] as const).filter((k) => d.checks[k] !== null);
+  return (
+    <div className="rounded-2xl border border-line bg-paper px-4 py-4" data-testid={`calp-detail-${d.date}`}>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-semibold text-ink">{t(`calp.p.${purpose}`)} · {shortDate(d.date, locale)}</p>
+        <span className={cn("rounded-full px-2.5 py-0.5 text-[11px] font-semibold", PTONE[d.tone].chip)}>{t(`calp.tone.${d.tone}`)}</span>
+      </div>
+      <p className="mt-2 text-sm leading-relaxed text-ink-secondary" data-testid="calp-why">{t(`calp.why.${d.why}`)}</p>
+      <p className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-ink-tertiary">{t("calp.checks")}</p>
+      <div className="mt-1 flex flex-wrap gap-1.5 text-[11px]">
+        {checks.map((k) => (
+          <span key={k} className={cn("rounded-full px-2 py-0.5", d.checks[k] ? "bg-[#cfe7d7] text-success-ink" : "bg-canvas text-ink-tertiary line-through")}>
+            {d.checks[k] ? "✓" : "✕"} {t(`calp.c.${k}`)}
+          </span>
+        ))}
+      </div>
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-secondary">
+        {d.window ? <span>{t("calp.window")}: <b className="text-ink">{clock(d.window.start)}–{clock(d.window.end)}</b></span> : null}
+        {d.sunrise ? <span>{t("calp.sunrise")}: {clock(d.sunrise)}</span> : null}
+      </div>
+    </div>
+  );
+}
 
 // Three clearly different tints (green / warm sand / lavender) at a strength that still reads on
 // a phone in daylight; cell, legend swatch and chip use the same colour per tone.
@@ -230,6 +299,28 @@ export default function CalendarPage() {
   }, [view, isPro, userId, attempt]);
 
   useEffect(() => setYear(null), [isPro]);
+
+  // Purpose calendar: the engine recolours the month for one purpose (no AI).
+  const [purpose, setPurpose] = useState<PurposeId | null>(null);
+  const [pdata, setPdata] = useState<PurposeResp | null>(null);
+  useEffect(() => {
+    if (!purpose || !data || data.locked) {
+      setPdata(null);
+      return;
+    }
+    let alive = true;
+    const m = data.month;
+    const hit = cachedPurpose(userId, isPro, m, purpose);
+    setPdata(hit);
+    fetchPurpose(userId, isPro, m, purpose)
+      .then((r) => alive && setPdata(r))
+      .catch(() => alive && !hit && setErr("failed"));
+    return () => {
+      alive = false;
+    };
+  }, [purpose, data, isPro, userId]);
+  const pickedPurposeDay = useMemo(() => pdata?.days.find((d) => d.date === picked) ?? null, [pdata, picked]);
+  const favCount = pdata ? pdata.days.filter((d) => d.tone === "favourable").length : 0;
   const pickedDay = useMemo(() => data?.days.find((d) => d.date === picked) ?? null, [data, picked]);
 
   return (
@@ -281,6 +372,37 @@ export default function CalendarPage() {
               <p className="font-serif text-lg text-ink">{monthLabel(data.month, locale)}</p>
               <button type="button" aria-label="next month" onClick={() => setMonth(shiftMonth(data.month, 1))} className="rounded-full p-2 text-ink-secondary hover:bg-gold-wash/40" data-testid="cal-next"><ChevronRight className="h-5 w-5" /></button>
             </div>
+            <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="radiogroup" aria-label={t("calp.title")} data-testid="calp-picker">
+              {([null, ...PURPOSE_IDS] as (PurposeId | null)[]).map((p) => (
+                <button
+                  key={p ?? "general"}
+                  type="button"
+                  role="radio"
+                  aria-checked={purpose === p}
+                  onClick={() => setPurpose(p)}
+                  className={cn("shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold", purpose === p ? "border-ink bg-ink text-paper" : "border-line bg-paper text-ink-secondary")}
+                  data-testid={`calp-pick-${p ?? "general"}`}
+                >
+                  {p ? t(`calp.p.${p}`) : t("calp.general")}
+                </button>
+              ))}
+            </div>
+            {purpose && pdata ? (
+              <>
+                <PurposeGrid data={pdata} picked={picked} onPick={setPicked} />
+                <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-[11px] text-ink-secondary">
+                  {(["favourable", "mixed", "caution"] as const).map((k) => (
+                    <span key={k} className="inline-flex items-center gap-1"><span className={cn("h-3.5 w-3.5 rounded border", PTONE[k].dot)} />{t(`calp.tone.${k}`)}</span>
+                  ))}
+                </div>
+                <p className="text-center text-xs text-ink-secondary" data-testid="calp-count">{favCount ? fill(t("calp.count"), { n: favCount }) : t("calp.none")}</p>
+                {pickedPurposeDay ? <PurposeDetail d={pickedPurposeDay} purpose={purpose} /> : null}
+                <p className="text-center text-[11px] text-ink-tertiary">{t("calp.engineNote")}</p>
+              </>
+            ) : purpose ? (
+              <MonthSkeleton />
+            ) : (
+            <>
             <MonthGrid data={data} picked={picked} onPick={setPicked} />
             <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-[11px] text-ink-secondary">
               {(["supportive", "mixed", "rest"] as const).map((k) => (
@@ -298,6 +420,8 @@ export default function CalendarPage() {
               <p className="mt-1.5 inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-warning-ink/70" />{t("cal.legend.dot")}</p>
             </details>
             {pickedDay ? <DayDetail d={pickedDay} label={pickedDay.date === data.today ? t("cal.today") : undefined} today={data.today} zone={data.zone} nowMs={nowMs} /> : null}
+            </>
+            )}
           </div>
         )
       ) : !year ? (
