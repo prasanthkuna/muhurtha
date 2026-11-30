@@ -44,6 +44,8 @@ function syncServer(action: "saved_event_save" | "saved_event_delete", body: Rec
 }
 
 export function savePlan(plan: Omit<SavedPlan, "id" | "createdAt">): SavedPlan {
+  const existing = readAll().find((p) => p.purposeType && p.purposeType === plan.purposeType && p.eventDate === plan.eventDate);
+  if (existing) return existing;
   const row: SavedPlan = {
     ...plan,
     id: crypto.randomUUID(),

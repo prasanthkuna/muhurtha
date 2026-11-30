@@ -6,6 +6,7 @@ import { ProseBlock } from "@/components/editorial/prose-block";
 import { useLocale } from "@/context/locale-context";
 import { deleteSavedPlan, listSavedPlans, syncSavedPlans } from "@/lib/saved-plans";
 import { formatWindowRange } from "@/lib/format-time";
+import { PURPOSE_IDS, type PurposeId } from "@/lib/cal-cache";
 import { useEffect, useMemo, useState } from "react";
 
 export default function PlansPage() {
@@ -40,10 +41,10 @@ export default function PlansPage() {
               className="rounded-2xl border border-line bg-paper p-4 shadow-[0_8px_24px_rgba(36,32,25,0.04)]"
             >
               <p className="text-xs font-semibold uppercase tracking-wide text-gold-text">
-                {p.purposeLabel}
+                {PURPOSE_IDS.includes(p.purposeType as PurposeId) ? t(`calp.p.${p.purposeType}`) : p.purposeLabel}
               </p>
               <p className="mt-1 font-serif text-lg text-ink">{p.eventDate}</p>
-              <p className="mt-1 text-sm text-ink-secondary">{p.cityLabel || "—"}</p>
+              {p.cityLabel ? <p className="mt-1 text-sm text-ink-secondary">{p.cityLabel}</p> : null}
               {p.windowStart && p.windowEnd ? (
                 <p className="mt-2 text-sm text-success-ink">
                   {formatWindowRange(p.windowStart, p.windowEnd)}

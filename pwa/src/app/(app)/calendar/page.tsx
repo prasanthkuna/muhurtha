@@ -16,7 +16,7 @@ import { upcomingWindows } from "@/lib/day-dedupe";
 
 import { cachedMonth, cachedPurpose, cachedYear, fetchMonth, fetchPurpose, fetchYear, PURPOSE_IDS, type MonthResp, type PurposeDay, type PurposeId, type PurposeResp, type YearResp } from "@/lib/cal-cache";
 import { CertaintyLine } from "@/components/birth/certainty-line";
-import { listSavedPlans, savePlan } from "@/lib/saved-plans";
+import { listSavedPlans, savePlan, syncSavedPlans } from "@/lib/saved-plans";
 
 const PTONE: Record<PurposeDay["tone"], { cell: string; dot: string; chip: string }> = {
   favourable: TONE_FIX("supportive"),
@@ -64,7 +64,13 @@ function PurposeGrid({ data, picked, onPick }: { data: PurposeResp; picked: stri
 function PurposeDetail({ d, purpose, today }: { d: PurposeDay; purpose: PurposeId; today: string }) {
   const { t, locale } = useLocale();
   const [saved, setSaved] = useState(false);
-  useEffect(() => setSaved(listSavedPlans().some((p) => p.eventDate === d.date && p.purposeType === purpose)), [d.date, purpose]);
+  useEffect(() => {
+    const has = (list: { eventDate: string; purposeType: string }[]) => list.some((p) => p.eventDate === d.date && p.purposeType === purpose);
+    setSaved(has(listSavedPlans()));
+    let live = true;
+    void syncSavedPlans().then((list) => { if (live && has(list)) setSaved(true); });
+    return () => { live = false; };
+  }, [d.date, purpose]);
   const checks = (["tithi", "vara", "nakshatra", "yoga", "karana", "tara", "chandra"] as const).filter((k) => d.checks[k] !== null);
   return (
     <div className="rounded-2xl border border-line bg-paper px-4 py-4" data-testid={`calp-detail-${d.date}`}>
