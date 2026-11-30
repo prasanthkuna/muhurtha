@@ -51,7 +51,7 @@ export function CertaintyLine({ certainty, always = false, className = "" }: { c
       {c.show_both ? <p className="mt-0.5">{t("cert.bothNote")}</p> : null}
       {c.time !== "exact" ? <p className="mt-0.5">{t(c.time === "range" ? "cert.rangeTime" : "cert.unknownTime")}</p> : null}
       {c.nudge ? (
-        <Link href="/settings#birth" className="mt-1 inline-block font-semibold text-gold-text underline-offset-4 hover:underline" data-testid="certainty-nudge">
+        <Link href={chartBi && !useOwn ? "/settings#charts" : "/settings#birth"} className="mt-1 inline-block font-semibold text-gold-text underline-offset-4 hover:underline" data-testid="certainty-nudge">
           {t(c.star_status === "unknown" ? "cert.nudgeStar" : "cert.nudge")} →
         </Link>
       ) : null}
