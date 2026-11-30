@@ -710,6 +710,8 @@ export async function handleBondAction(
     const name = firstName(String(body.name ?? ""), "").slice(0, 40);
     const q = quickStar((body.b as Record<string, unknown>) ?? null);
     if (!name || !q) throw new BondError("invalid_input", "A name and a birth date or star are needed", 400);
+    const { data: same } = await admin.from("bond_saved_partners").select("id").eq("profile_id", profileId).eq("name", name).eq("nakshatra", NAKSHATRAS[q.star.nak]).limit(1).maybeSingle();
+    if (same) return { id: (same as { id: string }).id, existing: true };
     const { count } = await admin.from("bond_saved_partners").select("id", { count: "exact", head: true }).eq("profile_id", profileId);
     if ((count ?? 0) >= 12) throw new BondError("partners_full", "Up to 12 saved people", 409);
     // Only the Moon star is kept (not the birth date or time).
