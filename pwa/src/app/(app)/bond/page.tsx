@@ -12,6 +12,8 @@ import { LoveView, MatchView } from "@/components/bond/match-view";
 import { MonthView } from "@/components/bond/month-view";
 import { PartnerForm } from "@/components/bond/partner-form";
 import { QuickMatch, type QuickResult } from "@/components/bond/quick-match";
+import { personPayload } from "@/components/bond/person-picker";
+import { SavedPeople, SavePersonButton, StageInsightCard, StagePicker, useStage } from "@/components/bond/stage-panel";
 import { ScoreRing } from "@/components/bond/score-ring";
 import { TodayCard } from "@/components/bond/today-card";
 import type { BirthDetailsValues } from "@/components/birth/birth-details-fields";
@@ -210,6 +212,8 @@ function BondInner() {
   const { status, err, load, setStatus } = useBondStatus(userId);
   const [tab, setTab] = useState<Tab>(() => (params.get("tab") === "month" ? "month" : params.get("tab") === "love" ? "love" : "match"));
   const [adding, setAdding] = useState<QuickResult | null | "blank">(null);
+  const { stage, setStage } = useStage();
+  const [savedKey, setSavedKey] = useState(0);
 
   useEffect(() => {
     void load();
@@ -249,7 +253,18 @@ function BondInner() {
     return (
       <div className="space-y-5">
         {/* One way in: the quick match (its result has the save button); no duplicate "Add your partner" link. */}
-        <QuickMatch myName={t("match.you")} onSave={(r) => startAdd(r)} />
+        <StagePicker stage={stage} onChange={setStage} />
+        <QuickMatch
+          myName={t("match.you")}
+          onSave={(r) => startAdd(r)}
+          renderExtra={(r) => (
+            <>
+              <StageInsightCard stage={stage} source={{ b: personPayload(r.input) }} />
+              <div className="flex justify-center"><SavePersonButton name={r.partnerName} b={personPayload(r.input)} onSaved={() => setSavedKey((k) => k + 1)} /></div>
+            </>
+          )}
+        />
+        <SavedPeople stage={stage} refreshKey={savedKey} />
       </div>
     );
   }
@@ -280,6 +295,8 @@ function BondInner() {
         </div>
       </section>
 
+      <StagePicker stage={stage} onChange={setStage} />
+      <StageInsightCard stage={stage} source="linked" />
       <TodayCard status={status} partnerName={m.b_name} />
       <InviteCard link={status.link} myName={m.a_name} onChanged={() => void load()} />
 
@@ -300,6 +317,24 @@ function BondInner() {
       </div>
 
       {tab === "month" ? <MonthPanel today={status.today} /> : <MatchPanel key={tab} tab={tab} initial={status} />}
+
+      <details className="rounded-3xl border border-line bg-paper px-4 py-3" data-testid="bond-compare-other">
+        <summary className="cursor-pointer text-sm font-semibold text-gold-text">{t("bstage.save")}</summary>
+        <div className="mt-3">
+          <QuickMatch
+            myName={t("match.you")}
+            hideSave
+            onSave={() => {}}
+            renderExtra={(r) => (
+              <>
+                <StageInsightCard stage={stage} source={{ b: personPayload(r.input) }} />
+                <div className="flex justify-center"><SavePersonButton name={r.partnerName} b={personPayload(r.input)} onSaved={() => setSavedKey((k) => k + 1)} /></div>
+              </>
+            )}
+          />
+        </div>
+      </details>
+      <SavedPeople stage={stage} refreshKey={savedKey} />
 
       <div className="flex justify-center gap-4 pt-4 text-xs text-ink-tertiary">
         {status.link.role === "owner" ? (

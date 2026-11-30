@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { MuhField, MuhInput } from "@/components/ui/form-fields";
 import { ShareCardButton } from "@/components/share/share-button";
 import { useLocale } from "@/context/locale-context";
@@ -14,7 +14,7 @@ import { emptyPerson, PersonPicker, personPayload, type PersonInput } from "./pe
 export type QuickResult = { total: number; band: Band; approximate: boolean; partnerName: string; input: PersonInput };
 
 /** Free hook (in app): your chart vs. their star or date → guna total + band + share card. */
-export function QuickMatch({ myName, onSave }: { myName: string; onSave: (r: QuickResult) => void }) {
+export function QuickMatch({ myName, onSave, renderExtra, hideSave = false }: { myName: string; onSave: (r: QuickResult) => void; renderExtra?: (r: QuickResult) => ReactNode; hideSave?: boolean }) {
   const { t, locale } = useLocale();
   const [name, setName] = useState("");
   const [person, setPerson] = useState<PersonInput>(emptyPerson);
@@ -79,15 +79,16 @@ export function QuickMatch({ myName, onSave }: { myName: string; onSave: (r: Qui
             {t("bond.quick.again")}
           </button>
         </div>
-        <button
+        {hideSave ? null : <button
           type="button"
           onClick={() => onSave(result)}
           className="mt-5 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-gold-button px-6 text-sm font-semibold text-ink shadow-sm"
           data-testid="quick-save"
         >
           {fill(t("bond.save.cta"), { name: result.partnerName })}
-        </button>
+        </button>}
         <p className="mt-3 text-center text-[11px] leading-relaxed text-ink-tertiary">{t("bond.myth")}</p>
+        {renderExtra ? <div className="mt-5 space-y-3">{renderExtra(result)}</div> : null}
       </section>
     );
   }

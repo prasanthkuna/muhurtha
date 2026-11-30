@@ -35,6 +35,7 @@ import { ashtakoota, type MoonStar, starFromLon } from "./koota.ts";
 import { natalGrahas } from "./grahas.ts";
 import { moonSiderealLongitudeDeg, siderealMetaFromNameOrMoon } from "./ephemeris.ts";
 import { birthCertainty } from "./birth_certainty.ts";
+import { type Stage, isStage, stageInsight } from "./bond_stage.ts";
 import { type CalDay, type CalPlace, type Purpose, PURPOSES, purposeMonth, coupleDayType, dayFacts, monthDays, moonDates, scoreDay, yearMonths } from "./calendar.ts";
 import { costUsd, createResponse, modelForAttempt, providerOf, readingModel, type ResponseObject, retrieveResponse } from "./openai_responses.ts";
 import { sendOneOffToProfile } from "./push.ts";
@@ -613,7 +614,8 @@ export async function invitePreview(admin: SupabaseClient, token: string) {
 export const BOND_ACTIONS = new Set([
   "bond_status", "match_quick", "partner_add", "partner_invite_create", "partner_invite_accept", "partner_unlink",
   "match_get", "bond_month_get", "bond_action_done", "calendar_month_get", "calendar_year_get", "birth_context_get",
-  "calendar_purpose_get",
+  "calendar_purpose_get", "bond_stage_get", "bond_stage_set", "bond_insight", "bond_partners_list", "bond_partner_save",
+  "bond_partner_delete",
 ]);
 
 const proRequired = (code = "pro_required_bond") => new BondError(code, "This is a Pro thing.", 403);
@@ -640,6 +642,85 @@ export async function handleBondAction(
       if (other && other.profile_id === profileId) bi = other;
     }
     return { birth_input_id: bi?.id ?? null, certainty: birthCertainty(bi, base.zone) };
+  }
+
+  if (action === "bond_stage_get" || action === "bond_stage_set") {
+    if (action === "bond_stage_set") {
+      if (!isStage(body.stage)) throw new BondError("invalid_stage", "Unknown stage", 400);
+      const { error } = await admin.from("bond_profiles").upsert({ profile_id: profileId, stage: body.stage, updated_at: new Date().toISOString() }, { onConflict: "profile_id" });
+      if (error) throw error;
+      return { stage: body.stage };
+    }
+    const { data } = await admin.from("bond_profiles").select("stage").eq("profile_id", profileId).maybeSingle();
+    const found = await activeLinkFor(admin, profileId);
+    // Sensible first guess from the existing relationship kind; nothing is written until the user picks.
+    const guess: Stage = found ? (found.link.relationship_kind === "married" ? "married" : found.link.relationship_kind === "engaged" ? "planning_marriage" : "dating") : "single";
+    return { stage: isStage((data as { stage?: string } | null)?.stage) ? (data as { stage: Stage }).stage : guess, saved: Boolean(data) };
+  }
+
+  if (action === "bond_insight") {
+    // Stage framing over ashtakoota: patterns, strengths, friction, timing. Engine-only.
+    const bi = await ownBirth(admin, profileId);
+    if (!bi) throw new BondError("birth_required", "Add your birth details first", 409);
+    const me = personFrom(bi, "", base);
+    let stage: Stage = isStage(body.stage) ? body.stage : "dating";
+    if (!isStage(body.stage)) {
+      const { data } = await admin.from("bond_profiles").select("stage").eq("profile_id", profileId).maybeSingle();
+      if (isStage((data as { stage?: string } | null)?.stage)) stage = (data as { stage: Stage }).stage;
+    }
+    let other: { star: MoonStar; approx: boolean; place: CalPlace | null; name: string } | null = null;
+    if (typeof body.partner_id === "string") {
+      const { data } = await admin.from("bond_saved_partners").select("name, nakshatra, pada, approximate").eq("id", body.partner_id).eq("profile_id", profileId).maybeSingle();
+      const row = data as { name: string; nakshatra: string; pada: number; approximate: boolean } | null;
+      const q = row ? quickStar({ nakshatra: row.nakshatra, pada: row.pada }) : null;
+      if (row && q) other = { star: q.star, approx: row.approximate, place: placeFor(q.star, base), name: row.name };
+    } else if (body.b && typeof body.b === "object") {
+      const q = quickStar(body.b as Record<string, unknown>);
+      if (q) other = { star: q.star, approx: q.approx, place: placeFor(q.star, base), name: "" };
+    } else {
+      const found = await activeLinkFor(admin, profileId);
+      if (found) {
+        const obi = await birthById(admin, found.role === "owner" ? found.link.partner_birth_input_id : found.link.owner_birth_input_id);
+        if (obi) {
+          const op = personFrom(obi, "", base);
+          other = { star: op.star, approx: op.starApprox, place: op.place, name: found.role === "owner" ? firstName(found.link.partner_name, "") : "" };
+        }
+      }
+    }
+    if (!other) throw new BondError("invalid_input", "Need a birth date or a star for the other person", 400);
+    const ins = stageInsight(me.star, other.star, stage, { approximate: me.starApprox || other.approx, aPlace: me.place, bPlace: other.place, today });
+    return { ...ins, b_name: other.name };
+  }
+
+  if (action === "bond_partners_list") {
+    const { data, error } = await admin.from("bond_saved_partners").select("id, name, nakshatra, pada, approximate, created_at").eq("profile_id", profileId).order("created_at", { ascending: false }).limit(12);
+    if (error) throw error;
+    const bi = await ownBirth(admin, profileId);
+    const me = bi ? personFrom(bi, "", base) : null;
+    const items = ((data ?? []) as { id: string; name: string; nakshatra: string; pada: number; approximate: boolean }[]).map((r) => {
+      const q = quickStar({ nakshatra: r.nakshatra, pada: r.pada });
+      const m = me && q ? ashtakoota(me.star, q.star) : null;
+      return { id: r.id, name: r.name, nakshatra: r.nakshatra, approximate: r.approximate || Boolean(me?.starApprox), total: m?.total ?? null, band: m?.band ?? null };
+    });
+    return { items };
+  }
+
+  if (action === "bond_partner_save") {
+    const name = firstName(String(body.name ?? ""), "").slice(0, 40);
+    const q = quickStar((body.b as Record<string, unknown>) ?? null);
+    if (!name || !q) throw new BondError("invalid_input", "A name and a birth date or star are needed", 400);
+    const { count } = await admin.from("bond_saved_partners").select("id", { count: "exact", head: true }).eq("profile_id", profileId);
+    if ((count ?? 0) >= 12) throw new BondError("partners_full", "Up to 12 saved people", 409);
+    // Only the Moon star is kept (not the birth date or time).
+    const { data, error } = await admin.from("bond_saved_partners").insert({ profile_id: profileId, name, nakshatra: NAKSHATRAS[q.star.nak], pada: q.star.pada, approximate: q.approx }).select("id").single();
+    if (error) throw error;
+    return { id: (data as { id: string }).id };
+  }
+
+  if (action === "bond_partner_delete") {
+    const { error } = await admin.from("bond_saved_partners").delete().eq("id", String(body.id ?? "")).eq("profile_id", profileId);
+    if (error) throw error;
+    return { ok: true };
   }
 
   if (action === "calendar_purpose_get") {
