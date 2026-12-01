@@ -263,15 +263,3 @@ export function ExplainButton({ term, screen, value, label }: { term: string; sc
   );
 }
 
-/** A row of Explain chips for a screen's traditional terms. */
-export function ExplainRow({ screen, terms, className }: { screen: ExplainScreen; terms: { term: string; value?: string }[]; className?: string }) {
-  const { t } = useLocale();
-  return (
-    <div className={className ?? "mb-4"} data-testid={`explain-row-${screen}`}>
-      <p className="mb-2 text-xs font-semibold uppercase text-ink-tertiary">{t("live.explainRow")}</p>
-      <div className="flex flex-wrap gap-2">
-        {terms.map((x) => <ExplainButton key={x.term} term={x.term} screen={screen} value={x.value} />)}
-      </div>
-    </div>
-  );
-}

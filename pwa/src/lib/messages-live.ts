@@ -34,7 +34,6 @@ const en: Record<string, string> = {
   "live.perspective": "Traditional timing is one view. Check the practical side too.",
   "live.askAboutQ": "What does {title} mean for me today?",
   "live.explainError": "Couldn't load this right now. Try again in a moment.",
-  "live.explainRow": "Words on this screen",
 };
 
 const te: Record<string, string> = {
@@ -70,7 +69,6 @@ const te: Record<string, string> = {
   "live.perspective": "సంప్రదాయ టైమింగ్ ఒక దృష్టి మాత్రమే. ప్రాక్టికల్ విషయాలు కూడా చూసుకోండి.",
   "live.askAboutQ": "{title} ఈరోజు నాకు ఏం చెబుతోంది?",
   "live.explainError": "ఇప్పుడు లోడ్ అవ్వలేదు. కాసేపాగి మళ్ళీ ట్రై చేయండి.",
-  "live.explainRow": "ఈ స్క్రీన్‌లోని పదాలు",
 };
 
 const hi: Record<string, string> = {
@@ -106,7 +104,6 @@ const hi: Record<string, string> = {
   "live.perspective": "पारंपरिक समय एक नज़रिया है। व्यावहारिक बातें भी ज़रूर देखिए।",
   "live.askAboutQ": "{title} का आज मेरे लिए क्या मतलब है?",
   "live.explainError": "अभी लोड नहीं हो पाया। थोड़ी देर में फिर कोशिश कीजिए।",
-  "live.explainRow": "इस स्क्रीन के शब्द",
 };
 
 export const LIVE: Record<AppLocale, Record<string, string>> = { en, te, hi } as Record<AppLocale, Record<string, string>>;

@@ -1,6 +1,5 @@
 "use client";
 
-import { ExplainRow } from "@/components/explainer/explain-sheet";
 import { ReadingUnavailable } from "@/components/shell/reading-unavailable";
 import Link from "next/link";
 import { ChevronRight } from "@/components/celestial/muh-icon";
@@ -154,17 +153,6 @@ export default function DecodePage() {
           <ChevronRight className="h-4 w-4" aria-hidden />
         </Link>
       </div>
-
-      <ExplainRow
-        screen="decode"
-        className=""
-        terms={[
-          { term: "nakshatra", value: today?.birthStar ?? undefined },
-          { term: "moon_sign" },
-          { term: "mahadasha" },
-          { term: "life_chapter" },
-        ]}
-      />
 
       <div className="flex justify-end border-t border-line pt-4" data-testid="decode-share-row">
         <ShareCardButton

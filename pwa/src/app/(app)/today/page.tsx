@@ -1,6 +1,5 @@
 "use client";
 
-import { ExplainRow } from "@/components/explainer/explain-sheet";
 import { CertaintyLine } from "@/components/birth/certainty-line";
 import { ReadingUnavailable } from "@/components/shell/reading-unavailable";
 import Link from "next/link";
@@ -412,19 +411,6 @@ export default function TodayPage() {
 
       <PrimaryButton href="/timing">{t("today.checkTiming")}</PrimaryButton>
       <CertaintyLine />
-      {!dayLoading ? (
-        <ExplainRow
-          screen="today"
-          className=""
-          terms={[
-            { term: "nakshatra", value: day?.dayStar ?? undefined },
-            { term: "tithi", value: day?.tithi ?? undefined },
-            { term: "tara_bala", value: day?.tara ?? undefined },
-            { term: "good_slot" },
-            { term: "rahu_kalam" },
-          ]}
-        />
-      ) : null}
       {!dayLoading && !dayError && !cardMissing ? (
         <div className="flex flex-wrap items-center justify-end gap-2" data-testid="today-share-row">
           {isToday ? <InstallChip className="mr-auto" /> : null}

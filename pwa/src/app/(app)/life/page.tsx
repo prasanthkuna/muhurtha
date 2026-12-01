@@ -1,6 +1,5 @@
 "use client";
 
-import { ExplainRow } from "@/components/explainer/explain-sheet";
 import { CertaintyLine } from "@/components/birth/certainty-line";
 import { ReadingUnavailable } from "@/components/shell/reading-unavailable";
 import Link from "next/link";
@@ -514,7 +513,6 @@ export default function LifeIndexPage() {
       )}
 
       <CertaintyLine />
-      <ExplainRow screen="life" className="" terms={[{ term: "life_chapter" }, { term: "mahadasha" }, { term: "antardasha" }]} />
 
       <JumpToNow label={t("life.jumpNow")} />
 
