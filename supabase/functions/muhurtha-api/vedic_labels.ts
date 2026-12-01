@@ -120,9 +120,10 @@ export type SignDisplay = {
 };
 
 export function normalizeLocale(raw: string | undefined): AppLocale {
-  const x = (raw ?? "en").toLowerCase();
-  if (x === "te" || x === "hi") return x;
-  return "en";
+  // Telugu is the default language (Dec 2026); English and Hindi only when chosen.
+  const x = (raw ?? "te").toLowerCase().slice(0, 2);
+  if (x === "en" || x === "hi") return x;
+  return "te";
 }
 
 export function rashiKeyFromSiderealLon(lonDeg: number): string {

@@ -29,9 +29,9 @@ const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : us
 const LocaleContext = createContext<LocaleContextValue | null>(null);
 
 export function LocaleProvider({ children }: { children: ReactNode }) {
-  // Start from "en" on both server and client so hydration matches (React #418); the saved
+  // Start from "te" (the default) on both server and client so hydration matches (React #418); the saved
   // device locale is applied in a layout effect, before the first paint.
-  const [locale, setLocaleState] = useState<AppLocale>("en");
+  const [locale, setLocaleState] = useState<AppLocale>("te");
   const [localeReady, setLocaleReady] = useState(false);
 
   useIsomorphicLayoutEffect(() => {

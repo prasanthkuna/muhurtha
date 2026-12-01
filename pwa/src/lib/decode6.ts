@@ -1,17 +1,19 @@
 /** Decode v6 (MUH-12) shape as stored by the edge (content.decode6 → me_profile.decode6). */
-export type Decode6Side = { headline: string; text: string; shows_in: string };
-export type Decode6Topic = { topic_id: string; headline: string; body: string; action: string };
+export type Decode6Side = { headline: string; text: string; shows_in?: string };
+/** v6.1: one `line` per topic. v6.0: headline/body/action. */
+export type Decode6Topic = { topic_id: string; line?: string; headline?: string; body?: string; action?: string };
+export const topicLine = (t: Decode6Topic) => t.line ?? t.body ?? "";
 export type Decode6View = {
   version: string;
   locale: string;
   profile: {
     title: string;
     one_liner: string;
-    why: string;
+    why?: string;
     sides: { outer: Decode6Side; inner: Decode6Side; core: Decode6Side };
     misread: { seen_as: string; really: string };
     superpower: string;
-    hidden_strength: string;
+    hidden_strength?: string;
     trap: string;
     trap_fix: string;
     week_lines: string[];

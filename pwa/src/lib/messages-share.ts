@@ -43,7 +43,7 @@ export const EXTRA: Record<"en" | "te" | "hi", Record<string, string>> = {
     "settings.pushSpamHelp": "If Chrome marks an alert “possible spam”, tap it and pick “Always show”. Installing the app helps too.",
   },
   te: {
-    "shareCard.share": "షేర్",
+    "shareCard.share": "పంచుకోండి",
     "shareCard.title": "ఈ కార్డ్ షేర్ చేయండి",
     "shareCard.preparing": "మీ కార్డ్ రెడీ అవుతోంది…",
     "shareCard.failed": "కార్డ్ రెడీ అవ్వలేదు. మళ్లీ ట్రై చేయండి.",

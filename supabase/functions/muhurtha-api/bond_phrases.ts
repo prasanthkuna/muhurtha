@@ -53,5 +53,5 @@ export const BOND_PUSH: Record<BondLocale, Copy> = {
 };
 
 export function bondLoc(raw: string | null | undefined): BondLocale {
-  return raw === "te" || raw === "hi" ? raw : "en";
+  return raw === "en" || raw === "hi" ? raw : "te";
 }

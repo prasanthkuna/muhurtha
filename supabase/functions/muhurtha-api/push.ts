@@ -337,7 +337,7 @@ export async function sendToSubscription(
 }
 
 function loc(raw: string | null | undefined): PushLocale {
-  return raw === "te" || raw === "hi" ? raw : "en";
+  return raw === "en" || raw === "hi" ? raw : "te";
 }
 
 type Tone = PushVerdict["tone"] | null;

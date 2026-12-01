@@ -605,7 +605,7 @@ async function polishAndSave(
   // the background so Calendar/Today keep their full written copy (Pro value).
   if (saved && isV4(facts)) background(fillDaysV4(admin, reading.id).then(() => {}));
   // Decode v6 (MUH-12): off unless env DECODE_V6 names this locale; adult charts only.
-  if (saved && isV5(facts) && !facts.is_child && decodeV6Enabled(reading.locale)) background(writeDecode6(admin, reading.id).then(() => {}));
+  if (saved && isV4(facts) && !facts.is_child && decodeV6Enabled(reading.locale)) background(writeDecode6(admin, reading.id).then(() => {}));
   return job;
 }
 

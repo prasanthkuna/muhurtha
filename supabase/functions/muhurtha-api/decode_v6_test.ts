@@ -22,9 +22,11 @@ const facts = {
   chapters: [{ chapter_id: 1, md: "Jupiter", ad: "Saturn", period: "x" }], current_chapter_id: 1, story: { themes: [] },
 } as unknown as V2Facts;
 
-Deno.test("decode6 flag is off by default", () => {
+Deno.test("decode6 flag is on by default and can be switched off", () => {
   Deno.env.delete("DECODE_V6");
-  assertEquals(decodeV6Enabled("en"), false);
+  assertEquals(decodeV6Enabled("te"), true);
+  Deno.env.set("DECODE_V6", "0");
+  assertEquals(decodeV6Enabled("te"), false);
   Deno.env.set("DECODE_V6", "en");
   assertEquals(decodeV6Enabled("en"), true);
   assertEquals(decodeV6Enabled("te"), false);
@@ -48,13 +50,29 @@ Deno.test("decode6 grounding: three layers and where each shows", () => {
 });
 
 Deno.test("decode6 validators: jargon, numbers, Telugu English, fragments", () => {
-  const good = { topic_id: "career", headline: "Careful work earns lasting respect", body: "You think clearly and people notice your care. This stretch asks you to keep building patiently.", action: "Finish one important task fully and tell your manager what it achieved." };
+  const good = { topic_id: "career", line: "At work you quietly become the person everyone checks with first." };
   assertEquals(decode6Flags({ topics: [good] }, "en").filter((f) => f.reason !== "missing"), []);
-  const bad = { ...good, body: "Saturn in your tenth house gives you 80% focus. Good." };
+  const bad = { ...good, line: "Saturn in your tenth house gives you 80% focus. Good." };
   const reasons = decode6Flags({ topics: [bad] }, "en").map((f) => f.reason);
   assert(reasons.includes("jargon") && reasons.includes("number") && reasons.includes("fragment"), reasons.join(","));
-  const te = { topic_id: "career", headline: "పనిలో నిలకడ", body: "మీరు ఆఫీస్ లో career గురించి ఆలోచిస్తారు. మీ పని అందరికీ నచ్చుతుంది.", action: "ఈ వారం ఒక పని పూర్తి చేయండి." };
+  const te = { topic_id: "career", line: "మీరు ఆఫీస్ లో career గురించి ఆలోచిస్తారు." };
   assert(decode6Flags({ topics: [te] }, "te").some((f) => f.reason === "english_in_telugu"));
+  // old v6.0 topics (headline/body/action) still validate through topicText
+  assert(decode6Flags({ topics: [{ topic_id: "career", headline: "Work", body: "You build trust at work slowly." }] }, "en").every((f) => f.reason !== "missing" || f.at !== "topics.career.line"));
+});
+
+Deno.test("decode6: the same idea in many sections is a repeat (heavy = blocking)", () => {
+  const side = (t: string) => ({ headline: "Steady", text: t });
+  const profile = {
+    title: "The Patient Fixer", one_liner: "Your patience turns chaos into order.",
+    sides: { outer: side("People see your patience first."), inner: side("Inside, patience keeps you calm."), core: side("At heart you love a clean plan.") },
+    misread: { seen_as: "You come across as distant.", really: "You care more than you show." },
+    superpower: "You stay patient when others panic.", trap: "You overthink small choices.", trap_fix: "Decide faster today.",
+    chapter_line: "This stretch rewards bold moves.", share_line: "I keep my cool.",
+  };
+  const f = decode6Flags({ profile } as never, "en");
+  assert(f.some((x) => x.reason === "repeat_heavy" && x.hit === "patie"), JSON.stringify(f.filter((x) => x.reason.startsWith("repeat"))));
+  assert(BLOCKING6.has("repeat_heavy") && !BLOCKING6.has("repeat"));
 });
 
 Deno.test("decode6: Telugu bookish words and English loans in Telugu script are blocking", () => {

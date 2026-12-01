@@ -231,7 +231,7 @@ class ActionError extends Error {
 }
 
 function requestLocale(body: Record<string, unknown>, prof: ProfRow): AppLocale {
-  return normalizeLocale(String(body.locale ?? prof.language_code ?? "en"));
+  return normalizeLocale(String(body.locale ?? prof.language_code ?? "te"));
 }
 
 function requireProfile(prof: ProfRow | null, action: string): ProfRow {
@@ -3591,7 +3591,7 @@ export async function startGoldenReading(
 ): Promise<Record<string, unknown>> {
   const profileId = String(body.profile_id ?? "");
   const birthInputId = String(body.birth_input_id ?? "");
-  const locale = normalizeLocale(String(body.locale ?? "en"));
+  const locale = normalizeLocale(String(body.locale ?? "te"));
   const { data: profile } = await admin.from("profiles").select(
     "id, current_city, current_timezone, current_lat, current_lng, display_name, language_code, explanation_mode, onboarding_intent",
   ).eq("id", profileId).maybeSingle();
@@ -4758,7 +4758,7 @@ async function _handleInternal(
   // A Free account always gets content in its saved language, whatever the client asks for.
   if (prof && typeof body.locale === "string" && body.locale) {
     const asked = normalizeLocale(body.locale);
-    const saved = normalizeLocale(String(prof.language_code ?? "en"));
+    const saved = normalizeLocale(String(prof.language_code ?? "te"));
     if (asked !== saved) {
       const access = await getSubscriptionAccess(supabase, prof.id);
       if (!access.isPro) body.locale = saved;
@@ -4943,7 +4943,7 @@ async function _handleInternal(
     return {
       access: buildAccessPayload(access),
       usage: await usageToday(adminSupabase, profile.id),
-      languageCode: normalizeLocale(String(profile.language_code ?? "en")),
+      languageCode: normalizeLocale(String(profile.language_code ?? "te")),
       payments: {
         enabled: Boolean(cfg),
         provider: "razorpay",
@@ -4960,7 +4960,7 @@ async function _handleInternal(
 
   if (action === "language_set") {
     const next = normalizeLocale(String(body.language_code ?? body.locale_target ?? ""));
-    const saved = normalizeLocale(String(profile.language_code ?? "en"));
+    const saved = normalizeLocale(String(profile.language_code ?? "te"));
     if (next === saved) return { languageCode: saved, changed: false };
     const access = await getSubscriptionAccess(supabase, profile.id);
     // Before the first birth chart is saved (onboarding) the language is free to pick.
@@ -6975,7 +6975,7 @@ async function handlePushAction(
       throw new ActionError("invalid_subscription", "Invalid push subscription", 400);
     }
     const now = new Date().toISOString();
-    const locale = ["en", "te", "hi"].includes(String(body.locale)) ? String(body.locale) : "en";
+    const locale = ["en", "te", "hi"].includes(String(body.locale)) ? String(body.locale) : "te";
     const row: Record<string, unknown> = {
       profile_id: prof.id,
       endpoint,
@@ -7177,7 +7177,7 @@ export async function pushChartMoments(
   prefs: { chapter: boolean; child: boolean; friends: boolean },
   goodWindowText: string,
 ): Promise<ChartMoment[]> {
-  const loc = normalizeLocale(localeRaw ?? "en");
+  const loc = normalizeLocale(localeRaw ?? "te");
   const c = MOMENT_COPY[loc];
   const out: ChartMoment[] = [];
   const today = DateTime.fromISO(dateStr, { zone: ownerTimezone }).startOf("day");
@@ -7687,7 +7687,7 @@ export async function askStreamResponse(
   const profile = requireProfile(await getProfileForUser(supabase, user), "ask_stream");
   if (typeof body.locale === "string" && body.locale) {
     const asked = normalizeLocale(body.locale);
-    const saved = normalizeLocale(String(profile.language_code ?? "en"));
+    const saved = normalizeLocale(String(profile.language_code ?? "te"));
     if (asked !== saved) {
       const acc = await getSubscriptionAccess(supabase, profile.id);
       if (!acc.isPro) body.locale = saved;

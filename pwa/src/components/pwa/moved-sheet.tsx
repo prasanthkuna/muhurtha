@@ -66,7 +66,7 @@ function isStandalone() {
  */
 export function MovedSheet() {
   const [open, setOpen] = useState(false);
-  const [locale, setLocale] = useState<AppLocale>("en");
+  const [locale, setLocale] = useState<AppLocale>("te");
 
   useEffect(() => {
     const standalone = isStandalone();

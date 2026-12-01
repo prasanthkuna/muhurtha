@@ -165,7 +165,7 @@ function bioHash(bi: BioLite): Promise<string> {
 }
 
 function locOf(raw: unknown): BondLocale {
-  return raw === "te" || raw === "hi" ? raw : "en";
+  return raw === "en" || raw === "hi" ? raw : "te";
 }
 
 function exactUtc(bi: BioLite, zone: string): Date | null {
