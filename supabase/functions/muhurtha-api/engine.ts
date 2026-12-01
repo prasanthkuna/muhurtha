@@ -1,3 +1,4 @@
+import { sweepDecode6 } from "./decode_v6.ts";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { birthCertainty } from "./birth_certainty.ts";
 import { estimateTimeline, type TimelineEstimate } from "./timeline_estimate.ts";
@@ -3620,11 +3621,14 @@ export async function sweepReadings(admin: SupabaseClient, body: Record<string, 
   const readings = await sweepReadingJobs(admin, onReadingReady, { responseId });
   const fills = responseId ? [] : await sweepFillsV4(admin).catch((e) => [{ error: errorMessage(e) }]);
   const pairs = await sweepPairReadings(admin, { responseId }).catch((e) => ({ considered: 0, error: errorMessage(e) }));
+  // Decode v6 backstop only when nothing else ran this tick (keeps one sweep inside its compute budget).
+  const decode6 = responseId || fills.length || Number(readings.considered ?? 0) ? [] : await sweepDecode6(admin).catch((e) => [{ error: errorMessage(e) }]);
   return {
     ...readings,
-    considered: Number(readings.considered ?? 0) + Number(pairs.considered ?? 0) + fills.length,
+    considered: Number(readings.considered ?? 0) + Number(pairs.considered ?? 0) + fills.length + decode6.length,
     pairs,
     ...(fills.length ? { fills } : {}),
+    ...(decode6.length ? { decode6 } : {}),
   };
 }
 

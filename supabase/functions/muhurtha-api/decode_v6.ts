@@ -394,13 +394,14 @@ async function call6(
   schema: Record<string, unknown>,
   maxOutputTokens: number,
   tot: Totals6,
+  effort?: "low" | "medium",
 ): Promise<Record<string, unknown> | null> {
   const t0 = Date.now();
   let r: ResponseObject | null = null;
   let err = "";
   try {
     r = await createResponse({
-      system, user, schemaName, schema, maxOutputTokens, reasoningEffort: schemaName === "decode6_profile" ? "medium" : "low", background: false, timeoutMs: 150_000,
+      system, user, schemaName, schema, maxOutputTokens, reasoningEffort: effort ?? (schemaName === "decode6_profile" ? "medium" : "low"), background: false, timeoutMs: 150_000,
       promptCacheKey: `d6:${ctx.profileId}`, metadata: { reading_id: ctx.readingId, purpose: "decode6", part: schemaName },
     });
   } catch (e) {
@@ -472,12 +473,14 @@ export async function writeDecode6(
 
   // 1. The story (one call), one repair if it repeats itself or breaks a rule.
   const u1 = decode6ProfileUser(g);
-  let profile = (await call6(admin, ctx, sys, u1, "decode6_profile", PROFILE6_SCHEMA, 4000, tot)) as Profile6 | null;
+  let profile = (await call6(admin, ctx, sys, u1, "decode6_profile", PROFILE6_SCHEMA, 9000, tot)) as Profile6 | null;
+  // Medium reasoning can run out of output budget ("incomplete"); one retry with low reasoning.
+  if (!profile) profile = (await call6(admin, ctx, sys, u1, "decode6_profile", PROFILE6_SCHEMA, 9000, tot, "low")) as Profile6 | null;
   if (!profile) return { ok: false, error: "profile_call_failed", cost_usd: tot.cost_usd, calls: tot.calls };
   const pf = decode6Flags({ profile }, L);
   const beforeProfile = pf;
   if (pf.some((f) => f.reason !== "fragment")) {
-    const fixed = (await call6(admin, ctx, sys, u1 + repairNote(pf), "decode6_profile", PROFILE6_SCHEMA, 4000, tot)) as Profile6 | null;
+    const fixed = (await call6(admin, ctx, sys, u1 + repairNote(pf), "decode6_profile", PROFILE6_SCHEMA, 9000, tot)) as Profile6 | null;
     if (fixed && badness(decode6Flags({ profile: fixed }, L)) < badness(pf)) profile = fixed;
   }
 
@@ -525,10 +528,20 @@ export async function writeDecode6(
   const res = { cost_usd: Number(tot.cost_usd.toFixed(5)), calls: tot.calls, flags: fmt(flags), flags_before_repair: fmt(before), tokens: { input: tot.input_tokens, cached: tot.cached_tokens, output: tot.output_tokens, reasoning: tot.reasoning_tokens } };
   if (flags.some((f) => BLOCKING6.has(f.reason))) return { ok: false, error: "flags_left", ...res, preview: d6 };
   if (opts.dryRun) return { ok: true, ...res, preview: d6 };
-  const validation = { ...(r.validation ?? {}), decode6: { version: DECODE6_VERSION, at: d6.at, flags: res.flags, cost_usd: res.cost_usd } };
-  const { data: upd } = await admin.from("readings").update({ content: { ...r.content, decode6: d6 }, validation, updated_at: new Date().toISOString() })
-    .eq("id", r.id).eq("updated_at", r.updated_at).select("id");
-  return (upd ?? []).length ? { ok: true, ...res } : { ok: false, error: "concurrent_update", ...res };
+  const v6 = { version: DECODE6_VERSION, at: d6.at, flags: res.flags, cost_usd: res.cost_usd };
+  // The day fill writes the same row in parallel: re-read and merge only the decode6 key (3 tries).
+  let cur = { content: r.content, validation: r.validation, updated_at: r.updated_at };
+  for (let i = 0; i < 3; i++) {
+    const { data: upd } = await admin.from("readings").update({
+      content: { ...cur.content, decode6: d6 }, validation: { ...(cur.validation ?? {}), decode6: v6 }, updated_at: new Date().toISOString(),
+    }).eq("id", r.id).eq("updated_at", cur.updated_at).eq("status", "ready").select("id");
+    if ((upd ?? []).length) return { ok: true, ...res };
+    const { data: fresh } = await admin.from("readings").select("content, validation, updated_at, status").eq("id", r.id).maybeSingle();
+    const f = fresh as { content: Record<string, unknown> | null; validation: Record<string, unknown> | null; updated_at: string; status: string } | null;
+    if (!f || f.status !== "ready" || !f.content) return { ok: false, error: "not_ready_anymore", ...res };
+    cur = { content: f.content, validation: f.validation, updated_at: f.updated_at };
+  }
+  return { ok: false, error: "concurrent_update", ...res };
 }
 
 /** One-step rollback: drop content.decode6 (Decode falls back to the previous tiles). */
@@ -541,4 +554,32 @@ export async function removeDecode6(admin: SupabaseClient, readingId: string): P
   const { data: upd } = await admin.from("readings").update({ content: rest, validation: { ...vrest, decode6_removed_at: new Date().toISOString() }, updated_at: new Date().toISOString() })
     .eq("id", r.id).eq("updated_at", r.updated_at).select("id");
   return (upd ?? []).length ? { ok: true } : { ok: false, error: "concurrent_update" };
+}
+
+/**
+ * Sweep backstop: the post-ready background write can be cut off when the worker shuts down.
+ * One adult v4/v5 reading per sweep that has no Decode v6 yet; at most 3 tries (validation.decode6_try).
+ */
+export async function sweepDecode6(admin: SupabaseClient, limit = 1): Promise<Record<string, unknown>[]> {
+  const since = new Date(Date.now() - 3 * 86_400_000).toISOString();
+  const { data } = await admin.from("readings").select("id, locale, facts->is_child, facts->facts_version, validation, ready_at")
+    .eq("status", "ready").gt("ready_at", since).lt("ready_at", new Date(Date.now() - 120_000).toISOString())
+    .is("content->decode6", null).order("ready_at", { ascending: false }).limit(25);
+  type Row = { id: string; locale: ReadingLocale; is_child: boolean | null; facts_version: number | null; validation: Record<string, unknown> | null };
+  const todo = ((data ?? []) as Row[]).filter((x) => {
+    if (x.is_child || !(x.facts_version === 4 || x.facts_version === 5) || !decodeV6Enabled(x.locale)) return false;
+    const t = x.validation?.decode6_try as { n: number; at: string } | undefined;
+    return !t || (t.n < 3 && Date.now() - Date.parse(t.at) > 5 * 60_000);
+  }).slice(0, limit);
+  const out: Record<string, unknown>[] = [];
+  for (const x of todo) {
+    const t = x.validation?.decode6_try as { n: number } | undefined;
+    const { data: cur } = await admin.from("readings").select("validation").eq("id", x.id).maybeSingle();
+    const v = ((cur as { validation: Record<string, unknown> | null } | null)?.validation) ?? {};
+    // Mark the try first (no updated_at bump, so the Decode save below is not raced by our own mark).
+    await admin.from("readings").update({ validation: { ...v, decode6_try: { n: (t?.n ?? 0) + 1, at: new Date().toISOString() } } }).eq("id", x.id);
+    const res = await writeDecode6(admin, x.id);
+    out.push({ id: x.id, ok: res.ok, error: res.error, cost_usd: res.cost_usd });
+  }
+  return out;
 }
