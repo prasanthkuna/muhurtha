@@ -36,7 +36,8 @@ import {
   type ResponseObject,
 } from "./openai_responses.ts";
 import { chapterPlanV4, fillPlansV4, newItemScope } from "./reading_v4.ts";
-import { hasAlien, isV5 } from "./reading_v5.ts";
+import { DECODE_PROMPT_VERSION, hasAlien, isV5, v5Flags } from "./reading_v5.ts";
+import { decodeV6Enabled, writeDecode6 } from "./decode_v6.ts";
 import { mergeShards, offScriptShare, planShards, previewFrom, readingEffort, type ReadingPreview, type ShardKey, shardCall, shardEffort, shardMissing, shardOnly, shardStaggerMs } from "./reading_shards.ts";
 
 /** Job attempts come from maxAttempts() in llm_policy.ts (Luna: first try + one retry). */
@@ -603,6 +604,8 @@ async function polishAndSave(
   // v4: the reading is usable now (7 written days + engine cards); write the remaining days in
   // the background so Calendar/Today keep their full written copy (Pro value).
   if (saved && isV4(facts)) background(fillDaysV4(admin, reading.id).then(() => {}));
+  // Decode v6 (MUH-12): off unless env DECODE_V6 names this locale; adult charts only.
+  if (saved && isV5(facts) && !facts.is_child && decodeV6Enabled(reading.locale)) background(writeDecode6(admin, reading.id).then(() => {}));
   return job;
 }
 
@@ -1326,4 +1329,68 @@ export async function sweepFillsV4(admin: SupabaseClient, limit = 1): Promise<Re
   const out: Record<string, unknown>[] = [];
   for (const x of todo) out.push({ id: x.id, ...(await fillDaysV4(admin, x.id)) });
   return out;
+}
+
+/**
+ * MUH-12: rewrite only the Decode profile + life areas of a ready v5 reading in the v5.1 style
+ * (lively, three-layer, jargon-free). Life map, chapters, days and push stay untouched. The
+ * previous profile/areas are kept in validation.decode_prev for a one-step rollback. Admin only.
+ */
+export async function rewriteDecodeV51(
+  admin: SupabaseClient,
+  readingId: string,
+  opts: { dryRun?: boolean } = {},
+): Promise<{ ok: boolean; error?: string; cost_usd?: number; flags?: string[]; preview?: Partial<V2Content> }> {
+  const { data } = await admin.from("readings").select(`${READING_COLS}, validation`).eq("id", readingId).maybeSingle();
+  const r = data as (ReadingRow & { validation: Record<string, unknown> | null }) | null;
+  if (!r || r.status !== "ready" || !r.content || !r.facts || !isV5(r.facts)) return { ok: false, error: "not_v5_ready" };
+  const facts = { ...r.facts, decode_v51: true } as V2Facts & { decode_v51: boolean };
+  const row = { ...r, facts } as ReadingRow;
+  const plan = { key: "A" as const, scope: { profile: true, areas: facts.area_ids }, maxTokens: 3200, note: "the personality profile and every life area" };
+  const out = await runParts(admin, row, r.content, [plan], (await latestJob(admin, readingId))?.id ?? null);
+  const part = out.parts.find((p) => p.profile || p.areas?.length) ?? null;
+  let add: Partial<V2Content> = { profile: part?.profile, areas: part?.areas };
+  let flags = v5Flags(add, facts).filter((x) => x.section === "profile" || x.section === "areas");
+  if (flags.length) {
+    const rep = await repairNew(admin, row, r.content, add, null);
+    if (rep?.add) add = { profile: rep.add.profile ?? add.profile, areas: rep.add.areas?.length ? rep.add.areas : add.areas };
+    if (rep) out.totals = sumT(out.totals, rep.totals);
+    flags = v5Flags(add, facts).filter((x) => x.section === "profile" || x.section === "areas");
+  }
+  await addJobCost(admin, readingId, out.totals);
+  const flagList = flags.map((x) => `${x.section}:${x.id}:${x.reason}`);
+  if (!add.profile || !add.areas?.length || hasAlien(JSON.stringify(add), r.locale as "en" | "te" | "hi")) {
+    return { ok: false, error: out.errors.join("; ") || "no_content", cost_usd: out.totals.cost_usd, flags: flagList };
+  }
+  // Never save Decode text that still shows astrology jargon or the wrong script.
+  if (flags.some((x) => x.reason === "decode_jargon" || x.reason === "wrong_script")) {
+    return { ok: false, error: "flags_left", cost_usd: out.totals.cost_usd, flags: flagList, preview: add };
+  }
+  if (opts.dryRun) return { ok: true, cost_usd: out.totals.cost_usd, flags: flagList, preview: add };
+  const merged = sanitizeContent({ ...r.content, profile: add.profile, areas: add.areas } as V2Content, r.facts);
+  const v = validateContent(merged, r.facts);
+  if (!v.ok) return { ok: false, error: "validation_failed", cost_usd: out.totals.cost_usd, flags: flagList };
+  const validation = {
+    ...(r.validation ?? {}),
+    decode: { version: DECODE_PROMPT_VERSION, at: new Date().toISOString(), flags: flagList },
+    decode_prev: { profile: r.content.profile, areas: r.content.areas, at: r.updated_at },
+  };
+  const { data: upd } = await admin.from("readings").update({ content: merged, validation, updated_at: new Date().toISOString() })
+    .eq("id", readingId).eq("updated_at", r.updated_at).select("id");
+  return (upd ?? []).length ? { ok: true, cost_usd: out.totals.cost_usd, flags: flagList } : { ok: false, error: "concurrent_update", cost_usd: out.totals.cost_usd };
+}
+
+/** One-step rollback of rewriteDecodeV51 (restores the kept profile + areas). Admin only. */
+export async function restoreDecodePrev(admin: SupabaseClient, readingId: string): Promise<{ ok: boolean; error?: string }> {
+  const { data } = await admin.from("readings").select(`${READING_COLS}, validation`).eq("id", readingId).maybeSingle();
+  const r = data as (ReadingRow & { validation: Record<string, unknown> | null }) | null;
+  const prev = r?.validation?.decode_prev as { profile?: V2Content["profile"]; areas?: V2Content["areas"] } | undefined;
+  if (!r?.content || !prev?.profile || !prev.areas) return { ok: false, error: "no_backup" };
+  const { decode_prev: _p, decode: _d, ...rest } = r.validation ?? {};
+  const { data: upd } = await admin.from("readings").update({
+    content: { ...r.content, profile: prev.profile, areas: prev.areas },
+    validation: { ...rest, decode_restored_at: new Date().toISOString() },
+    updated_at: new Date().toISOString(),
+  }).eq("id", readingId).eq("updated_at", r.updated_at).select("id");
+  return (upd ?? []).length ? { ok: true } : { ok: false, error: "concurrent_update" };
 }

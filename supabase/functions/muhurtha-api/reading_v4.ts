@@ -16,7 +16,7 @@ import { areaEvidence, type ChartPack, topEvidence } from "./jyotisha.ts";
 import { SCREEN_JOB } from "./engine_copy.ts";
 import type { ReadingLocale, SchemaScope, V2ChapterFact, V2Content, V2Facts } from "./reading_v2.ts";
 import { promptFacts } from "./reading_v2.ts";
-import { arcsOf, AREA_WORDS_EN, isV5, V5_LANGUAGE_LINE } from "./reading_v5.ts";
+import { arcsOf, AREA_WORDS_EN, decodeV51, isV5, V5_LANGUAGE_LINE } from "./reading_v5.ts";
 
 export const INITIAL_DAYS = 7;
 export const FILL_BATCHES = 2;
@@ -215,9 +215,12 @@ function baseContext(f: V2Facts) {
       archetype: arch ? { core: arch.core, strength: arch.strength, shadow: arch.shadow } : null,
     },
     chart: f.chart ? { houses_from: f.chart.ref === "lagna" ? `Lagna ${f.chart.ref_sign}` : `Moon sign ${f.chart.ref_sign} (birth time not exact)`, confidence: f.chart.confidence } : null,
-    story: f.story ?? null,
+    // Decode v5.1: the star nature is the core of the profile (the stored budget predates it).
+    story: f.story && decodeV51(f) ? { ...f.story, trait_budget: TRAIT_BUDGET_V51 } : f.story ?? null,
   };
 }
+
+const TRAIT_BUDGET_V51 = "The birth-star personality (natal.archetype) is the core of the Decode profile and may carry through up to four life areas, always in fresh words (never copy story.avoid word for word); on days it appears only where angle.trait_ok is true.";
 
 export type Compiled = { user: string; evidenceIds: string[] };
 

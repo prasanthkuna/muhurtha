@@ -18,6 +18,7 @@ import { clip, rashiGlyph } from "@/lib/share/builders";
 import { fill, nakLabel } from "@/lib/messages-bond";
 import { formatWindowRange } from "@/lib/format-time";
 import { ExplainTerm } from "@/components/explainer/explain-term";
+import { DecodeV6 } from "@/components/decode/decode-v6";
 
 const ADULT_ONLY_DOMAINS = new Set(["career", "money", "business", "relationship"]);
 
@@ -34,6 +35,9 @@ export default function DecodePage() {
     ? views.domainReports().filter((d) => !ADULT_ONLY_DOMAINS.has(d.key))
     : views.domainReports();
   const luck = views.natalLuck;
+  // Decode v6 (MUH-12): only when the reading carries the new content; older readings keep the tiles below.
+  const d6 = isChildStage(activeLifeStage) ? null : views.decode6;
+  if (d6) return <DecodeV6 d6={d6} luck={luck} footer={<AfterReadingInstall userId={userId} />} />;
   const birthStar = today?.birthStar ? nakLabel(today.birthStar, locale) : null;
   // The day's verdict (same as Today/Calendar/alerts): tone + the one best time, not a stock star line.
   const vcal = today?.calendar ?? null;

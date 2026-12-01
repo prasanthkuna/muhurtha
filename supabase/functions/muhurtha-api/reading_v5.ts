@@ -190,6 +190,42 @@ const CAUSAL: Record<ReadingLocale, string> = {
   hi: "क्योंकि / इसलिए / की वजह से",
 };
 
+// ---------------------------------------------------------------- Decode style v5.1 (MUH-12)
+
+export const DECODE_PROMPT_VERSION = "decode-v5.1";
+
+/** Decode v5.1 (lively, personal, three-layer, jargon-free profile + areas). Off until DECODE_V51
+ * is set ("1"/"all" or a locale list), or forced for one reading by the Decode rewrite path. */
+export function decodeV51(f: Pick<V2Facts, "locale"> & { decode_v51?: boolean }): boolean {
+  if (f.decode_v51 === true) return true;
+  const env = (Deno.env.get("DECODE_V51") ?? "").trim().toLowerCase();
+  if (!env || env === "0" || env === "false") return false;
+  if (env === "1" || env === "true" || env === "all") return true;
+  return env.split(",").map((x) => x.trim()).includes(f.locale);
+}
+
+/** The three layers drive the content; the words stay everyday (Prasanth, t120u-t122u). */
+export const DECODE_RULES_V51: string[] = [
+  "A0. Decode is built from three layers of the chart. Use them in your thinking only, never by name: (1) the rising sign and the planet that rules it (EVIDENCE 'lagna', planets in the first house) = how this person meets life: their approach, pace and energy; (2) the Moon's sign and where the Moon sits (natal.moon_sign, EVIDENCE p:moon) = their mind and feelings: what comforts them, what unsettles them, how they react; (3) the birth star (natal.nakshatra, natal.archetype) = their deepest instinctive nature, the core of who they are. The star sets the core; the rising sign and the Moon colour how it shows. For life areas add the houses: the house that rules each area, its ruler and any planet in it (EVIDENCE h*, p:*, yogas) decide how that same nature plays out at work, with money, at home and with people.",
+  "A1. profile: title = 2-5 vivid words for who they are (the star core, coloured by the other two layers), like a nickname a close friend would give ('The Thoughtful Fixer'). summary = 4-5 sentences: a concrete, recognisable portrait of their everyday life (how they show care, how they work, what stresses them, what settles them), touching all three layers in turn. It should read like someone who knows them well, warm and a little playful, never a horoscope.",
+  "A2. strengths and watchouts: exactly 3 each; each is ONE full sentence of 8-16 words that starts with 'You' (Telugu: మీరు / మీ, Hindi: आप / आपकी) and names a concrete everyday behaviour. The three come from different layers (one from the core nature, one from how they meet life, one from their mind and feelings). Watchouts are kind and fixable, never fear. why = one plain sentence on where this nature comes from, in everyday words ('Your natural steadiness and your eye for detail work together, which is why people lean on your help.').",
+  "A3. areas: each area for the CURRENT chapter. headline = a personal verdict in 3-7 words. summary = 2-3 sentences: how THEIR nature shows up in this area (as shaped by that area's house and ruler), what this stretch of life asks of it, and one concrete everyday thing to do. Every area must feel written for this person, never a generic tip; at least four areas carry a trait from the profile in fresh words. why = one plain sentence that ties their nature to this area ('Your natural steadiness shows up most at work, so slow, careful progress suits you.').",
+  "A4. Plain words only in profile and areas: the reader knows NO astrology. Never write rising sign, ascendant, Lagna, Moon sign, rashi, nakshatra, birth star, pada, house or house numbers ('tenth', 'first house'), lord or ruler, planet names (Sun, Moon, Mars, Mercury, Jupiter, Venus, Saturn, Rahu, Ketu) or their Telugu/Hindi names, dasha or period names, yoga names, exalted/debilitated/own sign, transit, navamsa, or any Sanskrit chart term. Say what it means instead: 'your steady nature', 'at work', 'with money', 'at home', 'with the people close to you'. The app already shows the star and sign as labels, so do not repeat them. Still list the EVIDENCE items you used in evidence_ids (for checking); only the words stay plain.",
+];
+
+/** Astrology jargon a Decode profile/area must not show (v5.1). Weekday names are not jargon. */
+export const DECODE_JARGON: Record<ReadingLocale, RegExp> = {
+  en: /\b(lagna|ascendant|rising sign|moon sign|rashi|rasi|nakshatra|birth star|pada|dasha|maha ?dasha|antar ?dasha|bhukti|yoga ?karaka|yogas?|gajakesari|budha-?aditya|sasa|exalted|debilitated|own sign|transit\w*|navamsa|kendra|trikona|dusthana|graha|bhava|houses?|lords?|ruler|ruled|rules your|(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|\d{1,2}(st|nd|rd|th))[- ]house)\b|\b(Sun|Moon|Mars|Mercury|Jupiter|Venus|Saturn|Rahu|Ketu)\b/i,
+  te: /(లగ్న|రాశి|నక్షత్ర|పాదం|మహాదశ|అంతర్దశ|దశలో|దశ |భుక్తి|యోగకారక|గజకేసరి|రాజయోగ|ఉచ్ఛ|నీచ|స్వక్షేత్ర|(?<!స్వ)భావం|(?<!స్వ)భావంలో|భావాధిపతి|అధిపతి|గ్రహం|గ్రహాలు|గ్రహాల|సూర్యుడు|చంద్రుడు|కుజుడు|కుజ |బుధుడు|గురువు గ్రహ|బృహస్పతి|శుక్రుడు|శుక్ర |శని (?!వారం)|శనిగ్రహ|రాహు|కేతు|గోచార|నవాంశ|త్రికోణ|[0-9]+వ ఇంట|[0-9]+వ భావ)/,
+  hi: /(लग्न|राशि|नक्षत्र|महादशा|अंतर्दशा|दशा|भुक्ति|योगकारक|राजयोग|गजकेसरी|उच्च का|नीच का|स्वराशि|(?<!स्व)भाव में|(?<!स्व)भावों|भावेश|स्वामी|ग्रह |ग्रहों|सूर्य|चंद्र|चन्द्र|मंगल ग्रह|बुध ग्रह|बृहस्पति|शुक्र ग्रह|शनि(?!वार)|राहु|केतु|गोचर|नवांश|त्रिकोण|[0-9]+वें भाव)/,
+};
+export function decodeJargon(text: string, locale: ReadingLocale): string[] {
+  const re = new RegExp(DECODE_JARGON[locale].source, "g" + (DECODE_JARGON[locale].flags.replace("g", "")));
+  return [...new Set([...(text ?? "").matchAll(re)].map((m) => m[0].trim()))];
+}
+const SENTENCE_MIN_WORDS = 6;
+const wordCount = (t: string) => (t ?? "").trim().split(/\s+/).filter(Boolean).length;
+
 /** The v5 system prompt rules (replace rules 1-11 of v2/v4: one rule per job, no legacy weekday rules). */
 export function v5Rules(f: V2Facts, openersLine: string, banned: string[]): string[] {
   const exact = f.chart?.ref === "lagna";
@@ -204,14 +240,18 @@ export function v5Rules(f: V2Facts, openersLine: string, banned: string[]): stri
       ? "G3. Houses are counted from the Lagna. Say houses as life areas ('your house of career'), rarely as numbers."
       : "G3. The birth time is not exact: houses are counted from the Moon sign. Never mention a Lagna/ascendant; say 'from your Moon sign' when it matters.",
     "G4. Plain words first. Every Sanskrit or astrology term (nakshatra, tithi, dasha, yoga names) appears at most once per item and is explained in the same sentence. No chains like 'X lord in Y links A with B' or 'connects your house of A with B': say what it means for the person.",
-    `G5. Every 'why' field is ONE plain sentence a friend would say, naming at most one chart fact, and giving the reason with ${CAUSAL[f.locale]}.`,
+    decodeV51(f)
+      ? `G5. Every 'why' field is ONE plain sentence a friend would say, giving the reason with ${CAUSAL[f.locale]}. Chapter reasons may name one chart fact; profile and area reasons name none (A4).`
+      : `G5. Every 'why' field is ONE plain sentence a friend would say, naming at most one chart fact, and giving the reason with ${CAUSAL[f.locale]}.`,
     child
       ? "G6. This is a child's chart: speak to the parent about the child. No career, money, romance or marriage. No fear, no medical claims, never suggest delaying care."
       : "G6. No fear, no guaranteed outcomes, no medical, legal or financial certainty. Remedies are simple habits, prayers or kindness, never purchases or gemstones.",
     "G7. A personal reading, not a work ticket: no corporate or tech jargon, never assume a profession. Every text ends on a complete sentence; respect max lengths by writing less, never by cutting off.",
     `G8. Never use: ${banned.map((p) => `"${p}"`).join(", ")}. Emoji only in push and share_line (max one).`,
-    "A1. profile: who this person is, built on story.themes and the cited evidence, not on the birth-star personality alone. summary = 3 short sentences in everyday words; why = the single chart fact behind the summary. strengths/watchouts = 3 short phrases each (2-5 words), no sentences.",
-    "A2. areas: each area for the CURRENT chapter, on its own evidence (at least two areas rest on a different evidence item than the profile). headline = the plain verdict; summary = 2 sentences with one concrete thing to do; why = the chart fact in one plain sentence.",
+    ...(decodeV51(f) ? DECODE_RULES_V51 : [
+      "A1. profile: who this person is, built on story.themes and the cited evidence, not on the birth-star personality alone. summary = 3 short sentences in everyday words; why = the single chart fact behind the summary. strengths/watchouts = 3 short phrases each (2-5 words), no sentences.",
+      "A2. areas: each area for the CURRENT chapter, on its own evidence (at least two areas rest on a different evidence item than the profile). headline = the plain verdict; summary = 2 sentences with one concrete thing to do; why = the chart fact in one plain sentence.",
+    ]),
     "L1. Life is one story: each mahadasha is an arc and its sub-periods are beats inside it. arcs[].line = that whole stretch's theme in one sentence for that time of life. life_story = 2 short sentences: where the story has been and what this stretch is building toward (no events).",
     "L2. Every detail chapter is written for its life_stage (the ages given): say what that stage of life usually holds and what this sub-period adds to it, using the chapter's chapter_domains, brings and asks. Put the age frame first ('In your late teens …', 'At thirty-two …').",
     "L3. Past chapters describe what the chart suggests that stretch favoured or tested for someone that age ('this stretch favoured…', 'the chart points to…'). Never state an event as fact (no 'you got married/moved/were promoted'), and never guess ('you may have', 'perhaps you'). 3-4 sentences.",
@@ -365,8 +405,19 @@ export function v5Flags(c: Partial<V2Content>, f: V2Facts): V5Flag[] {
   if (arcKeys.length && (arcKeys.some((k) => !lines.has(k)) || !String(c.life_story ?? "").trim())) {
     out.push({ section: "arcs", id: "arcs", reason: "arcs_missing" });
   }
+  const v51 = decodeV51(f as V2Facts & { decode_v51?: boolean });
+  if (v51 && c.profile) {
+    const pr = c.profile;
+    const ptext = [pr.title, pr.summary, pr.why, ...(pr.strengths ?? []), ...(pr.watchouts ?? []), pr.work_style, pr.relationship_style, pr.share_line].filter(Boolean).join(" ");
+    if (decodeJargon(ptext, L).length) out.push({ section: "profile", id: "profile", reason: "decode_jargon" });
+    if ([...(pr.strengths ?? []), ...(pr.watchouts ?? [])].some((x) => wordCount(x) < SENTENCE_MIN_WORDS)) out.push({ section: "profile", id: "profile", reason: "trait_not_sentence" });
+    if (!String(pr.why ?? "").trim()) out.push({ section: "profile", id: "profile", reason: "why_missing" });
+    if (wrongScript(ptext, L)) out.push({ section: "profile", id: "profile", reason: "wrong_script" });
+  }
   for (const a of c.areas ?? []) {
     const text = `${a.headline} ${a.summary} ${a.why ?? ""}`;
+    if (v51 && decodeJargon(text, L).length) out.push({ section: "areas", id: a.area_id, reason: "decode_jargon" });
+    if (v51 && wrongScript(text, L)) out.push({ section: "areas", id: a.area_id, reason: "wrong_script" });
     if (LORD_CHAIN[L].test(text)) out.push({ section: "areas", id: a.area_id, reason: "lord_chain" });
     if (!String(a.why ?? "").trim()) out.push({ section: "areas", id: a.area_id, reason: "why_missing" });
     if (a.summary && looksTruncated(a.summary)) out.push({ section: "areas", id: a.area_id, reason: "truncated" });

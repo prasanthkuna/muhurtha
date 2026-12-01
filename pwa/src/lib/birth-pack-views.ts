@@ -1,4 +1,5 @@
 import { chapterIdFrom } from "./chapter-id";
+import type { Decode6View } from "./decode6";
 import type {
   BirthPackPayload,
   ChapterView,
@@ -56,6 +57,14 @@ export class BirthPackViews {
     const me = this.content.me_profile as Record<string, unknown> | undefined;
     const identity = this.content.user_identity as Record<string, unknown> | undefined;
     return me?.summary?.toString() || identity?.summary?.toString() || "";
+  }
+
+  /** Decode v6 (MUH-12): redesigned Decode tiles; null on older readings (old tiles render). */
+  get decode6(): Decode6View | null {
+    const me = this.content.me_profile as Record<string, unknown> | undefined;
+    const d = me?.decode6 as Decode6View | undefined;
+    if (!d || typeof d !== "object" || !d.profile?.title || !d.profile?.sides || !Array.isArray(d.topics) || !d.topics.length) return null;
+    return d;
   }
 
   /** v5: one plain sentence, the chart fact behind the profile summary. */

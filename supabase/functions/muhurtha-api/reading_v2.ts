@@ -7,7 +7,7 @@
  * zero-call adapter for readings written by the old 6-phase pack pipeline.
  */
 import { DATE_RULE, jargonHits, polishDeep, VOICE_BLOCK } from "./voice.ts";
-import { arcsOf, clipSentences, fixChapterAges, fixLordPairs, hasAlien, isV5, stripAlien, stageKey, V5_LIMITS, v5Flags, v5Rules } from "./reading_v5.ts";
+import { arcsOf, clipSentences, decodeV51, fixChapterAges, fixLordPairs, hasAlien, isV5, stripAlien, stageKey, V5_LIMITS, v5Flags, v5Rules } from "./reading_v5.ts";
 import { DateTime } from "luxon";
 import { localizeGrahaNames } from "./planner.ts";
 import { type DayAngle, OPENER_HOW } from "./angles.ts";
@@ -155,6 +155,8 @@ export type V2DayCopy = {
   window_notes: V2WindowNote[];
 };
 export type V2Content = {
+  /** Decode v6 (MUH-12), written by decode_v6.ts; optional. */
+  decode6?: unknown;
   profile: {
     title: string;
     summary: string;
@@ -320,25 +322,26 @@ export function buildReadingSchema(facts: V2Facts, opts: { withLengths: boolean;
   const evIds = isV4(facts) ? facts.chart!.evidence.map((e) => e.id) : [];
   const cite = (n: [number, number]): Record<string, Json> =>
     evIds.length ? { evidence_ids: { ...arr({ type: "string", enum: evIds }, n), description: "ids of the EVIDENCE items this text explains; every graha, house, yoga or dignity you name must be in one of them" } } : {};
+  const d51 = isV5(facts) && decodeV51(facts as V2Facts & { decode_v51?: boolean });
   if (!scope || scope.profile) {
     props.profile = obj({
       ...cite([2, 5]),
-      title: str(LIMITS.title, wl, "who this person is, as a short title"),
-      summary: str(LIMITS.profileSummary, wl, "3-4 sentences, specific to the natal facts"),
-      strengths: arr(str(LIMITS.trait, wl), 3),
-      watchouts: arr(str(LIMITS.trait, wl), 3),
+      title: str(LIMITS.title, wl, d51 ? "2-5 vivid words for who they are, like a friend's nickname" : "who this person is, as a short title"),
+      summary: str(LIMITS.profileSummary, wl, d51 ? "4-5 sentences: a concrete everyday portrait, all three layers, plain words" : "3-4 sentences, specific to the natal facts"),
+      strengths: arr(str(LIMITS.trait, wl, d51 ? "one full sentence, 8-16 words, starting with 'You', a concrete everyday behaviour, no astrology words" : undefined), 3),
+      watchouts: arr(str(LIMITS.trait, wl, d51 ? "one full sentence, 8-16 words, starting with 'You', kind and fixable, no astrology words" : undefined), 3),
       work_style: str(LIMITS.style, wl),
       relationship_style: str(LIMITS.style, wl),
       share_line: str(LIMITS.share, wl, "a warm line someone would share"),
-      ...(isV5(facts) ? { why: str(V5_LIMITS.why, wl, "one plain sentence: the single chart fact behind the summary") } : {}),
+      ...(isV5(facts) ? { why: str(V5_LIMITS.why, wl, d51 ? "one plain sentence on where this nature comes from, in everyday words, no astrology words" : "one plain sentence: the single chart fact behind the summary") } : {}),
     });
   }
   if (arIds.length) {
     props.areas = arr(obj({
       area_id: { type: "string", enum: arIds },
       headline: str(LIMITS.areaHeadline, wl),
-      summary: str(LIMITS.areaSummary, wl, isV5(facts) ? "2 sentences for the current chapter, with one concrete thing to do" : "2-3 sentences for the current chapter"),
-      ...(isV5(facts) ? { why: str(V5_LIMITS.why, wl, "one plain sentence: the chart fact behind this, in everyday words") } : {}),
+      summary: str(LIMITS.areaSummary, wl, d51 ? "2-3 sentences: how their nature shows up here, what this stretch asks, one concrete thing to do; plain words" : isV5(facts) ? "2 sentences for the current chapter, with one concrete thing to do" : "2-3 sentences for the current chapter"),
+      ...(isV5(facts) ? { why: str(V5_LIMITS.why, wl, d51 ? "one plain sentence tying their nature to this area, no astrology words" : "one plain sentence: the chart fact behind this, in everyday words") } : {}),
       ...cite([1, 3]),
     }), arIds.length);
   }
@@ -669,6 +672,7 @@ function sanitizeRaw(c: V2Content, facts: V2Facts): V2Content {
     caution: clip(p.caution, LIMITS.periodCaution),
   });
   return {
+    ...(c.decode6 ? { decode6: c.decode6 } : {}),
     profile: {
       title: clip(c.profile?.title, LIMITS.title),
       summary: clip(c.profile?.summary, LIMITS.profileSummary),
@@ -1432,6 +1436,8 @@ export function buildReadingView(raw: V2Content, factsIn: V2Facts, opts: ViewOpt
       watchouts: c.profile?.watchouts ?? [],
       share_hook: c.profile?.share_line,
       ...(v5 ? { why: c.profile?.why ?? "" } : {}),
+      // Decode v6 (MUH-12): the redesigned Decode tiles; absent on older readings (PWA falls back).
+      ...(c.decode6 ? { decode6: c.decode6 } : {}),
     },
     ...(v5 ? {
       life_story: c.life_story ?? "",

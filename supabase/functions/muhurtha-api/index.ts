@@ -16,7 +16,8 @@ import {
   warmBirthPack,
 } from "./engine.ts";
 import { runWarmup } from "./warmup.ts";
-import { writeChaptersV4 } from "./reading_jobs.ts";
+import { restoreDecodePrev, rewriteDecodeV51, writeChaptersV4 } from "./reading_jobs.ts";
+import { removeDecode6, writeDecode6 } from "./decode_v6.ts";
 import { lunaProbe, primaryProvider, readingModel } from "./openai_responses.ts";
 import { maxAttempts, openAiAllowed } from "./llm_policy.ts";
 import { readingEffort } from "./reading_shards.ts";
@@ -319,6 +320,38 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ started: true, reading_id: readingId }), {
         headers: { ...cors, "Content-Type": "application/json" },
       });
+    }
+
+    if (body.action === "reading_decode6" || body.action === "reading_decode6_remove") {
+      // MUH-12 Decode v6: admin-only, one reading at a time; dry_run returns the text unsaved.
+      const cronSecret = Deno.env.get("PUSH_CRON_SECRET") ?? "";
+      const given = req.headers.get("x-push-cron-secret") ?? "";
+      if (!(cronSecret && given === cronSecret) && !isServiceRoleRequest(req, serviceKey)) {
+        return new Response(JSON.stringify({ error: "forbidden" }), { status: 403, headers: { ...cors, "Content-Type": "application/json" } });
+      }
+      const adminSupabase = createClient(Deno.env.get("SUPABASE_URL") ?? "", serviceKey);
+      const id = String(body.reading_id ?? "");
+      const result = body.action === "reading_decode6_remove"
+        ? await removeDecode6(adminSupabase, id)
+        : await writeDecode6(adminSupabase, id, { dryRun: body.dry_run !== false });
+      console.log("[decode6]", body.action, id.slice(0, 8), JSON.stringify({ ok: result.ok, error: (result as { error?: string }).error }));
+      return new Response(JSON.stringify(result), { headers: { ...cors, "Content-Type": "application/json" } });
+    }
+
+    if (body.action === "reading_decode_rewrite" || body.action === "reading_decode_restore") {
+      // MUH-12: admin-only, one reading at a time (never a batch); dry_run returns the text unsaved.
+      const cronSecret = Deno.env.get("PUSH_CRON_SECRET") ?? "";
+      const given = req.headers.get("x-push-cron-secret") ?? "";
+      if (!(cronSecret && given === cronSecret) && !isServiceRoleRequest(req, serviceKey)) {
+        return new Response(JSON.stringify({ error: "forbidden" }), { status: 403, headers: { ...cors, "Content-Type": "application/json" } });
+      }
+      const adminSupabase = createClient(Deno.env.get("SUPABASE_URL") ?? "", serviceKey);
+      const id = String(body.reading_id ?? "");
+      const result = body.action === "reading_decode_restore"
+        ? await restoreDecodePrev(adminSupabase, id)
+        : await rewriteDecodeV51(adminSupabase, id, { dryRun: body.dry_run === true });
+      console.log("[reading_decode]", body.action, id.slice(0, 8), JSON.stringify({ ok: result.ok, error: (result as { error?: string }).error }));
+      return new Response(JSON.stringify(result), { headers: { ...cors, "Content-Type": "application/json" } });
     }
 
     if (body.action === "bond_month_prepare") {

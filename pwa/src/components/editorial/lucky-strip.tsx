@@ -38,12 +38,16 @@ export function LuckyStrip({
   luck,
   compact,
   showMedallion = true,
+  labels,
 }: {
   luck: NatalLuckInfo;
   compact?: boolean;
   showMedallion?: boolean;
+  /** Optional i18n key overrides (Decode v6 uses plain, jargon-free labels). */
+  labels?: Partial<Record<"luck.title" | "luck.associationNote" | "luck.numbers" | "luck.days" | "luck.colours", string>>;
 }) {
-  const { t } = useLocale();
+  const { t: tBase } = useLocale();
+  const t = (k: string) => tBase(labels?.[k as keyof NonNullable<typeof labels>] ?? k);
   const hasChips =
     luck.luckyNumbers.length > 0 || luck.luckyDays.length > 0 || luck.luckyColours.length > 0;
 
