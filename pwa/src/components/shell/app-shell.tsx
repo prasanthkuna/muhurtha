@@ -28,10 +28,10 @@ import {
  *  and Decode must always be first (Free and Pro alike). */
 const tabKeys = [
   { href: "/decode", key: "nav.decode", primary: true, Icon: NavIconDecode, also: [] as string[] },
-  { href: "/today", key: "nav.today", Icon: NavIconToday, also: [] as string[] },
-  { href: "/bond", key: "nav.bond", Icon: NavIconBond, also: [] as string[] },
-  { href: "/calendar", key: "nav.calendar", Icon: NavIconCalendar, also: ["/timing"] },
   { href: "/life", key: "nav.life", Icon: NavIconLife, also: [] as string[] },
+  { href: "/calendar", key: "nav.calendar", Icon: NavIconCalendar, also: ["/timing"] },
+  { href: "/bond", key: "nav.bond", Icon: NavIconBond, also: [] as string[] },
+  { href: "/today", key: "nav.today", Icon: NavIconToday, also: [] as string[] },
 ] as const;
 
 export function AppShell({ children }: { children: React.ReactNode }) {

@@ -54,7 +54,8 @@ export default function DecodePage() {
             moonSignLabel={luck.moonSignLabel}
             heroSubline={views.identitySummary}
           >
-            <HeroChips birthStar={birthStar} birthStarValue={today?.birthStar ?? undefined} moonSign={luck.moonSignLabel} t={t} />
+            {/* The medallion already names the Moon sign: the chip shows the birth star only. */}
+            <HeroChips birthStar={birthStar} birthStarValue={today?.birthStar ?? undefined} moonSign={null} t={t} />
           </CelestialHeaderCard>
         ) : (
           <>
@@ -73,6 +74,9 @@ export default function DecodePage() {
             {views.profileWhy}
           </p>
         ) : null}
+
+        {/* Lucky tile second, right after the hero card. */}
+        {luck ? <LuckyStrip luck={luck} compact showMedallion={false} /> : null}
 
         {today && !isChildStage(activeLifeStage) ? (
           <Link
@@ -150,8 +154,6 @@ export default function DecodePage() {
           <ChevronRight className="h-4 w-4" aria-hidden />
         </Link>
       </div>
-
-      {luck ? <LuckyStrip luck={luck} compact showMedallion={false} /> : null}
 
       <ExplainRow
         screen="decode"

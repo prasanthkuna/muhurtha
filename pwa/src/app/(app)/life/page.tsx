@@ -189,14 +189,14 @@ function SpineSection({
 }
 
 function GlyphLegend({ chapters, t }: { chapters: ChapterView[]; t: (key: string) => string }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = usePersistedOpen("legend");
   const lords = Array.from(
     new Set(chapters.map((c) => normalizeGraha(c.mahadashaLord)).filter((g) => g !== "unknown")),
   );
   if (lords.length === 0) return null;
   return (
     <div className="rounded-xl border border-line bg-paper px-4 py-2">
-      <DisclosureButton open={open} onToggle={() => setOpen((v) => !v)}>
+      <DisclosureButton open={open} onToggle={() => setOpen(!open)}>
         {t("ui.legendTitle")}
       </DisclosureButton>
       {open ? (
@@ -329,6 +329,32 @@ function NowCard({ c, locale, t }: { c: ChapterView; locale: AppLocale; t: (key:
   );
 }
 
+/**
+ * An expand/collapse choice on the Life map that survives opening a chapter and coming back
+ * (sessionStorage, per account, chart in view and language; cleared when the tab session ends).
+ */
+function usePersistedOpen(name: string): [boolean, (v: boolean) => void] {
+  const { userId, activeChartProfileId } = useAppData();
+  const { locale } = useLocale();
+  const key = `muh_life_open_v1:${userId ?? "anon"}:${activeChartProfileId ?? "self"}:${locale}:${name}`;
+  const [open, setOpenState] = useState(false);
+  useEffect(() => {
+    try {
+      setOpenState(sessionStorage.getItem(key) === "1");
+    } catch {
+      setOpenState(false);
+    }
+  }, [key]);
+  const setOpen = (v: boolean) => {
+    setOpenState(v);
+    try {
+      if (v) sessionStorage.setItem(key, "1");
+      else sessionStorage.removeItem(key);
+    } catch {}
+  };
+  return [open, setOpen];
+}
+
 type Arc = ReturnType<BirthPackViews["lifeArcs"]>[number];
 
 /** v5 timeline: chapters grouped by mahadasha, each group with its one-line arc. */
@@ -347,7 +373,7 @@ function ArcTimeline({
   t: (key: string) => string;
   onLocked: (c: ChapterView) => void;
 }) {
-  const [showEarlier, setShowEarlier] = useState(false);
+  const [showEarlier, setShowEarlier] = usePersistedOpen("arc-earlier");
   const bySort = new Map(chapters.map((c) => [c.sortOrder, c]));
   const groups = arcs
     .map((a) => ({ arc: a, items: a.chapterIds.map((id) => bySort.get(id)).filter((c): c is ChapterView => Boolean(c)) }))
@@ -394,7 +420,7 @@ export default function LifeIndexPage() {
   const { t, locale } = useLocale();
   const { views, loading, error, isPro } = useAppData();
   const [lockedChapter, setLockedChapter] = useState<ChapterView | null>(null);
-  const [showAllPast, setShowAllPast] = useState(false);
+  const [showAllPast, setShowAllPast] = usePersistedOpen("past-all");
   const scrolled = useRef(false);
 
   // Deep links (?src=push_chapter, #now) land on the current chapter row.
