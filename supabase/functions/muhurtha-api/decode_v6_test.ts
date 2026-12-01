@@ -1,5 +1,5 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { decode6Flags, decode6Grounding, decodeV6Enabled, starLord, TOPICS, topicRank } from "./decode_v6.ts";
+import { BLOCKING6, decode6Flags, decode6Grounding, decodeV6Enabled, starLord, TOPICS, topicRank } from "./decode_v6.ts";
 import type { V2Facts } from "./reading_v2.ts";
 
 const ev = (id: string, kind: string, ref: string, houses: number[]) => ({ id, kind, ref, meaning: "m", grahas: [], houses });
@@ -55,4 +55,12 @@ Deno.test("decode6 validators: jargon, numbers, Telugu English, fragments", () =
   assert(reasons.includes("jargon") && reasons.includes("number") && reasons.includes("fragment"), reasons.join(","));
   const te = { topic_id: "career", headline: "పనిలో నిలకడ", body: "మీరు ఆఫీస్ లో career గురించి ఆలోచిస్తారు. మీ పని అందరికీ నచ్చుతుంది.", action: "ఈ వారం ఒక పని పూర్తి చేయండి." };
   assert(decode6Flags({ topics: [te] }, "te").some((f) => f.reason === "english_in_telugu"));
+});
+
+Deno.test("decode6: Telugu bookish words and English loans in Telugu script are blocking", () => {
+  const fl = decode6Flags({ profile: { title: "మీ యొక్క బలం", one_liner: "మీకు టైమ్ బాగా తెలుసు అంతే." } as never }, "te");
+  const reasons = fl.map((f) => f.reason);
+  if (!reasons.includes("bookish")) throw new Error("bookish not flagged");
+  if (!fl.some((f) => f.reason === "english_in_telugu" && f.hit === "టైమ్")) throw new Error("loan not flagged");
+  if (!BLOCKING6.has("bookish")) throw new Error("bookish not blocking");
 });

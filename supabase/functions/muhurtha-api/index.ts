@@ -333,7 +333,10 @@ Deno.serve(async (req) => {
       const id = String(body.reading_id ?? "");
       const result = body.action === "reading_decode6_remove"
         ? await removeDecode6(adminSupabase, id)
-        : await writeDecode6(adminSupabase, id, { dryRun: body.dry_run !== false });
+        : await writeDecode6(adminSupabase, id, {
+          dryRun: body.dry_run !== false,
+          ...(["en", "te", "hi"].includes(String(body.locale)) ? { locale: body.locale as "en" | "te" | "hi" } : {}),
+        });
       console.log("[decode6]", body.action, id.slice(0, 8), JSON.stringify({ ok: result.ok, error: (result as { error?: string }).error }));
       return new Response(JSON.stringify(result), { headers: { ...cors, "Content-Type": "application/json" } });
     }

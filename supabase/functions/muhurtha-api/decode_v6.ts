@@ -28,14 +28,14 @@ export const TOPICS: { id: string; house: number; en: string; te: string; hi: st
   { id: "money_family", house: 2, en: "Money & family", te: "డబ్బు, కుటుంబం", hi: "पैसा और परिवार" },
   { id: "courage_siblings", house: 3, en: "Courage, siblings & communication", te: "ధైర్యం, తోబుట్టువులు, మాటతీరు", hi: "हिम्मत, भाई-बहन और बातचीत" },
   { id: "home_mother", house: 4, en: "Home, mother & peace", te: "ఇల్లు, అమ్మ, మనశ్శాంతి", hi: "घर, माँ और सुकून" },
-  { id: "romance_children", house: 5, en: "Romance, children & creativity", te: "ప్రేమ, పిల్లలు, సృజన", hi: "प्यार, बच्चे और रचनात्मकता" },
-  { id: "daily_work", house: 6, en: "Daily work, routine & wellbeing", te: "రోజువారీ పని, అలవాట్లు, శ్రేయస్సు", hi: "रोज़ का काम, दिनचर्या और तंदुरुस्ती" },
-  { id: "marriage_partners", house: 7, en: "Marriage, partners & deals", te: "పెళ్లి, భాగస్వాములు, ఒప్పందాలు", hi: "शादी, साझेदार और सौदे" },
+  { id: "romance_children", house: 5, en: "Romance, children & creativity", te: "ప్రేమ, పిల్లలు, సరదాలు", hi: "प्यार, बच्चे और रचनात्मकता" },
+  { id: "daily_work", house: 6, en: "Daily work, routine & wellbeing", te: "రోజువారీ పని, అలవాట్లు, ఆరోగ్యం", hi: "रोज़ का काम, दिनचर्या और तंदुरुस्ती" },
+  { id: "marriage_partners", house: 7, en: "Marriage, partners & deals", te: "పెళ్లి, జీవిత భాగస్వామి, ఒప్పందాలు", hi: "शादी, साझेदार और सौदे" },
   { id: "sudden_shared", house: 8, en: "Sudden changes & shared money", te: "అనుకోని మార్పులు, ఉమ్మడి డబ్బు", hi: "अचानक बदलाव और साझा पैसा" },
-  { id: "luck_mentors", house: 9, en: "Luck, beliefs & mentors", te: "అదృష్టం, నమ్మకాలు, గురువులు", hi: "भाग्य, आस्था और गुरु" },
-  { id: "career", house: 10, en: "Career & reputation", te: "వృత్తి, పేరు ప్రతిష్ఠ", hi: "करियर और नाम" },
+  { id: "luck_mentors", house: 9, en: "Luck, beliefs & mentors", te: "అదృష్టం, నమ్మకాలు, పెద్దల అండ", hi: "भाग्य, आस्था और गुरु" },
+  { id: "career", house: 10, en: "Career & reputation", te: "ఉద్యోగం, మంచి పేరు", hi: "करियर और नाम" },
   { id: "gains_friends", house: 11, en: "Gains, friends & networks", te: "లాభాలు, స్నేహితులు, పరిచయాలు", hi: "लाभ, दोस्त और जान-पहचान" },
-  { id: "spending_letting_go", house: 12, en: "Spending, rest, travel abroad & letting go", te: "ఖర్చులు, విశ్రాంతి, విదేశ ప్రయాణం, వదులుకోవడం", hi: "खर्च, आराम, विदेश यात्रा और छोड़ना" },
+  { id: "spending_letting_go", house: 12, en: "Spending, rest, travel abroad & letting go", te: "ఖర్చులు, విశ్రాంతి, దూర ప్రయాణాలు, వదిలేయడం", hi: "खर्च, आराम, विदेश यात्रा और छोड़ना" },
 ];
 const TOPIC_IDS = TOPICS.map((t) => t.id);
 const STAR_LORDS = ["Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury"];
@@ -153,7 +153,7 @@ export function decode6Grounding(f: V2Facts) {
 
 const LANG: Record<ReadingLocale, string> = {
   en: "Write in English: warm, vivid and plain, like a close friend who knows them well. Short sentences, contractions are fine.",
-  te: "Write in Telugu (తెలుగు script) only: warm, respectful spoken Telugu (మీరు). PURE TELUGU: not a single English word, not even ones people borrow (no టైమ్, ప్లాన్, ఫోకస్, ఆఫీస్, కెరీర్, ఓకే); use Telugu words (సమయం, ప్రణాళిక, పని, వృత్తి). No Latin letters. Only Telugu letters: never Tamil, Kannada or Malayalam.",
+  te: "Write in Telugu script only, the way a close friend from Hyderabad or Andhra talks to you over tea: warm, easy, everyday spoken Telugu (వ్యావహారికం), respectful మీరు. Use spoken verb endings (ఉంటారు, చేస్తారు, అనిపిస్తుంది, పడతారు, చూసుకోండి, చేయండి, పెట్టుకోండి, అడగండి). NEVER bookish or grandhika forms: no కలదు, కలరు, అగును, చేయవలెను, చేయుము, యొక్క, మరియు, తద్వారా, గలవారు, అయినప్పటికీ, ఎడల. Prefer short native words over Sanskrit-heavy ones whenever an everyday word exists: పని (not కార్యం), ఆలోచన (not యోచన), ఏర్పాటు or పద్ధతి (not ప్రణాళిక), ఉద్యోగం (not వృత్తి), నమ్మకం (not విశ్వాసం), కంగారు or ఒత్తిడి (not ఆందోళన), సంతోషం (not ఆనందాతిరేకం), ఓపిక (not సహనశీలత), చక్కగా (not సమర్థవంతంగా), మాట్లాడండి or కలవండి (not సంప్రదించండి), చెప్పండి (not తెలియజేయండి), పెట్టుకోండి (not కేటాయించండి), చూడండి (not పరిశీలించండి), మనిషి (not వ్యక్తి), దగ్గరి (not సన్నిహిత), దారి చూపేవాళ్లు (not మార్గదర్శకత్వం), కొత్తగా ఏదైనా చేయడం (not సృజనాత్మకత). Say వాళ్లు for other people, not వారు. Write it like a voice note from a close friend, not like a newspaper or a textbook. Short sentences that sound natural said aloud. A little warmth is good (కొంచెం, ఒక్కసారి, కదా, అంతే) but don't overdo it. Never translate English idioms word for word; say it the way a Telugu person actually would. PURE TELUGU: not a single English word, not even ones people borrow in Telugu script (no టైమ్, ప్లాన్, ఫోకస్, ఆఫీస్, కెరీర్, ఓకే, టెన్షన్, ఫ్రెండ్స్, లైఫ్, బిజీ, స్ట్రెస్, బ్యాలెన్స్, టాస్క్, ఎనర్జీ): use సమయం, ఏర్పాటు, దృష్టి, ఉద్యోగం, సరే, కంగారు, స్నేహితులు, జీవితం, హడావుడి, ఒత్తిడి. No Latin letters. Only Telugu letters (U+0C00 to U+0C7F): never Tamil script (like ம, க், ு), Kannada or Malayalam, not even for one word. Tone example (do not copy): 'చిన్న విషయాలు కూడా మీ కంట పడతాయి, అందుకే మీ చేతికి వచ్చిన పని చక్కగా పూర్తవుతుంది.' Title: a nickname people would actually say about someone, e.g. 'పని చక్కబెట్టే మనిషి' or 'నిదానంగా గెలిచే రకం'.",
   hi: "Write in natural spoken Hindi (देवनागरी), warm and respectful (आप). Everyday words, not Sanskrit-heavy; no English sentences.",
 };
 
@@ -195,7 +195,7 @@ export function decode6TopicsUser(g: ReturnType<typeof decode6Grounding>, profil
     "TASK 2: write the twelve life topics of Decode as JSON (schema given), one per topic_id below, in that order.",
     `- headline: a personal verdict, ${w(8)}, no ending punctuation needed.`,
     `- body: exactly 2 sentences (${w(42)} total): how THIS person's nature (outer, inner, core) plays out in this part of life, shaped by that topic's own facts; what this stretch of life asks there.`,
-    `- action: one sentence, ${w(16)}, starting with a verb: something concrete to do this week.`,
+    `- action: one sentence, ${w(16)}, starting with a verb: something concrete to do this week. Do not begin with 'This week' (Telugu 'ఈ వారం', Hindi 'इस हफ़्ते'): the screen already labels it.`,
     "Each topic must sound written for this person; vary openings; no two bodies may start the same way. Topics with few facts get a lighter, still personal note.",
     profileTitle ? `Their Decode title is '${profileTitle}' (keep the same person; do not repeat the title).` : "",
     "",
@@ -220,6 +220,10 @@ export const TOPICS6_SCHEMA = O({
   topics: { type: "array", minItems: 12, maxItems: 12, items: O({ topic_id: { type: "string", enum: TOPIC_IDS }, headline: S(), body: S(), action: S() }) },
 });
 
+export const TOPICS6_FIX_SCHEMA = O({
+  topics: { type: "array", minItems: 1, maxItems: 12, items: O({ topic_id: { type: "string", enum: TOPIC_IDS }, headline: S(), body: S(), action: S() }) },
+});
+
 export type Side6 = { headline: string; text: string; shows_in: string };
 export type Profile6 = {
   title: string; one_liner: string; why: string;
@@ -239,6 +243,9 @@ export type Decode6 = {
 
 // ---------------------------------------------------------------- validators
 
+/** Telugu: bookish/grandhika markers and English loanwords written in Telugu script (both blocking). */
+export const TE_BOOKISH = /(కలదు|కలరు|అగును|వలెను|చేయుము|యొక్క|మరియు|తద్వారా|గలవారు|అయినప్పటికీ|ఎడల)/;
+export const TE_LOANS = /(టైమ్|టైం|ప్లాన్|ఫోకస్|ఆఫీస్|కెరీర్|ఓకే|టెన్షన్|ఫ్రెండ్|లైఫ్|వర్క్|మనీ|లవ్|హెల్త్|ఫ్యామిలీ|బిజీ|సూపర్|స్ట్రెస్|ప్రాజెక్ట్|టాస్క్|బడ్జెట్|డెడ్‌లైన్|రిలాక్స్|ఎనర్జీ|బ్యాలెన్స్|ఛాన్స్|మెసేజ్|ఫోన్|బ్రేక్|వీకెండ్|బాస్|టీమ్|మీటింగ్|గోల్|రొటీన్|సపోర్ట్|ప్రెజర్)/;
 const NUMBER_RE = /[0-9%\u0C66-\u0C6F\u0966-\u096F]|\b(percent|per cent|out of|score|rating|rated)\b|శాతం|प्रतिशत/i;
 const sentences = (t: string) => (t ?? "").trim().split(/(?<=[.!?।])\s+/).map((x) => x.trim()).filter(Boolean);
 const words = (t: string) => (t ?? "").trim().split(/\s+/).filter(Boolean).length;
@@ -256,6 +263,8 @@ export function decode6Flags(d: { profile?: Partial<Profile6>; topics?: Topic6[]
     if (NUMBER_RE.test(t)) out.push({ at, reason: "number", hit: (t.match(NUMBER_RE) ?? [""])[0] });
     if (locale !== "en" && (wrongScript(t, locale) || hasAlien(t, locale))) out.push({ at, reason: "wrong_script" });
     if (locale === "te" && /[A-Za-z]/.test(t)) out.push({ at, reason: "english_in_telugu", hit: (t.match(/[A-Za-z]+/) ?? [""])[0] });
+    if (locale === "te" && TE_LOANS.test(t)) out.push({ at, reason: "english_in_telugu", hit: (t.match(TE_LOANS) ?? [""])[0] });
+    if (locale === "te" && TE_BOOKISH.test(t)) out.push({ at, reason: "bookish", hit: (t.match(TE_BOOKISH) ?? [""])[0] });
     if (words(t) > Math.ceil(maxW * 1.35)) out.push({ at, reason: "too_long", hit: String(words(t)) });
     if (kind !== "head") {
       if (looksTruncated(t)) out.push({ at, reason: "not_full_sentence" });
@@ -302,7 +311,7 @@ export function decode6Flags(d: { profile?: Partial<Profile6>; topics?: Topic6[]
 }
 
 /** Blocking flags (never shown to a user). Length/opener flags are repaired when possible but not blocking. */
-export const BLOCKING6 = new Set(["missing", "jargon", "number", "wrong_script", "english_in_telugu", "not_full_sentence", "duplicate", "count"]);
+export const BLOCKING6 = new Set(["missing", "jargon", "number", "wrong_script", "english_in_telugu", "bookish", "not_full_sentence", "duplicate", "count"]);
 
 // ---------------------------------------------------------------- generation
 
@@ -355,19 +364,27 @@ async function call6(
 }
 
 const repairNote = (flags: Flag6[]) =>
-  `\n\nFIX THESE PROBLEMS from your last answer and return the full JSON again (keep everything else the same):\n${flags.map((f) => `- ${f.at}: ${f.reason}${f.hit ? ` (${f.hit})` : ""}`).join("\n")}`;
+  `\n\nFIX THESE PROBLEMS from your last answer and return the full JSON again (keep everything else the same):\n${flags.map((f) => `- ${f.at}: ${f.reason}${f.hit ? ` (${f.hit})` : ""}${HINT6[f.reason] ? ` → ${HINT6[f.reason]}` : ""}`).join("\n")}`;
+const HINT6: Record<string, string> = {
+  bookish: "rewrite in everyday spoken Telugu, no bookish word",
+  english_in_telugu: "use a plain Telugu word instead of the English one",
+  jargon: "say what it means in everyday words, no chart word",
+  number: "use words, no digits, scores or ratings",
+};
 
 /** Writes Decode v6 for one ready reading. Never touches profile/areas. dryRun returns it unsaved. */
 export async function writeDecode6(
   admin: SupabaseClient,
   readingId: string,
-  opts: { dryRun?: boolean } = {},
+  opts: { dryRun?: boolean; locale?: ReadingLocale } = {},
 ): Promise<{ ok: boolean; error?: string; cost_usd?: number; calls?: number; flags?: string[]; flags_before_repair?: string[]; preview?: Decode6; tokens?: Record<string, number> }> {
   const { data } = await admin.from("readings").select("id, profile_id, locale, status, content, facts, validation, updated_at").eq("id", readingId).maybeSingle();
   const r = data as { id: string; profile_id: string; locale: ReadingLocale; status: string; content: Record<string, unknown> | null; facts: V2Facts | null; validation: Record<string, unknown> | null; updated_at: string } | null;
   if (!r || r.status !== "ready" || !r.content || !r.facts?.chart) return { ok: false, error: "not_ready_or_no_chart" };
   if (r.facts.is_child) return { ok: false, error: "child_chart" };
-  const L = r.locale;
+  // A sample in another language is allowed only as a dry run (never saved onto a reading of a different locale).
+  if (opts.locale && opts.locale !== r.locale && !opts.dryRun) return { ok: false, error: "locale_override_dry_run_only" };
+  const L: ReadingLocale = opts.locale ?? r.locale;
   const g = decode6Grounding(r.facts);
   const sys = decode6System(L);
   const ctx = { profileId: r.profile_id, readingId: r.id, locale: L };
@@ -390,6 +407,25 @@ export async function writeDecode6(
   if (tf.length) {
     const fixed = (await call6(admin, ctx, sys, u2 + repairNote(tf), "decode6_topics", TOPICS6_SCHEMA, 3600, tot)) as { topics: Topic6[] } | null;
     if (fixed && decode6Flags({ topics: fixed.topics }, L).filter((f) => BLOCKING6.has(f.reason)).length <= tf.filter((f) => BLOCKING6.has(f.reason)).length) topics = fixed.topics;
+  }
+  // Targeted fix: rewrite only the topics still blocked (e.g. one body drifted into Tamil script).
+  const blockedIds = [...new Set(decode6Flags({ topics }, L).filter((f) => BLOCKING6.has(f.reason) && f.at.startsWith("topics.")).map((f) => f.at.split(".")[1]))].filter((id) => TOPIC_IDS.includes(id));
+  if (blockedIds.length) {
+    const bad = topics.filter((t) => blockedIds.includes(t.topic_id));
+    const tfl = decode6Flags({ topics: bad }, L).filter((f) => f.reason !== "missing");
+    const u3 = [
+      "Rewrite ONLY these Decode life topics. Keep each topic's meaning, the same topic_id, the same length limits (headline up to eight words; body exactly two sentences; action one sentence starting with a verb).",
+      "Problems in the last version:" + repairNote(tfl).replace(/^\n\nFIX THESE PROBLEMS[^\n]*\n/, "\n"),
+      "Last version:", JSON.stringify({ topics: bad }),
+      "Return JSON {topics:[...]} with exactly these topic_ids: " + blockedIds.join(", ") + ".",
+    ].join("\n");
+    const fixed = (await call6(admin, ctx, sys, u3, "decode6_topics_fix", TOPICS6_FIX_SCHEMA, 1600, tot)) as { topics: Topic6[] } | null;
+    for (const nt of fixed?.topics ?? []) {
+      const i = topics.findIndex((t) => t.topic_id === nt.topic_id);
+      if (i < 0) continue;
+      const blk = (t: Topic6) => decode6Flags({ topics: [t] }, L).filter((f) => BLOCKING6.has(f.reason) && f.reason !== "missing").length;
+      if (blk(nt) < blk(topics[i])) topics = topics.map((t, j) => (j === i ? nt : t));
+    }
   }
   const order = topicRank(r.facts);
   topics = [...topics].sort((a, b) => TOPIC_IDS.indexOf(a.topic_id) - TOPIC_IDS.indexOf(b.topic_id));

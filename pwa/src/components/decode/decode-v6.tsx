@@ -21,7 +21,15 @@ const LUCK_LABELS = {
 } as const;
 
 const tile = "rounded-2xl border border-line bg-paper px-4 py-4";
-const label = "text-xs font-semibold uppercase tracking-[0.12em] text-gold-text";
+const labelEn = "text-xs font-semibold uppercase tracking-[0.12em] text-gold-text";
+// Letter-spacing breaks Telugu/Hindi conjuncts: plain weight only for those scripts.
+const labelIndic = "text-[13px] font-semibold text-gold-text";
+const useLabel = () => (useLocale().locale === "en" ? labelEn : labelIndic);
+/** The row already says "This week": drop a repeated lead-in from the action text. */
+export function stripWeekLead(s: string): string {
+  const t = (s ?? "").replace(/^\s*(this week[,:]?|ఈ వారం[,:]?|इस हफ़्ते[,:]?)\s+/i, "");
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : s;
+}
 
 /**
  * Decode v6 (MUH-12): who you are → lucky → this week → three sides → misread →
@@ -30,6 +38,7 @@ const label = "text-xs font-semibold uppercase tracking-[0.12em] text-gold-text"
  */
 export function DecodeV6({ d6, luck, footer }: { d6: Decode6View; luck: NatalLuckInfo | null; footer?: React.ReactNode }) {
   const { t } = useLocale();
+  const label = useLabel();
   const p = d6.profile;
   const names = d6.topic_names ?? {};
   const week = weekLine(p.week_lines);
@@ -147,6 +156,7 @@ export function DecodeV6({ d6, luck, footer }: { d6: Decode6View; luck: NatalLuc
 
 function SideCard({ k, side, names }: { k: "outer" | "inner" | "core"; side: Decode6Side; names: Record<string, string> }) {
   const { t } = useLocale();
+  const label = useLabel();
   if (!side) return null;
   // shows_in is a topic id when the model echoes one, otherwise a short plain phrase.
   const named = names[side.shows_in];
@@ -167,6 +177,7 @@ function SideCard({ k, side, names }: { k: "outer" | "inner" | "core"; side: Dec
 }
 
 function Mini({ title, body, accent }: { title: string; body: string; accent?: boolean }) {
+  const label = useLabel();
   if (!body) return null;
   return (
     <div className={`${tile} ${accent ? "border-l-4 border-l-gold-accent/60" : ""}`}>
@@ -178,6 +189,7 @@ function Mini({ title, body, accent }: { title: string; body: string; accent?: b
 
 function Topics({ d6 }: { d6: Decode6View }) {
   const { t } = useLocale();
+  const label = useLabel();
   const items = orderedTopics(d6);
   const [open, setOpen] = useState<Record<string, boolean>>(() => Object.fromEntries(items.map((x) => [x.topic.topic_id, x.open])));
   const names = d6.topic_names ?? {};
@@ -226,7 +238,7 @@ function Topics({ d6 }: { d6: Decode6View }) {
                   {topic.action ? (
                     <p className="rounded-xl bg-gold-wash/30 px-3 py-2 text-sm leading-relaxed text-ink">
                       <span className="font-semibold text-gold-text">{t("d6.thisWeek")}: </span>
-                      {topic.action}
+                      {stripWeekLead(topic.action)}
                     </p>
                   ) : null}
                 </div>
