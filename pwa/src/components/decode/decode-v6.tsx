@@ -148,7 +148,10 @@ export function DecodeV6({ d6, luck, footer }: { d6: Decode6View; luck: NatalLuc
 function SideCard({ k, side, names }: { k: "outer" | "inner" | "core"; side: Decode6Side; names: Record<string, string> }) {
   const { t } = useLocale();
   if (!side) return null;
-  const where = names[side.shows_in];
+  // shows_in is a topic id when the model echoes one, otherwise a short plain phrase.
+  const named = names[side.shows_in];
+  const phrase = (side.shows_in ?? "").trim();
+  const where = named ? `${t("d6.showsIn")}: ${named}` : phrase ? phrase.charAt(0).toUpperCase() + phrase.slice(1) : "";
   return (
     <div className={tile} data-testid={`decode6-side-${k}`}>
       <p className={label}>{t(`d6.${k}`)}</p>
@@ -156,7 +159,7 @@ function SideCard({ k, side, names }: { k: "outer" | "inner" | "core"; side: Dec
       <p className="mt-2 text-[15px] leading-relaxed text-ink-secondary">{side.text}</p>
       {where ? (
         <p className="mt-3 inline-flex rounded-full border border-gold-accent/40 bg-gold-wash/40 px-3 py-1 text-xs font-semibold text-gold-text">
-          {t("d6.showsIn")}: {where}
+          {where}
         </p>
       ) : null}
     </div>
