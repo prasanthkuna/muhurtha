@@ -92,7 +92,7 @@ function isServiceRoleRequest(req: Request, serviceKey: string): boolean {
   }
 }
 
-Deno.serve(async (req) => {
+async function serveRequest(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: cors });
   }
@@ -333,7 +333,7 @@ Deno.serve(async (req) => {
       const adminSupabase = createClient(Deno.env.get("SUPABASE_URL") ?? "", serviceKey);
       const id = String(body.reading_id ?? "");
       const screens = (Array.isArray(body.screens) ? body.screens : []).map(String).filter((x: string) => ["decode", "life", "sheet", "today", "bond", "calendar"].includes(x)) as V7Screen[];
-      const result = body.action === "v7_remove" ? await removeV7(adminSupabase, id) : await writeV7(adminSupabase, id, { dryRun: body.dry_run !== false, screens, batch: Number(body.batch ?? 0) || 0 });
+      const result = body.action === "v7_remove" ? await removeV7(adminSupabase, id) : await writeV7(adminSupabase, id, { dryRun: body.dry_run !== false, screens, batch: body.batch == null ? undefined : Number(body.batch) || 0 });
       console.log("[v7]", body.action, id.slice(0, 8), JSON.stringify({ ok: result.ok, error: (result as { error?: string }).error }));
       return new Response(JSON.stringify(result), { headers: { ...cors, "Content-Type": "application/json" } });
     }
@@ -477,4 +477,17 @@ Deno.serve(async (req) => {
       },
     );
   }
+}
+
+
+// t148u: one log line per request with the action and its duration (no body, no user data).
+Deno.serve(async (req) => {
+  const t0 = Date.now();
+  let action = req.method;
+  if (req.method === "POST") {
+    try { const b = await req.clone().json() as Record<string, unknown>; action = String(b?.action ?? "none").slice(0, 40); } catch { action = "unparsed"; }
+  }
+  const res = await serveRequest(req);
+  console.log(JSON.stringify({ t: "req", action, ms: Date.now() - t0, status: res.status }));
+  return res;
 });

@@ -14,7 +14,7 @@ import {
   buildCards, type Cards, FORCE, houseBasis, houseFacts, luckyFromChart, moonDays, type Planet, PURPOSE, signatures, whyLine,
 } from "./v7_cards.ts";
 
-export const V7_VERSION = "v7.1";
+export const V7_VERSION = "v7.2";
 /** Owner-only rollout: profile ids allowed to get v7 content (and see the v7 screens). */
 export const V7_PROFILES = new Set(["d03368e2-0e1a-4587-a540-0bc26c697893", "08762eaf-cfc3-49cd-b4b8-c0b81a87b1ca"]);
 export const v7Allowed = (profileId: string | null | undefined) => !!profileId && V7_PROFILES.has(profileId);
@@ -27,7 +27,7 @@ const sentences = (t: string) => (t ?? "").trim().split(/(?<=[.!?।])\s+/).filt
 const PLANET_EN = /\b(Sun|Moon|Mars|Mercury|Jupiter|Venus|Saturn|Rahu|Ketu|ascendant|nakshatra|lagna|dasha|zodiac|horoscope|planet)s?\b/i;
 const PLANET_TE = /(సూర్యుడు|సూర్యుని|చంద్రుడు|చంద్రుని|కుజుడు|అంగారక|బుధుడు|బుధుని|గురుడు|బృహస్పతి|శుక్రుడు|శుక్రుని|శని(?!వారం)|రాహు|కేతు|లగ్న|రాశి|నక్షత్ర|గ్రహ|జాతక|తిథి|దశ(?!ల))/;
 const PLANET_HI = /(सूर्य|चंद्र|मंगल(?!वार)|बुध(?!वार)|बृहस्पति|शुक्र(?!वार)|शनि(?!वार)|राहु|केतु|लग्न|राशि|नक्षत्र|ग्रह|कुंडली|दशा)/;
-const TE_EXTRA_BOOKISH = /(అసంపూర్ణత|బహిరంగంగా|ప్రణాళిక|సంప్రదించ|తెలియజేయ|కేటాయించ|వ్యక్తి(?!గత)|సన్నిహిత|విశ్వాసం|సహనశీల|ఆందోళన|వలయం)/;
+const TE_EXTRA_BOOKISH = /(అసంపూర్ణత|బహిరంగంగా|ప్రణాళిక|సంప్రదించ|తెలియజేయ|కేటాయించ|శ్రద్ధగా|వ్యక్తి(?!గత)|సన్నిహిత|విశ్వాసం|సహనశీల|ఆందోళన|వలయం)/;
 
 // Readability (t143u): two short easy sentences per line, grade-6 English, no semicolons.
 const SENT_MAX: Record<ReadingLocale, number> = { en: 14, te: 12, hi: 14 };
@@ -68,14 +68,14 @@ function checkLine(out: Flag[], at: string, text: string | undefined, L: Reading
   if (kind === "head") return;
   if (looksTruncated(t)) out.push({ at, reason: "not_full_sentence" });
   const ss = sentences(t);
-  const want = kind === "two" ? [2, 2] : kind === "one" ? [1, 1] : [2, 5];
+  const want = kind === "two" ? [2, 2] : kind === "one" ? [1, 1] : [4, 4];
   if (ss.length < want[0] || ss.length > want[1]) out.push({ at, reason: "sentence_count", hit: String(ss.length) });
   const long = ss.find((x) => words(x) > SENT_MAX[L] + 2);
   if (long) out.push({ at, reason: "long_sentence", hit: String(words(long)) });
   if (L === "en" && words(t) >= 8 && fkGrade(t) > 8) out.push({ at, reason: "hard_words", hit: fkGrade(t).toFixed(1) });
 }
 const BLOCKING = new Set(["missing", "jargon", "number", "wrong_script", "english_in_telugu", "bookish", "register", "not_full_sentence", "basis", "count", "cross_repeat", "repeat_heavy", "semicolon", "sentence_count", "long_sentence", "hard_words"]);
-const badness = (fs: Flag[]) => fs.reduce((s, f) => s + (BLOCKING.has(f.reason) ? 10 : 1), 0);
+const _badness = (fs: Flag[]) => fs.reduce((s, f) => s + (BLOCKING.has(f.reason) ? 10 : 1), 0);
 
 // ---------------------------------------------------------------- basis rules
 function basisOk(c: Cards, basis: unknown, mustAny?: string[]): boolean {
@@ -90,28 +90,28 @@ const lagnaLordOf = (c: Cards) => {
 
 // ---------------------------------------------------------------- prompts
 const V7_LANG: Record<ReadingLocale, string> = {
-  en: "Write in English: warm, casual and friendly, like a close friend talking over tea. Plain grade-6 words, short sentences, contractions are fine. No semicolons, no fancy words, no long clauses.",
-  te: [
-    "Write in Telugu script only: easy, natural Hyderabad Telugu, the way a friend talks over tea. Polite-casual: always మీరు with spoken endings (ఉంటారు, చేసేస్తారు, అనిపిస్తుంది, చూసుకోండి, వదిలేయండి). Never నువ్వు, never రా or రేయ్.",
-    "Do not force film lines or slang words. Use కదా or అంతే only where they come naturally. Same warm, light tone as a friendly English line.",
-    "NEVER bookish or grandhika forms: no కలదు, కలరు, అగును, చేయవలెను, చేయుము, యొక్క, మరియు, తద్వారా, గలవారు, అయినప్పటికీ, ఎడల. Everyday words over Sanskrit-heavy ones: పని (not కార్యం), ఆలోచన (not యోచన), ఏర్పాటు (not ప్రణాళిక), సంపాదన (not ఆదాయం), మెల్లగా (not క్రమంగా), నమ్మకం (not విశ్వాసం), కంగారు (not ఆందోళన), మనిషి (not వ్యక్తి), దగ్గరి (not సన్నిహిత), మాట్లాడండి (not సంప్రదించండి), చెప్పండి (not తెలియజేయండి).",
-    "ENGLISH: only ఫోన్ and టైమ్ are fine. No other English word, even in Telugu letters (no ప్లాన్, ఫోకస్, ఆఫీస్, కెరీర్, ఓకే, టెన్షన్, ఫ్రెండ్, లైఫ్, బిజీ). No Latin letters. Only Telugu letters: never Tamil, Kannada or Malayalam script.",
-    "GRAMMAR: correct case endings. Say వాళ్లు for other people. Never translate English idioms word for word.",
-  ].join(" "),
-  hi: "Write in natural spoken Hindi (देवनागरी), warm, casual and respectful (आप). Everyday words, not Sanskrit-heavy; no English sentences. Two short sentences per line.",
+  en: "LANGUAGE: English, warm and casual, like a close friend over tea. Plain grade-6 words, contractions fine.",
+  te: "LANGUAGE: Telugu script only. Easy, natural Hyderabad Telugu, the way a friend talks. Always మీరు with polite spoken endings (-ండి, ఉంటారు, చేసేస్తారు, అనిపిస్తుంది). Never నువ్వు, రా or రేయ్. No bookish words (కలదు, యొక్క, మరియు, తద్వారా, వ్యక్తి, ప్రణాళిక, విశ్వాసం, ఆందోళన, తెలియజేయ, కేటాయించ, శ్రద్ధగా). Every single word is written in Telugu letters; the only English loans allowed are ఫోన్ and టైమ్. Say టైమ్ పెట్టండి, not సమయం కేటాయించండి; say చెప్పండి, not తెలియజేయండి; say జాగ్రత్తగా, not శ్రద్ధగా; say గుంపు, not వలయం. Never write దశ; say ఈ ఏళ్లు or ఈ కాలం. Do not force slang; కదా or అంతే only where natural. Say వాళ్లు for other people; in Telugu never write గురువు (say పెద్దలు).",
+  hi: "LANGUAGE: natural spoken Hindi (देवनागरी), warm, casual and respectful (आप). Everyday words, no English sentences.",
+};
+const TONE_EXAMPLES: Record<ReadingLocale, string> = {
+  en: "TONE EXAMPLES (style only, never copy; each is grounded in one chart fact): title 'Old soul, young face'. 'You love deeply and privately. Big public fuss is not your style.' 'People notice your ideas before your title. The credit may come late, but it stays.' 'Work stress slips into your home easily. Draw a clear line at the door.'",
+  te: "TONE EXAMPLES (style only, never copy; each is grounded in one chart fact): title 'చిన్న వయసులోనే పెద్దరికం'. 'నచ్చితే లోతుగా, గుట్టుగా ప్రేమిస్తారు. అందరిముందు హడావుడి మీకు నచ్చదు.' 'పదవికన్నా ముందు మీ ఆలోచనకే పేరొస్తుంది. గుర్తింపు ఆలస్యమైనా నిలుస్తుంది.' 'పని ఒత్తిడి ఇంట్లోకి సులువుగా దూరుతుంది. ఇంటికి ఒక గీత గీయండి.'",
+  hi: "",
 };
 function system(L: ReadingLocale, screen: string): string {
   return [
-    `You write the ${screen} screen of a personal-insight app built on the reader's own birth chart.`,
-    "G1. GROUNDED: every line must come from the chart facts given. Each item has `basis`: one to three fact ids, copied exactly from the FACTS ids, that the line is truly based on. Never invent a fact, never write a line that would fit most people.",
-    "G2. RELATABLE: say what THIS person does or feels in everyday life (a habit, a reaction, a choice). Everyday situations are fine (a bill, a family talk, a busy morning). Never invent events in their past.",
-    "G3. PLAIN WORDS: the reader knows no astrology. Never write planet names (in any language), sign, star, house, lord, ruler, chart, horoscope, period names, yoga, transit, exalted, debilitated, or their Telugu/Hindi words (రాశి, నక్షత్రం, లగ్నం, గ్రహం, దశ, జాతకం...).",
-    "G4. NO numbers, digits, ratings, percentages or scores.",
-    "G5. TWO SHORT SENTENCES: every text line is exactly two short, easy sentences (about five to twelve words each), unless the field says otherwise. The first says the thing, the second makes it real or gives the nudge. No semicolons. Headlines, titles, labels, do, avoid and fix are short phrases.",
-    "G6. NO REPEATS: each line adds a new idea; never reuse an idea, image or key word from another line or from the ALREADY SAID list.",
-    "G7. Kind and practical; no fear, no guarantees, no medical/legal/money certainty; never assume gender, profession, marital status, or past events.",
-    `G8. ${V7_LANG[L]}`,
-  ].join("\n");
+    `You write the ${screen} screen of a personal-insight app built on the reader's own birth chart. Output JSON only, matching the schema.`,
+    "RULES:",
+    "1. Grounded: every line comes from the chart facts given. `basis` lists one to three fact ids the line is truly based on. Never invent facts or write lines that fit anyone.",
+    "2. Relatable: what THIS person does or feels in everyday life. Everyday situations are fine, invented past events are not.",
+    "3. Plain: no planet names, signs, stars, houses, rulers, periods, chart words or their Telugu/Hindi words (రాశి, నక్షత్రం, లగ్నం, గ్రహం, దశ, జాతకం). No digits, numbers, ratings or scores.",
+    "4. Two full sentences: every text field is exactly two complete sentences (about six to fourteen words each), never a fragment, no semicolons. Only titles, headlines, labels, do and avoid items are short phrases.",
+    "5. Each line adds a new idea; do not reuse a key word or image from another line.",
+    "6. Kind and practical; no fear, no guarantees; never assume gender, job, marital status or past events.",
+    V7_LANG[L],
+    TONE_EXAMPLES[L],
+  ].filter(Boolean).join("\n");
 }
 const S = (d?: string) => ({ type: "string", ...(d ? { description: d } : {}) });
 const B = () => ({ type: "array", minItems: 1, maxItems: 3, items: { type: "string" } });
@@ -131,49 +131,133 @@ function factsList(c: Cards): string {
 }
 
 // ---------------------------------------------------------------- parts
-type Ctx = { admin: SupabaseClient | null; profileId: string; readingId: string; L: ReadingLocale; tot: { cost: number; calls: number } };
-async function call(ctx: Ctx, sys: string, user: string, name: string, schema: Record<string, unknown>, maxOut: number, effort: "low" | "medium"): Promise<Record<string, unknown> | null> {
-  for (const eff of effort === "medium" ? ["medium", "low"] as const : ["low"] as const) {
+type Ctx = { admin: SupabaseClient | null; profileId: string; readingId: string; L: ReadingLocale; tot: { cost: number; calls: number }; ids: string[] };
+const NO_CLEAN = new Set(["basis", "topic_id", "planet", "house", "variant", "chapter_id"]);
+/** Free code-side cleanup (t148u): trim, semicolons to a sentence break, stray digits out. Never re-asks the model. */
+const TE_SWAP: [RegExp, string][] = [
+  [/తెలియజేయండి/g, "చెప్పండి"],
+  [/తెలియజేస్తారు/g, "చెబుతారు"],
+  [/తెలియజేయ/g, "చెప్ప"],
+  [/సమయం కేటాయించండి/g, "టైమ్ పెట్టండి"],
+  [/కేటాయించండి/g, "టైమ్ పెట్టండి"],
+  [/కేటాయించ/g, "టైమ్ పెట్ట"],
+  [/శ్రద్ధగా/g, "జాగ్రత్తగా"],
+  [/వలయం/g, "గుంపు"],
+];
+const TE_FINITE = /^(.*? (?:ఉంటుంది|వస్తుంది|ఉంది|ఉంటారు|వస్తారు|చేస్తారు|చేస్తుంది|అనిపిస్తుంది|తెస్తాయి|వస్తాయి|ఉంటాయి|చేసేస్తారు|పెడతారు|ఇస్తుంది|ఇస్తారు|చూస్తారు|అవుతుంది|అవుతారు)[.!]?) +(.+)$/;
+export function cleanText(t: string, L: ReadingLocale): string {
+  let x = String(t ?? "").replace(/[\u200c\u200d]/g, "").replace(/\s+/g, " ").trim();
+  x = x.replace(/\s*;\s*/g, ". ");
+  if (L === "te") for (const [re, to] of TE_SWAP) x = x.replace(re, to);
+  x = x.replace(/[0-9\u0C66-\u0C6F\u0966-\u096F]+/g, "").replace(/\s{2,}/g, " ").replace(/\s+([.,!?।])/g, "$1");
+  x = x.replace(/\.{2,}/g, ".").replace(/^[.,\s]+/, "");
+  if (L === "en") x = x.replace(/([.!?]\s+)([a-z])/g, (_m, a: string, b: string) => a + b.toUpperCase());
+  // Cheap split: a single long Telugu line that already has two finite-verb clauses becomes two sentences.
+  if (L === "te" && sentences(x).length < 2) {
+    const m = x.match(TE_FINITE);
+    if (m && words(m[1]) >= 4 && words(m[2]) >= 4) {
+      x = m[1].replace(/[.,]$/, "") + ". " + m[2];
+      if (!/[.!?।]$/.test(x)) x += ".";
+    }
+  }
+  return x.trim();
+}
+function cleanDeep(v: unknown, L: ReadingLocale, key = ""): unknown {
+  if (NO_CLEAN.has(key)) return v;
+  if (typeof v === "string") return cleanText(v, L);
+  if (Array.isArray(v)) return v.map((y) => cleanDeep(y, L, key));
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, y]) => [k, cleanDeep(y, L, k)]));
+  return v;
+}
+/** basis arrays may only hold real fact ids: the schema itself lists them (structured output enum). */
+function withIdEnum(schema: unknown, ids: string[]): unknown {
+  if (Array.isArray(schema)) return schema.map((x) => withIdEnum(x, ids));
+  if (!schema || typeof schema !== "object") return schema;
+  const o = schema as Record<string, unknown>;
+  const props = o.properties as Record<string, unknown> | undefined;
+  const out: Record<string, unknown> = { ...o };
+  if (props) out.properties = Object.fromEntries(Object.entries(props).map(([k, y]) => [k, k === "basis" && ids.length ? { type: "array", minItems: 1, maxItems: 3, items: { type: "string", enum: ids } } : withIdEnum(y, ids)]));
+  if (o.items) out.items = withIdEnum(o.items, ids);
+  return out;
+}
+const HARD = new Set(["jargon", "number", "wrong_script", "english_in_telugu", "basis", "missing"]);
+async function call(ctx: Ctx, sys: string, user: string, name: string, schema: Record<string, unknown>, maxOut: number, flagsOf: (x: Record<string, unknown>) => Flag[]): Promise<{ out: Record<string, unknown> | null; flags: Flag[] }> {
+  const sch = withIdEnum(schema, ctx.ids) as Record<string, unknown>;
+  // One call. A second attempt happens only when the provider errors or cuts the answer off (not for quality).
+  for (let attempt = 0; attempt < 2; attempt++) {
     const t0 = Date.now();
     let r: ResponseObject | null = null;
     let err = "";
     try {
-      r = await createResponse({ system: sys, user, schemaName: name, schema, maxOutputTokens: maxOut, reasoningEffort: eff, background: false, timeoutMs: 150_000, promptCacheKey: `v7:${ctx.profileId}`, metadata: { reading_id: ctx.readingId, purpose: "v7", part: name } });
+      r = await createResponse({ system: sys, user, schemaName: name, schema: sch, maxOutputTokens: maxOut, reasoningEffort: "low", background: false, timeoutMs: 150_000, promptCacheKey: `v7:${ctx.L}`, metadata: { reading_id: ctx.readingId, purpose: "v7", part: name } });
     } catch (e) { err = e instanceof Error ? e.message : String(e); }
     const model = r?.model ?? readingModel();
     const cost = costUsd(model, r?.usage ?? null);
     ctx.tot.cost += cost; ctx.tot.calls += 1;
+    let out: Record<string, unknown> | null = null;
+    if (r?.status === "completed" && r.output_text) { try { out = cleanDeep(JSON.parse(r.output_text), ctx.L) as Record<string, unknown>; } catch { out = null; } }
+    const callMs = Date.now() - t0;
+    const rawFlags = out ? flagsOf(out).length : 0;
+    if (out) out = await scriptGuard(ctx, out, name);
+    const flags = out ? flagsOf(out) : [];
     if (ctx.admin) {
       await ctx.admin.from("llm_calls").insert({
         job_id: null, profile_id: ctx.profileId, purpose: "reading_shard", provider: "openai", model, response_id: r?.id ?? null, locale: ctx.L,
         status: r?.status ?? "error", input_tokens: r?.usage?.input_tokens ?? 0, cached_tokens: r?.usage?.cached_tokens ?? 0, output_tokens: r?.usage?.output_tokens ?? 0,
-        reasoning_tokens: r?.usage?.reasoning_tokens ?? 0, cost_usd: cost, latency_ms: Date.now() - t0, error: err ? err.slice(0, 300) : null, meta: { v7: name },
+        reasoning_tokens: r?.usage?.reasoning_tokens ?? 0, cost_usd: cost, latency_ms: callMs, error: err ? err.slice(0, 300) : (out ? null : "no_output"),
+        meta: { v7: name, v: V7_VERSION, attempt, raw_flags: rawFlags, flags: flags.length, hard: flags.filter((f) => HARD.has(f.reason)).length, reasons: [...new Set(flags.map((f) => f.reason))] },
       }).then(() => {}, () => {});
     }
-    if (r?.status === "completed" && r.output_text) {
-      try { return JSON.parse(r.output_text); } catch { /* retry */ }
-    }
+    if (out) return { out, flags };
   }
-  return null;
+  return { out: null, flags: [{ at: name, reason: "missing" }] };
 }
-const repairNote = (fs: Flag[]) => {
-  if (!fs.length) return "";
-  const rows = fs.slice(0, 30).map((f) =>
-    f.reason === "repeat_heavy" || f.reason === "repeat"
-      ? `- the word "${f.hit}" (or its root) is used in these lines: ${f.at.split("+").join(", ")}. Keep it in ONE of them only; rewrite the others with different words AND a different idea.`
-      : `- ${f.at}: ${f.reason}${f.hit ? ` (${f.hit})` : ""}`);
-  return `\n\nFIX THESE PROBLEMS in your last answer (rewrite the whole JSON, keep good lines as they are):\n${rows.join("\n")}\n(basis = ids missing, invalid, or not of the required kind; jargon = astrology word; english_in_telugu = use a Telugu word; bookish = use the everyday spoken word; cross_repeat = say a different idea with different words than the other screen; sentence_count = write exactly the asked number of sentences; long_sentence = split or shorten; hard_words = use simpler, shorter words; semicolon = use a full stop.)`;
-};
-async function part(ctx: Ctx, sys: string, user: string, name: string, schema: Record<string, unknown>, maxOut: number, effort: "low" | "medium", flagsOf: (x: Record<string, unknown>) => Flag[]) {
-  let out = await call(ctx, sys, user, name, schema, maxOut, effort);
-  if (!out) return { out: null, flags: [{ at: name, reason: "missing" }] as Flag[] };
-  let fl = flagsOf(out);
-  // Up to two repair rounds while anything blocking (or many soft flags) remains.
-  for (let round = 0; round < 2 && fl.some((f) => BLOCKING.has(f.reason) || fl.length > 3); round++) {
-    const fixed = await call(ctx, sys, user + `\n\nYOUR LAST ANSWER:\n${JSON.stringify(out)}` + repairNote(fl), name, schema, maxOut, "low");
-    if (fixed) { const f2 = flagsOf(fixed); if (badness(f2) < badness(fl)) { out = fixed; fl = f2; } }
+const ALIEN = /(?![\u0C00-\u0C7F])\p{L}/u;
+/** Script guard (te only): a line with letters from another script (Tamil, Latin, Kannada...) is not readable at all,
+ * so only those lines get one small "rewrite in Telugu letters" call. Style and readability flags are never re-asked. */
+async function scriptGuard(ctx: Ctx, out: Record<string, unknown>, name: string): Promise<Record<string, unknown>> {
+  if (ctx.L !== "te" || Deno.env.get("V7_SCRIPT_GUARD") === "off") return out;
+  const bad: { set: (t: string) => void; text: string }[] = [];
+  const walk = (o: unknown, k = "") => {
+    if (NO_CLEAN.has(k) || !o || typeof o !== "object") return;
+    for (const [kk, val] of Object.entries(o as Record<string, unknown>)) {
+      if (typeof val === "string") { if (!NO_CLEAN.has(kk) && ALIEN.test(val)) bad.push({ text: val, set: (t) => { (o as Record<string, unknown>)[kk] = t; } }); }
+      else walk(val, kk);
+    }
+  };
+  walk(out);
+  if (!bad.length) return out;
+  const t0 = Date.now();
+  let r: ResponseObject | null = null;
+  try {
+    r = await createResponse({
+      system: "You fix Telugu app copy. Rewrite each line fully in easy, natural spoken Telugu, using Telugu letters for every word (only ఫోన్ and టైమ్ may stay as loans). Keep the meaning, the polite మీరు voice and the same number of sentences. JSON only.",
+      user: bad.map((b, i) => `${i}: ${b.text}`).join("\n"),
+      schemaName: "v7_script_fix", schema: { type: "object", additionalProperties: false, required: ["lines"], properties: { lines: { type: "array", items: { type: "object", additionalProperties: false, required: ["i", "text"], properties: { i: { type: "integer" }, text: { type: "string" } } } } } },
+      maxOutputTokens: 4000, reasoningEffort: "low", background: false, timeoutMs: 90_000, metadata: { reading_id: ctx.readingId, purpose: "v7", part: `${name}_script` },
+    });
+  } catch { r = null; }
+  const model = r?.model ?? readingModel();
+  const cost = costUsd(model, r?.usage ?? null);
+  ctx.tot.cost += cost; ctx.tot.calls += 1;
+  let fixed = 0;
+  try {
+    const got = JSON.parse(r?.output_text ?? "{}").lines as { i: number; text: string }[];
+    for (const g of got ?? []) { const b = bad[g.i]; const t = cleanText(g.text, ctx.L); if (b && t && !ALIEN.test(t)) { b.set(t); fixed++; } }
+  } catch { /* keep original lines; they stay flagged */ }
+  if (ctx.admin) {
+    await ctx.admin.from("llm_calls").insert({
+      job_id: null, profile_id: ctx.profileId, purpose: "reading_shard", provider: "openai", model, response_id: r?.id ?? null, locale: ctx.L,
+      status: r?.status ?? "error", input_tokens: r?.usage?.input_tokens ?? 0, cached_tokens: r?.usage?.cached_tokens ?? 0, output_tokens: r?.usage?.output_tokens ?? 0,
+      reasoning_tokens: r?.usage?.reasoning_tokens ?? 0, cost_usd: cost, latency_ms: Date.now() - t0, error: null,
+      meta: { v7: `${name}_script`, v: V7_VERSION, lines: bad.length, fixed },
+    }).then(() => {}, () => {});
   }
-  return { out, flags: fl };
+  return out;
+}
+/** v7.2: no repair rounds. Flags are only logged (llm_calls.meta and content.v7.stats.flags). */
+async function part(ctx: Ctx, sys: string, user: string, name: string, schema: Record<string, unknown>, maxOut: number, _effort: "low" | "medium", flagsOf: (x: Record<string, unknown>) => Flag[]) {
+  return await call(ctx, sys, user, name, schema, maxOut, flagsOf);
 }
 
 // ---------------------------------------------------------------- repeat ledger
@@ -231,7 +315,7 @@ function repeatFlags(v: Partial<V7>, L: ReadingLocale): Flag[] {
   }
   return out;
 }
-const alreadySaid = (v: Partial<V7>) => claimsOf(v).map((c) => `- ${c.text}`).join("\n");
+const alreadySaid = (v: Partial<V7>) => claimsOf(v).filter((c) => c.screen === "decode" && !c.at.startsWith("topic.")).slice(0, 10).map((c) => `- ${c.text}`).join("\n");
 
 // ---------------------------------------------------------------- types
 export type V7 = {
@@ -266,9 +350,9 @@ function decodeUser(c: Cards, sig: ReturnType<typeof signatures>, f: V2Facts) {
     `- sides.outer: how they come across; basis must include one of: lagna${ll ? `, p:${ll.toLowerCase()}` : ""}, or a planet in house 1. headline 2-4 words, text two short sentences.`,
     "- sides.inner: their mind and feelings; basis must include p:moon (or a Moon combination / d9:moon). headline 2-4 words, text two short sentences.",
     "- sides.core: what drives them deep down, from a top signature NOT used by outer/inner. headline 2-4 words, text two short sentences.",
-    "- misread: seen_as (12 words, 'You come across as…' / Telugu '…లా కనిపిస్తారు') (one short sentence) and really (two short sentences): the surprising truth, a new angle.",
+    "- misread: seen_as (two sentences: 'You come across as…' / Telugu '…లా కనిపిస్తారు') and really (two sentences): the surprising truth, a new angle.",
     "- forces: two short sentences for EACH signature planet listed below, in that order: a habit or reaction showing how that force works for them. The life area only says WHERE it shows. Everyday situations are fine, invented events are not. basis must include that planet's p: id.",
-    "- gift (two short sentences): a strength not yet said. trap (two short sentences): its shadow, not yet said; fix: a verb-first, doable fix (4-8 words).",
+    "- gift (two short sentences): a strength not yet said. trap (two short sentences): its shadow, not yet said; fix: two sentences, a doable fix that starts with a verb.",
     "- share (two short sentences): first person ('I …'), a self-aware, witty one-liner about one of their own habits that makes full sense to a stranger reading it alone (no story, no 'and then something comes along'). Postable as-is.",
     "- VERBS: never use the same verb or word root in two different lines (e.g. if one line says stand firm / నిలబెట్టు, no other line may); vary the vocabulary across all lines.",
     "",
@@ -298,13 +382,13 @@ function decodeFlags(c: Cards, x: Record<string, unknown>, L: ReadingLocale, sig
     checkLine(out, `${k}.headline`, d.sides?.[k]?.headline, L, 4, "head"); checkLine(out, `${k}.text`, d.sides?.[k]?.text, L, 24);
     if (!basisOk(c, d.sides?.[k]?.basis, k === "outer" ? outerIds : k === "inner" ? innerIds : undefined)) out.push({ at: k, reason: "basis" });
   }
-  checkLine(out, "misread.seen_as", d.misread?.seen_as, L, 12, "one"); checkLine(out, "misread.really", d.misread?.really, L, 24);
+  checkLine(out, "misread.seen_as", d.misread?.seen_as, L, 24); checkLine(out, "misread.really", d.misread?.really, L, 24);
   if (!basisOk(c, d.misread?.basis)) out.push({ at: "misread", reason: "basis" });
   const fp: string[] = (d.forces ?? []).map((f) => String(f.planet));
   if (sig.some((p) => !fp.includes(p))) out.push({ at: "forces", reason: "count" });
   for (const f of d.forces ?? []) { checkLine(out, `force.${f.planet}`, f.text, L, 24); if (!basisOk(c, f.basis, [`p:${String(f.planet).toLowerCase()}`])) out.push({ at: `force.${f.planet}`, reason: "basis" }); }
   checkLine(out, "gift", d.gift?.text, L, 24); if (!basisOk(c, d.gift?.basis)) out.push({ at: "gift", reason: "basis" });
-  checkLine(out, "trap", d.trap?.text, L, 24); checkLine(out, "trap.fix", d.trap?.fix, L, 8, "head"); if (!basisOk(c, d.trap?.basis)) out.push({ at: "trap", reason: "basis" });
+  checkLine(out, "trap", d.trap?.text, L, 24); checkLine(out, "trap.fix", d.trap?.fix, L, 24); if (!basisOk(c, d.trap?.basis)) out.push({ at: "trap", reason: "basis" });
   checkLine(out, "share", d.share?.text, L, 22); if (!basisOk(c, d.share?.basis)) out.push({ at: "share", reason: "basis" });
   return out;
 }
@@ -340,7 +424,7 @@ function lifeUser(c: Cards, f: V2Facts, said: string) {
   return [
     "TASK: Life map as JSON. For EVERY chapter below write:",
     "- title (2-4 words): a warm, easy name for that stretch of life, like a friend naming a season of their life. No two titles alike.",
-    "- text: exactly two short, easy sentences on what that stretch is (or was, or will be) about for this person, grounded in what the main and sub forces rule and where they sit (their life areas, in plain words). Match the tense: PAST chapters look back gently ('Those years…'), the CURRENT one talks about now, FUTURE ones say what is coming, softly. Fit the life stage given (a teen is at school, not running a business). Never mention ages or dates. basis must include p:<main> or p:<sub> (or md:/ad: ids for the current chapter).",
+    "- text: exactly two short, easy sentences (a full stop after the first; never one long sentence) on what that stretch is (or was, or will be) about for this person, grounded in what the main and sub forces rule and where they sit (their life areas, in plain words). Match the tense: PAST chapters look back gently ('Those years…'), the CURRENT one talks about now, FUTURE ones say what is coming, softly. Fit the life stage given (a teen is at school, not running a business). Never mention ages or dates. basis must include p:<main> or p:<sub> (or md:/ad: ids for the current chapter).",
     "VARIETY: chapters that share a main force must still read differently: lead with what the SUB force brings; never open two lines the same way. In Telugu never write గురువు (it is also a planet's name): say పెద్దలు, నేర్పేవాళ్లు.",
     "Then `moves`: exactly three life areas the CURRENT chapter moves most (topic_id + text: two short sentences with a concrete everyday nudge), each with basis.",
     "CHAPTERS (id, tense, life stage, main/sub force, what helps, what pinches, facts):",
@@ -378,15 +462,15 @@ function lifeFlags(c: Cards, f: V2Facts, x: Record<string, unknown>, L: ReadingL
 }
 
 /** Chapter sheet (t143u): a few easy paragraphs per detailed chapter, written in batches of ten. */
-export const SHEET_BATCH = 10;
+export const SHEET_BATCH = 6;
 const sheetChapters = (f: V2Facts) => ((f.chapters ?? []) as unknown as FChapter[]).filter((x) => x.kind !== "summary");
 function sheetUser(c: Cards, f: V2Facts, chs: FChapter[], life: V7["life"] | undefined, said: string) {
   return [
     "TASK: the chapter sheet for each chapter below, as JSON. For each chapter:",
-    "- story: three or four short, easy sentences, like a friend explaining that stretch of life to them. Match the tense (PAST looks back gently, CURRENT is about now, FUTURE says what is coming, softly). Grounded in what the main and sub forces rule and where they sit; fit the life stage. Never mention ages, dates or numbers. Do not repeat the chapter's short line given below.",
-    "- helps: exactly two short phrases (2-6 words each): what helps (or helped) in that stretch.",
-    "- pinches: exactly two short phrases (2-6 words each): what can pinch (or pinched) in that stretch.",
-    "- try: one short sentence. For CURRENT and FUTURE chapters a doable, verb-first nudge. For PAST chapters what that stretch taught them.",
+    "- story: exactly four short, easy sentences (two small paragraphs of two sentences), like a friend explaining that stretch of life to them. Match the tense (PAST looks back gently, CURRENT is about now, FUTURE says what is coming, softly). Grounded in what the main and sub forces rule and where they sit; fit the life stage. Never mention ages, dates or numbers. Do not repeat the chapter's short line given below.",
+    "- helps: one item of exactly two sentences: what helps (or helped) in that stretch.",
+    "- pinches: one item of exactly two sentences: what can pinch (or pinched) in that stretch.",
+    "- try: exactly two sentences. For CURRENT and FUTURE chapters a doable nudge that starts with a verb. For PAST chapters what that stretch taught them.",
     "- basis: one to three ids, must include p:<main> or p:<sub> (or md:/ad: ids for the current chapter).",
     "CHAPTERS:",
     ...chs.map((x) => {
@@ -398,7 +482,7 @@ function sheetUser(c: Cards, f: V2Facts, chs: FChapter[], life: V7["life"] | und
   ].join("\n");
 }
 const SHEET_SCHEMA = (n: number) => O({
-  sheets: { type: "array", minItems: n, maxItems: n, items: O({ chapter_id: { type: "integer" }, story: S(), helps: { type: "array", minItems: 2, maxItems: 2, items: S() }, pinches: { type: "array", minItems: 2, maxItems: 2, items: S() }, try: S(), basis: B() }) },
+  sheets: { type: "array", minItems: n, maxItems: n, items: O({ chapter_id: { type: "integer" }, story: S(), helps: { type: "array", minItems: 1, maxItems: 1, items: S() }, pinches: { type: "array", minItems: 1, maxItems: 1, items: S() }, try: S(), basis: B() }) },
 });
 type Sheet = { story: string; helps: string[]; pinches: string[]; try: string; basis: string[]; why?: string[] };
 function sheetFlags(c: Cards, f: V2Facts, chs: FChapter[], got: (Sheet & { chapter_id: number })[], L: ReadingLocale): Flag[] {
@@ -407,9 +491,9 @@ function sheetFlags(c: Cards, f: V2Facts, chs: FChapter[], got: (Sheet & { chapt
     const g = got.find((y) => y.chapter_id === ch.chapter_id);
     if (!g) { out.push({ at: `sheet.${ch.chapter_id}`, reason: "missing" }); continue; }
     checkLine(out, `sheet.${ch.chapter_id}.story`, g.story, L, 48, "para");
-    (g.helps ?? []).forEach((t, i) => checkLine(out, `sheet.${ch.chapter_id}.helps.${i}`, t, L, 6, "head"));
-    (g.pinches ?? []).forEach((t, i) => checkLine(out, `sheet.${ch.chapter_id}.pinches.${i}`, t, L, 6, "head"));
-    checkLine(out, `sheet.${ch.chapter_id}.try`, g.try, L, 13, "one");
+    (g.helps ?? []).forEach((t, i) => checkLine(out, `sheet.${ch.chapter_id}.helps.${i}`, t, L, 24));
+    (g.pinches ?? []).forEach((t, i) => checkLine(out, `sheet.${ch.chapter_id}.pinches.${i}`, t, L, 24));
+    checkLine(out, `sheet.${ch.chapter_id}.try`, g.try, L, 24);
     if (!basisOk(c, g.basis, chMust(c, f, ch))) out.push({ at: `sheet.${ch.chapter_id}`, reason: "basis" });
   }
   return out;
@@ -434,7 +518,7 @@ function lifeStages(f: V2Facts, L: ReadingLocale) {
 function todayUser(c: Cards, said: string) {
   return [
     "TASK: a Today library as JSON. For EACH of the twelve life areas (house 1-12) write TWO cards (variant 0 and variant 1): what a day feels like when today's mood falls on that area for THIS person, shaped by that area's facts (who sits there, its ruler). Variant 1 is shown when the same area comes again the next day, so it must take a different angle with different actions and words.",
-    "Fields: title (2-4 words), text (exactly two short, easy sentences: the feel of the day, then a practical nudge), do (exactly two, verb-first, one short sentence each, 8 words max), avoid (a short phrase, 6 words max). basis must include tm:hN for that house (plus the area's facts).",
+    "Fields: title (2-4 words), text (exactly two short, easy sentences: the feel of the day, then a practical nudge), do (exactly two short verb-first phrases, 2-8 words each), avoid (a short phrase, 6 words max). basis must include tm:hN for that house (plus the area's facts).",
     "Then weeks: exactly four lines for the current life stretch, one per week of the month, each two short, easy sentences with a different small focus for that week. basis must include the current period ids.",
     ...Array.from({ length: 12 }, (_, i) => `- house ${i + 1} (${TOPICS[i].en}) [ids: tm:h${i + 1}, ${houseBasis(c, i + 1).join(", ")}]: ${houseFacts(c, i + 1)}`),
     `CURRENT PERIOD ids: ${[c.time.md_id, c.time.ad_id].filter(Boolean).join(", ")}; main ${c.time.md}, sub ${c.time.ad}. Sub-force facts: ${c.time.ad ? c.planets[c.time.ad]?.hint ?? "" : ""}`,
@@ -453,7 +537,7 @@ function todayFlags(c: Cards, x: Record<string, unknown>, L: ReadingLocale): Fla
     const k = `day.${h}.${vv}`;
     if (!d) { out.push({ at: k, reason: "missing" }); continue; }
     checkLine(out, `${k}.title`, d.title, L, 4, "head"); checkLine(out, `${k}.text`, d.text, L, 24);
-    (d.do ?? []).forEach((t, i) => checkLine(out, `${k}.do.${i}`, t, L, 8, "one")); checkLine(out, `${k}.avoid`, d.avoid, L, 6, "head");
+    (d.do ?? []).forEach((t, i) => checkLine(out, `${k}.do.${i}`, t, L, 8, "head")); checkLine(out, `${k}.avoid`, d.avoid, L, 6, "head");
     if (!basisOk(c, d.basis, [`tm:h${h}`])) out.push({ at: k, reason: "basis" });
   }
   const ws = (x.weeks ?? []) as Line[];
@@ -549,16 +633,19 @@ export async function writeV7(admin: SupabaseClient, readingId: string, opts: { 
   const L = r.locale, f = r.facts, c = buildCards(f);
   const sig = signatures(c, 6);
   const sigP = sig.map((s) => s.planet);
-  const screens = new Set<V7Screen>(opts.screens?.length ? opts.screens : ["decode", "life", "today", "bond", "calendar"]);
+  const screens = new Set<V7Screen>(opts.screens?.length ? opts.screens : ["decode", "life", "sheet", "today", "bond", "calendar"]);
   const prev = (r.content.v7 ?? {}) as Partial<V7>;
   const v: Partial<V7> = { ...prev, version: V7_VERSION, locale: L, at: new Date().toISOString() };
-  const ctx: Ctx = { admin, profileId: r.profile_id, readingId: r.id, L, tot: { cost: 0, calls: 0 } };
+  const ctx: Ctx = { admin, profileId: r.profile_id, readingId: r.id, L, tot: { cost: 0, calls: 0 }, ids: [...c.ids] };
+  const timings: Record<string, number> = {};
+  const timed = async <T>(k: string, fn: () => Promise<T>): Promise<T> => { const t0 = Date.now(); try { return await fn(); } finally { timings[k] = Date.now() - t0; } };
   const allFlags: Flag[] = [];
   const topicName = (id: string) => TOPICS.find((t) => t.id === id)?.[L] ?? id;
 
+  const tDec = Date.now();
   if (screens.has("decode")) {
     const sys = system(L, "Decode (who you are)");
-    const p1 = await part(ctx, sys, decodeUser(c, sig, f), "v7_decode", DECODE_SCHEMA(sigP), 9000, "medium", (x) => decodeFlags(c, x, L, sigP));
+    const p1 = await part(ctx, sys, decodeUser(c, sig, f), "v7_decode", DECODE_SCHEMA(sigP), 16000, "low", (x) => decodeFlags(c, x, L, sigP));
     if (!p1.out) return { ok: false, error: "decode_failed", cost_usd: ctx.tot.cost, calls: ctx.tot.calls };
     const d = p1.out as unknown as V7["decode"] & { forces: { planet: Planet; text: string; basis: string[] }[] };
     const said = [d.title.text, d.hook.text, d.sides.outer.text, d.sides.inner.text, d.sides.core.text, d.misread.really, ...d.forces.map((x) => x.text), d.gift.text, d.trap.text].map((t) => `- ${t}`).join("\n");
@@ -586,7 +673,8 @@ export async function writeV7(admin: SupabaseClient, readingId: string, opts: { 
       lucky: luckyFromChart(c, L),
     };
   }
-  if (screens.has("life")) {
+  timings.decode = Date.now() - tDec;
+  const runLife = async () => { if (screens.has("life")) await timed("life", async () => {
     const n = (f.chapters ?? []).length;
     const p = await part(ctx, system(L, "Life map"), lifeUser(c, f, alreadySaid({ decode: v.decode })), "v7_life", LIFE_SCHEMA(n), 14000, "low", (x) => [...lifeFlags(c, f, x, L), ...repeatFlags({ decode: v.decode, life: { chapters: (x.chapters ?? []) as never, moves: (x.moves ?? []) as never, current_chapter_id: null } }, L).filter((q) => q.at.startsWith("life."))]);
     if (p.out) {
@@ -604,12 +692,13 @@ export async function writeV7(admin: SupabaseClient, readingId: string, opts: { 
         stages: lifeStages(f, L),
       };
     } else allFlags.push({ at: "life", reason: "missing" });
-  }
-  if (screens.has("sheet") && v.life) {
+  });
+  if (screens.has("sheet") && v.life) await timed("sheet", async () => {
     const all = sheetChapters(f);
-    const b = Math.max(0, opts.batch ?? 0);
+    const batches = opts.batch != null ? [opts.batch] : Array.from({ length: Math.ceil(all.length / SHEET_BATCH) }, (_, i) => i);
+    await Promise.all(batches.map(async (b) => {
     const chs = all.slice(b * SHEET_BATCH, (b + 1) * SHEET_BATCH);
-    if (chs.length) {
+    if (chs.length && v.life) {
       const others: Partial<V7> = { decode: v.decode, life: { ...v.life, chapters: v.life.chapters.map((x) => ({ ...x, sheet: undefined })) } };
       const p = await part(ctx, system(L, "Life chapter sheet"), sheetUser(c, f, chs, v.life, alreadySaid(others)), "v7_sheet", SHEET_SCHEMA(chs.length), 16000, "low", (x) => {
         const got = (x.sheets ?? []) as (Sheet & { chapter_id: number })[];
@@ -619,7 +708,7 @@ export async function writeV7(admin: SupabaseClient, readingId: string, opts: { 
       if (p.out) {
         allFlags.push(...p.flags);
         const got = p.out.sheets as (Sheet & { chapter_id: number })[];
-        v.life = { ...v.life, chapters: v.life.chapters.map((x) => {
+        v.life = { ...v.life!, chapters: v.life!.chapters.map((x) => {
           const g = got.find((y) => y.chapter_id === x.chapter_id);
           if (!g) return x;
           const { chapter_id: _id, ...sh } = withWhy(g, c, L);
@@ -627,23 +716,26 @@ export async function writeV7(admin: SupabaseClient, readingId: string, opts: { 
         }) };
       } else allFlags.push({ at: "sheet", reason: "missing" });
     }
-  }
-  if (screens.has("today")) {
-    const p = await part(ctx, system(L, "Today"), todayUser(c, alreadySaid({ decode: v.decode, life: v.life })), "v7_today", TODAY_SCHEMA, 8000, "low", (x) => [...todayFlags(c, x, L), ...repeatFlags({ ...v, today: x as never }, L).filter((q) => q.at.startsWith("today."))]);
+    }));
+  });
+  };
+  const runToday = async () => { if (screens.has("today")) await timed("today", async () => {
+    const p = await part(ctx, system(L, "Today"), todayUser(c, alreadySaid({ decode: v.decode })), "v7_today", TODAY_SCHEMA, 8000, "low", (x) => [...todayFlags(c, x, L), ...repeatFlags({ ...v, today: x as never }, L).filter((q) => q.at.startsWith("today."))]);
     if (p.out) {
       allFlags.push(...p.flags);
       const weeks = (p.out.weeks as Line[]).map((x) => withWhy(x, c, L));
       v.today = { days: (p.out.days as V7["today"]["days"]).sort((a, b) => a.house - b.house || (a.variant ?? 0) - (b.variant ?? 0)).map((x) => withWhy(x, c, L)), period: weeks[0], weeks };
     } else allFlags.push({ at: "today", reason: "missing" });
-  }
-  if (screens.has("bond")) {
-    const p = await part(ctx, system(L, "Bond (relationships)"), bondUser(c, alreadySaid({ decode: v.decode, life: v.life, today: v.today })), "v7_bond", BOND_SCHEMA, 5000, "low", (x) => [...bondFlags(c, x, L), ...repeatFlags({ ...v, bond: x as never }, L).filter((q) => q.at.startsWith("bond."))]);
+  }); };
+  const runBond = async () => { if (screens.has("bond")) await timed("bond", async () => {
+    const p = await part(ctx, system(L, "Bond (relationships)"), bondUser(c, alreadySaid({ decode: v.decode })), "v7_bond", BOND_SCHEMA, 5000, "low", (x) => [...bondFlags(c, x, L), ...repeatFlags({ ...v, bond: x as never }, L).filter((q) => q.at.startsWith("bond."))]);
     if (p.out) {
       allFlags.push(...p.flags);
       const b = p.out as unknown as V7["bond"];
       v.bond = { headline: withWhy(b.headline, c, L), needs: withWhy(b.needs, c, L), click: b.click.map((x) => withWhy(x, c, L)), rub: withWhy(b.rub, c, L) };
     } else allFlags.push({ at: "bond", reason: "missing" });
-  }
+  }); };
+  await Promise.all([runLife(), runToday(), runBond()]);
   if (screens.has("calendar") || !v.calendar) {
     const start = opts.today ?? new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
     const days = moonDays(c, start.slice(0, 8) + "01", 120);
@@ -656,7 +748,9 @@ export async function writeV7(admin: SupabaseClient, readingId: string, opts: { 
   }
   v.stats = { ...groundingStats(c, f, v), flags: finalFlags.map((x) => `${x.at}:${x.reason}${x.hit ? `(${x.hit})` : ""}`), cost_usd: Number(ctx.tot.cost.toFixed(5)) } as V7["stats"];
   const blocking = finalFlags.filter((x) => BLOCKING.has(x.reason) && x.reason !== "basis");
-  const res = { cost_usd: Number(ctx.tot.cost.toFixed(5)), calls: ctx.tot.calls, signatures: sig.map((s) => `${s.planet}:${s.score}`), stats: v.stats, blocking: blocking.map((x) => `${x.at}:${x.reason}${x.hit ? `(${x.hit})` : ""}`) };
+  const byReason: Record<string, number> = {};
+  for (const x of finalFlags) byReason[x.reason] = (byReason[x.reason] ?? 0) + 1;
+  const res = { timings, logged_flags: finalFlags.length, by_reason: byReason, cost_usd: Number(ctx.tot.cost.toFixed(5)), calls: ctx.tot.calls, signatures: sig.map((s) => `${s.planet}:${s.score}`), stats: v.stats, blocking: blocking.map((x) => `${x.at}:${x.reason}${x.hit ? `(${x.hit})` : ""}`) };
   if (opts.dryRun) return { ok: true, ...res, preview: v };
   let cur = { content: r.content, updated_at: r.updated_at };
   for (let i = 0; i < 3; i++) {

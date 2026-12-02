@@ -177,61 +177,61 @@ export function whyLine(id: string, c: Cards, L: ReadingLocale): string | null {
   if ((m = id.match(/^h(\d+)$/))) {
     const h = c.houses[Number(m[1]) - 1];
     if (!h?.lord_house) return null;
-    if (L === "te") return `మీ ${q(area(h.house, L), L)} విషయాలు ${q(area(h.lord_house, L), L)} భాగంతో ముడిపడి ఉన్నాయి.`;
+    if (L === "te") return `మీ ${q(area(h.house, L), L)} విషయాలు ${q(area(h.lord_house, L), L)} భాగంతో ముడిపడి ఉన్నాయి. ఒకటి కదిలితే రెండోది కూడా కదులుతుంది.`;
     if (L === "hi") return `आपके ${q(area(h.house, L), L)} की बातें ${q(area(h.lord_house, L), L)} से जुड़ी हैं।`;
-    return `Your ${q(area(h.house, L), L)} side is tied to your ${q(area(h.lord_house, L), L)} area.`;
+    return `Your ${q(area(h.house, L), L)} side is tied to your ${q(area(h.lord_house, L), L)} area. When one moves, the other usually moves too.`;
   }
   if ((m = id.match(/^c:(\w+)-(\w+)$/))) {
     const h = c.planets[cap(m[1])]?.house ?? 0;
-    if (L === "te") return `మీ ${F(m[1])}, ${F(m[2])} శక్తులు ${q(area(h, L), L)} భాగంలో కలిసి పనిచేస్తాయి.`;
+    if (L === "te") return `మీ ${F(m[1])}, ${F(m[2])} ఒకే చోట కలిసి పనిచేస్తాయి. ఇది ఎక్కువగా ${q(area(h, L), L)} విషయాల్లో కనిపిస్తుంది.`;
     if (L === "hi") return `आपकी ${F(m[1])} और ${F(m[2])} ${q(area(h, L), L)} में साथ काम करती हैं।`;
-    return `Your ${F(m[1]).toLowerCase()} and ${F(m[2]).toLowerCase()} work together in your ${q(area(h, L), L)} area.`;
+    return `Your ${F(m[1]).toLowerCase()} and ${F(m[2]).toLowerCase()} work as a team. You see it most in your ${q(area(h, L), L)} area.`;
   }
   if ((m = id.match(/^a:(\w+)>(\d+)$/))) {
     const h = Number(m[2]);
-    if (L === "te") return `మీ ${F(m[1])} శక్తి ${q(area(h, L), L)} భాగాన్ని ఓ కంట కనిపెడుతూ ఉంటుంది.`;
+    if (L === "te") return `మీ ${F(m[1])} ${q(area(h, L), L)} విషయాలను ఓ కంట కనిపెడుతూ ఉంటుంది. అందుకే ఆ విషయాల్లో మీకు అదనపు ఊపు వస్తుంది.`;
     if (L === "hi") return `आपकी ${F(m[1])} ${q(area(h, L), L)} पर नज़र रखती है।`;
-    return `Your ${q(area(h, L), L)} area gets an extra push from your ${F(m[1]).toLowerCase()}.`;
+    return `Your ${q(area(h, L), L)} area gets an extra push from your ${F(m[1]).toLowerCase()}. That is why things there rarely stay still for long.`;
   }
   if ((m = id.match(/^y:(\w+)(?::(\w+))?$/))) {
     const k = m[1];
     const T: Record<string, Record<ReadingLocale, string>> = {
-      sasa: { en: "Your patience and grit are unusually strong, right in your personality.", te: "మీ ఓర్పు, కష్టం శక్తి మీ స్వభావంలోనే చాలా బలంగా ఉంది.", hi: "आपका धैर्य और मेहनत आपके स्वभाव में ही बहुत मज़बूत है।" },
-      gajakesari: { en: "Your mind has wisdom sitting right beside it.", te: "మీ మనసుకు తెలివి, అదృష్టం పక్కనే తోడుగా ఉన్నాయి.", hi: "आपके मन के पास ही समझ और भाग्य का साथ है।" },
-      budha_aditya: { en: "Your sharp mind and your self-respect sit together.", te: "మీ బుర్ర, మీ ఆత్మగౌరవం ఒకే చోట కలిసి ఉన్నాయి.", hi: "आपका तेज़ दिमाग़ और आत्मसम्मान एक साथ हैं।" },
-      yogakaraka: { en: `You get special help from your ${F(m[2] ?? "").toLowerCase()}.`, te: `మీ ${F(m[2] ?? "")} శక్తి మీకు ప్రత్యేకంగా కలిసొచ్చేది.`, hi: `आपकी ${F(m[2] ?? "")} आपके लिए ख़ास साथी है।` },
+      sasa: { en: "Your patience and grit are unusually strong. They sit right at the centre of who you are.", te: "మీ ఓర్పు, కష్టపడే గుణం చాలా బలంగా ఉన్నాయి. అవి మీ స్వభావంలోనే కలిసిపోయాయి.", hi: "आपका धैर्य और मेहनत आपके स्वभाव में ही बहुत मज़बूत है।" },
+      gajakesari: { en: "Your mind has wisdom sitting right beside it. Good sense tends to show up when you need it.", te: "మీ మనసుకు తెలివి, అదృష్టం పక్కనే తోడుగా ఉన్నాయి. అవసరమైనప్పుడు మంచి ఆలోచన తడుతుంది.", hi: "आपके मन के पास ही समझ और भाग्य का साथ है।" },
+      budha_aditya: { en: "Your sharp mind and your self-respect sit together. You think best when your name is on the work.", te: "మీ బుర్ర, మీ ఆత్మగౌరవం ఒకే చోట కలిసి ఉన్నాయి. మీ పేరు ఉన్న పనిలో మీ ఆలోచన బాగా పదునెక్కుతుంది.", hi: "आपका तेज़ दिमाग़ और आत्मसम्मान एक साथ हैं।" },
+      yogakaraka: { en: `You get special help from your ${F(m[2] ?? "").toLowerCase()}. It opens doors more often than you notice.`, te: `మీ ${F(m[2] ?? "")} మీకు ప్రత్యేకంగా కలిసొస్తుంది. మీరు గమనించకుండానే ఇది దారులు తెరుస్తుంది.`, hi: `आपकी ${F(m[2] ?? "")} आपके लिए ख़ास साथी है।` },
     };
-    return T[k]?.[L] ?? (L === "te" ? "మీ జాతకంలో ఇది ఒక ప్రత్యేక బలం." : L === "hi" ? "यह आपकी कुंडली की ख़ास ताक़त है।" : "This is a special strength in your chart.");
+    return T[k]?.[L] ?? (L === "te" ? "ఇది మీలో ఒక ప్రత్యేక బలం. సమయం వచ్చినప్పుడు ఇది బయటపడుతుంది." : L === "hi" ? "यह आपकी ख़ास ताक़त है।" : "This is a special strength of yours. It shows up when the moment calls for it.");
   }
   if ((m = id.match(/^d9:(\w+)$/))) {
-    if (L === "te") return `వయసు పెరిగే కొద్దీ మీ ${F(m[1])} శక్తి ఇంకా గట్టిపడుతుంది.`;
+    if (L === "te") return `వయసు పెరిగే కొద్దీ మీ ${F(m[1])} ఇంకా గట్టిపడుతుంది. తర్వాతి ఏళ్లలో దీని మీద ఎక్కువ ఆధారపడతారు.`;
     if (L === "hi") return `उम्र के साथ आपकी ${F(m[1])} और मज़बूत होती है।`;
-    return `With age, you lean on your ${F(m[1]).toLowerCase()} more and more.`;
+    return `With age, you lean on your ${F(m[1]).toLowerCase()} more and more. It gets stronger in the later years.`;
   }
   if (id === "lagna") {
     const lord = c.lagna_sign ? SIGN_LORD[c.lagna_sign] : null;
     if (!lord) return null;
-    if (L === "te") return `మీరు బయటికి కనిపించే తీరును మీ ${F(lord)} శక్తి నడుపుతుంది.`;
+    if (L === "te") return `మీరు బయటికి కనిపించే తీరును మీ ${F(lord)} నడుపుతుంది. మొదటిసారి కలిసినవాళ్లకు ఇదే ముందు కనిపిస్తుంది.`;
     if (L === "hi") return `आप बाहर कैसे दिखते हैं, यह आपकी ${F(lord)} तय करती है।`;
-    return `How you come across is run by your ${F(lord).toLowerCase()}.`;
+    return `How you come across is run by your ${F(lord).toLowerCase()}. It is the first thing new people notice.`;
   }
   if ((m = id.match(/^(md|ad):(\w+)$/))) {
-    if (L === "te") return m[1] === "md" ? `ఈ జీవిత దశను మీ ${F(m[2])} శక్తి నడుపుతోంది.` : `ఈ దశలో ఇప్పటి భాగాన్ని మీ ${F(m[2])} శక్తి నడుపుతోంది.`;
+    if (L === "te") return m[1] === "md" ? `ఈ ఏళ్లను మీ ${F(m[2])} నడుపుతోంది. అందుకే ఈ ఏళ్లలో అదే ముందుకు వస్తుంది.` : `ఈ కాలంలో ఇప్పటి భాగాన్ని మీ ${F(m[2])} నడుపుతోంది. ఈ కొన్ని నెలలు దాని రంగు ఎక్కువ కనిపిస్తుంది.`;
     if (L === "hi") return `इस दौर को आपकी ${F(m[2])} चला रही है।`;
-    return m[1] === "md" ? `This stretch of life is run by your ${F(m[2]).toLowerCase()}.` : `The current part of it is run by your ${F(m[2]).toLowerCase()}.`;
+    return m[1] === "md" ? `This stretch of life is run by your ${F(m[2]).toLowerCase()}. That is why it keeps coming up these years.` : `The current part of it is run by your ${F(m[2]).toLowerCase()}. Its colour shows most in these months.`;
   }
   if ((m = id.match(/^t:(\w+)$/))) {
     const t = c.time.transits.find((x) => x.id === id);
     if (!t) return null;
-    if (L === "te") return `ఇప్పుడు ${F(m[1])} శక్తి మీ ${q(area(t.house, L), L)} భాగం మీదుగా కదులుతోంది.`;
+    if (L === "te") return `ఇప్పుడు ${F(m[1])} మూడ్ మీ ${q(area(t.house, L), L)} విషయాల మీదుగా సాగుతోంది. ఈ కాలంలో అక్కడ కదలిక ఎక్కువ.`;
     if (L === "hi") return `अभी ${F(m[1])} आपके ${q(area(t.house, L), L)} से गुज़र रही है।`;
-    return `Right now, a ${F(m[1]).toLowerCase()} mood is passing through your ${q(area(t.house, L), L)} area.`;
+    return `Right now, a ${F(m[1]).toLowerCase()} mood is passing through your ${q(area(t.house, L), L)} area. Expect more movement there for a while.`;
   }
   if ((m = id.match(/^tm:h(\d+)$/))) {
     const h = Number(m[1]);
-    if (L === "te") return `ఈరోజు మనసు మీ ${q(area(h, L), L)} భాగం వైపు లాగుతుంది.`;
+    if (L === "te") return `ఈరోజు మనసు మీ ${q(area(h, L), L)} విషయాల వైపు లాగుతుంది. అందుకే ఈ రోజు అదే ముందుకు వస్తుంది.`;
     if (L === "hi") return `आज मन आपके ${q(area(h, L), L)} की ओर खिंचता है।`;
-    return `Today your mood leans toward your ${q(area(h, L), L)} area.`;
+    return `Today your mood leans toward your ${q(area(h, L), L)} area. That is why it comes up first today.`;
   }
   return null;
 }
@@ -258,9 +258,9 @@ export function luckyFromChart(c: Cards, L: ReadingLocale) {
   const pick = [lagnaLord, ally && ally !== lagnaLord ? ally : (ninth !== lagnaLord ? ninth : "Jupiter")].filter(Boolean).filter((p) => WEEKDAY[p as Planet]) as Planet[];
   const ps = [...new Set(pick)].slice(0, 2);
   const basis = ["lagna", ...(yk ? [yk.id] : []), ...ps.map((p) => `p:${p.toLowerCase()}`)].filter((b) => c.ids.has(b));
-  const why = L === "te" ? `ఈ రోజులు, రంగులు మీలోని ${ps.map((p) => `“${FORCE[p].te}”`).join(", ")} గుణాలకు బలం ఇస్తాయి.`
+  const why = L === "te" ? `ఈ రోజులు, రంగులు మీలోని ${ps.map((p) => `“${FORCE[p].te}”`).join(", ")} గుణాలకు బలం ఇస్తాయి. ముఖ్యమైన పని ఉంటే ఈ రోజుల్లో మొదలుపెట్టి చూడండి.`
     : L === "hi" ? `आपकी ${ps.map((p) => FORCE[p].hi).join(" और ")} जिन दिनों और रंगों में मज़बूत रहती हैं।`
-    : `The days and colours when your ${ps.map((p) => FORCE[p].en.toLowerCase()).join(" and ")} work best.`;
+    : `These days and colours give your ${ps.map((p) => FORCE[p].en.toLowerCase()).join(" and ")} a lift. If you have something big to start, try one of these days.`;
   return {
     days: ps.map((p) => WEEKDAY[p]![L]), colours: ps.map((p) => ({ name: COLOUR[p]![L], hex: COLOUR[p]!.hex })), numbers: ps.map((p) => NUMBER[p]),
     why, basis, planets: ps,

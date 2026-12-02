@@ -66,7 +66,7 @@ function Row({ ch, locale, dim = false }: { ch: V7Chapter; locale: string; dim?:
           {ages(ch) ? `${c("age")} ${ages(ch)} · ` : ""}{span(ch, locale)}
         </p>
         <p className="mt-0.5 font-serif text-[17px] leading-snug text-ink">{ch.title}</p>
-        <p className="mt-0.5 line-clamp-2 text-[14px] leading-relaxed text-ink-secondary">{ch.text}</p>
+        <p className="mt-0.5 text-[14px] leading-relaxed text-ink-secondary">{ch.text}</p>
       </div>
       <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-gold-text" aria-hidden />
     </Link>
