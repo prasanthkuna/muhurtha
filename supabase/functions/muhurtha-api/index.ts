@@ -332,8 +332,8 @@ Deno.serve(async (req) => {
       }
       const adminSupabase = createClient(Deno.env.get("SUPABASE_URL") ?? "", serviceKey);
       const id = String(body.reading_id ?? "");
-      const screens = (Array.isArray(body.screens) ? body.screens : []).map(String).filter((x: string) => ["decode", "life", "today", "bond", "calendar"].includes(x)) as V7Screen[];
-      const result = body.action === "v7_remove" ? await removeV7(adminSupabase, id) : await writeV7(adminSupabase, id, { dryRun: body.dry_run !== false, screens });
+      const screens = (Array.isArray(body.screens) ? body.screens : []).map(String).filter((x: string) => ["decode", "life", "sheet", "today", "bond", "calendar"].includes(x)) as V7Screen[];
+      const result = body.action === "v7_remove" ? await removeV7(adminSupabase, id) : await writeV7(adminSupabase, id, { dryRun: body.dry_run !== false, screens, batch: Number(body.batch ?? 0) || 0 });
       console.log("[v7]", body.action, id.slice(0, 8), JSON.stringify({ ok: result.ok, error: (result as { error?: string }).error }));
       return new Response(JSON.stringify(result), { headers: { ...cors, "Content-Type": "application/json" } });
     }

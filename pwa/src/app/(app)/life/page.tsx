@@ -13,7 +13,7 @@ import { UpgradeSheet } from "@/components/life/upgrade-sheet";
 import { DisclosureButton } from "@/components/ui/disclosure-button";
 import { useAppData } from "@/context/app-data-context";
 import { forceName, v7User } from "@/lib/v7";
-import { LifeMovesV7 } from "@/components/v7/life-v7";
+import { LifeMovesV7, LifeV7 } from "@/components/v7/life-v7";
 import { useLocale } from "@/context/locale-context";
 import { grahaSymbol, normalizeGraha } from "@/design-system/graha";
 import type { BirthPackViews } from "@/lib/birth-pack-views";
@@ -445,6 +445,10 @@ export default function LifeIndexPage() {
   }
   const arcs = views.lifeArcs();
   const v7 = v7User(userId) ? views.v7 : null;
+  // MUH-16 v7.1: the whole map (every chapter, both languages) comes from the saved v7 life.
+  if (v7?.life?.chapters?.[0]?.title) {
+    return <LifeV7 v={v7} header={<PageHeader eyebrow={t("life.atlasEyebrow")} title={t("life.atlasTitle")} className="mb-0" />} />;
+  }
 
   const chapters = views.chapters();
   const past = chapters.filter((c) => c.tense === "past");

@@ -55,7 +55,8 @@ Deno.test("v7 why lines never name a planet, sign or house number", () => {
     assert(!/\b(Sun|Moon|Mars|Mercury|Jupiter|Venus|Saturn|Rahu|Ketu|Capricorn|Libra|Virgo|house)\b/.test(w), `${id} ${L}: ${w}`);
     assert(!/[0-9]/.test(w), `${id} ${L}: ${w}`);
   }
-  assertEquals(whyLine("p:sun", c, "te"), "మీ ఆత్మగౌరవం శక్తి “ఉద్యోగం, మంచి పేరు” భాగంలో మొదట్లో బలహీనంగా ఉంది; కష్టపడితేనే పెరుగుతుంది.");
+  assertEquals(whyLine("p:sun", c, "te"), "ఇది మీ ఆత్మగౌరవం నుంచి వస్తుంది. “ఉద్యోగం, మంచి పేరు” విషయాల్లో ఇది మొదట బలహీనంగా ఉంటుంది, కష్టపడితే పెరుగుతుంది.");
+  assertEquals(whyLine("p:sun", c, "en"), 'This comes from your self-respect. You see it most in your "Career & reputation" area, where it starts weak but grows with effort.');
 });
 Deno.test("v7 lucky comes from the chart (rising ruler + ally)", () => {
   const l = luckyFromChart(buildCards(FIX), "en");
@@ -66,4 +67,9 @@ Deno.test("v7 moon days give a house for every date", () => {
   assertEquals(d.length, 31);
   assertEquals(d[0].house, 8); // Moon in Leo on 1 Dec 2026 → 8th from a Capricorn rising sign
   assert(d.every((x) => x.house >= 1 && x.house <= 12));
+});
+Deno.test("v7.1 readability helpers", async () => {
+  const { fkGrade } = await import("./v7.ts");
+  assert(fkGrade("You keep going when others stop. That quiet push is your gift.") < 6);
+  assert(fkGrade("Your extraordinarily methodical temperament consistently prioritises comprehensive organisational responsibilities.") > 12);
 });

@@ -151,6 +151,13 @@ const DIG_WORD: Record<string, { en: string; te: string; hi: string }> = {
   enemy: { en: "a little uneasily", te: "కాస్త ఇబ్బందిగా", hi: "थोड़ा असहज" },
   debilitated: { en: "weak at first, so it grows with effort", te: "మొదట్లో బలహీనంగా; కష్టపడితేనే పెరుగుతుంది", hi: "शुरू में कमज़ोर, मेहनत से बढ़ता है" },
 };
+const WHY_DIG: Record<string, { en: string; te: string }> = {
+  exalted: { en: "is at its best", te: "చాలా బలంగా పనిచేస్తుంది" },
+  own: { en: "feels at home", te: "సొంతింట్లోలా హాయిగా పనిచేస్తుంది" },
+  friendly: { en: "feels comfortable", te: "హాయిగా పనిచేస్తుంది" },
+  enemy: { en: "feels a bit uneasy", te: "కాస్త ఇబ్బందిగా పనిచేస్తుంది" },
+  debilitated: { en: "starts weak but grows with effort", te: "మొదట బలహీనంగా ఉంటుంది, కష్టపడితే పెరుగుతుంది" },
+};
 const area = (h: number, L: ReadingLocale) => TOPICS.find((t) => t.house === h)?.[L] ?? "";
 const q = (s: string, L: ReadingLocale) => (L === "en" ? `"${s}"` : `“${s}”`);
 
@@ -162,9 +169,10 @@ export function whyLine(id: string, c: Cards, L: ReadingLocale): string | null {
     const p = c.planets[cap(m[1])];
     if (!p) return null;
     const d = p.dignity && DIG_WORD[p.dignity] ? DIG_WORD[p.dignity][L] : "";
-    if (L === "te") return `మీ ${F(m[1])} శక్తి ${q(area(p.house, L), L)} భాగంలో ${d ? d + " " : ""}ఉంది.`.replace("; కష్టపడితేనే పెరుగుతుంది ఉంది.", " ఉంది; కష్టపడితేనే పెరుగుతుంది.");
+    const dw = p.dignity ? WHY_DIG[p.dignity]?.[L as "en" | "te"] : undefined;
+    if (L === "te") return `ఇది మీ ${F(m[1])} నుంచి వస్తుంది. ${q(area(p.house, L), L)} విషయాల్లో ఇది ${dw ?? "ఎక్కువ కనిపిస్తుంది"}.`;
     if (L === "hi") return `आपकी ${F(m[1])} की ताक़त ${q(area(p.house, L), L)} वाले हिस्से में ${d ? d + " " : ""}है।`;
-    return `Your ${F(m[1]).toLowerCase()} sits in your ${q(area(p.house, L), L)} area${d ? `, ${d}` : ""}.`;
+    return `This comes from your ${F(m[1]).toLowerCase()}. You see it most in your ${q(area(p.house, L), L)} area${dw ? `, where it ${dw}` : ""}.`;
   }
   if ((m = id.match(/^h(\d+)$/))) {
     const h = c.houses[Number(m[1]) - 1];
@@ -183,7 +191,7 @@ export function whyLine(id: string, c: Cards, L: ReadingLocale): string | null {
     const h = Number(m[2]);
     if (L === "te") return `మీ ${F(m[1])} శక్తి ${q(area(h, L), L)} భాగాన్ని ఓ కంట కనిపెడుతూ ఉంటుంది.`;
     if (L === "hi") return `आपकी ${F(m[1])} ${q(area(h, L), L)} पर नज़र रखती है।`;
-    return `Your ${F(m[1]).toLowerCase()} keeps an eye on your ${q(area(h, L), L)} area.`;
+    return `Your ${q(area(h, L), L)} area gets an extra push from your ${F(m[1]).toLowerCase()}.`;
   }
   if ((m = id.match(/^y:(\w+)(?::(\w+))?$/))) {
     const k = m[1];
@@ -191,14 +199,14 @@ export function whyLine(id: string, c: Cards, L: ReadingLocale): string | null {
       sasa: { en: "Your patience and grit are unusually strong, right in your personality.", te: "మీ ఓర్పు, కష్టం శక్తి మీ స్వభావంలోనే చాలా బలంగా ఉంది.", hi: "आपका धैर्य और मेहनत आपके स्वभाव में ही बहुत मज़बूत है।" },
       gajakesari: { en: "Your mind has wisdom sitting right beside it.", te: "మీ మనసుకు తెలివి, అదృష్టం పక్కనే తోడుగా ఉన్నాయి.", hi: "आपके मन के पास ही समझ और भाग्य का साथ है।" },
       budha_aditya: { en: "Your sharp mind and your self-respect sit together.", te: "మీ బుర్ర, మీ ఆత్మగౌరవం ఒకే చోట కలిసి ఉన్నాయి.", hi: "आपका तेज़ दिमाग़ और आत्मसम्मान एक साथ हैं।" },
-      yogakaraka: { en: `Your ${F(m[2] ?? "").toLowerCase()} is a special ally in your life.`, te: `మీ ${F(m[2] ?? "")} శక్తి మీకు ప్రత్యేకంగా కలిసొచ్చేది.`, hi: `आपकी ${F(m[2] ?? "")} आपके लिए ख़ास साथी है।` },
+      yogakaraka: { en: `You get special help from your ${F(m[2] ?? "").toLowerCase()}.`, te: `మీ ${F(m[2] ?? "")} శక్తి మీకు ప్రత్యేకంగా కలిసొచ్చేది.`, hi: `आपकी ${F(m[2] ?? "")} आपके लिए ख़ास साथी है।` },
     };
     return T[k]?.[L] ?? (L === "te" ? "మీ జాతకంలో ఇది ఒక ప్రత్యేక బలం." : L === "hi" ? "यह आपकी कुंडली की ख़ास ताक़त है।" : "This is a special strength in your chart.");
   }
   if ((m = id.match(/^d9:(\w+)$/))) {
     if (L === "te") return `వయసు పెరిగే కొద్దీ మీ ${F(m[1])} శక్తి ఇంకా గట్టిపడుతుంది.`;
     if (L === "hi") return `उम्र के साथ आपकी ${F(m[1])} और मज़बूत होती है।`;
-    return `Your ${F(m[1]).toLowerCase()} grows stronger with age.`;
+    return `With age, you lean on your ${F(m[1]).toLowerCase()} more and more.`;
   }
   if (id === "lagna") {
     const lord = c.lagna_sign ? SIGN_LORD[c.lagna_sign] : null;
@@ -217,7 +225,7 @@ export function whyLine(id: string, c: Cards, L: ReadingLocale): string | null {
     if (!t) return null;
     if (L === "te") return `ఇప్పుడు ${F(m[1])} శక్తి మీ ${q(area(t.house, L), L)} భాగం మీదుగా కదులుతోంది.`;
     if (L === "hi") return `अभी ${F(m[1])} आपके ${q(area(t.house, L), L)} से गुज़र रही है।`;
-    return `Right now, ${F(m[1]).toLowerCase()} is moving through your ${q(area(t.house, L), L)} area.`;
+    return `Right now, a ${F(m[1]).toLowerCase()} mood is passing through your ${q(area(t.house, L), L)} area.`;
   }
   if ((m = id.match(/^tm:h(\d+)$/))) {
     const h = Number(m[1]);

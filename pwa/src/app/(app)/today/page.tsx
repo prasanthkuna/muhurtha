@@ -305,7 +305,17 @@ export default function TodayPage() {
       />
 
       {v7On && v7 ? (
-        <TodayV7 v={v7} date={date} isToday={isToday} />
+        <TodayV7
+          v={v7}
+          date={date}
+          isToday={isToday}
+          dateLabel={dateLabel}
+          sign={luck}
+          tone={cal ? t(`verdict.${cal.tone}`) : undefined}
+          best={cal?.best && (!isToday || upcomingWindows([cal.best], date, profileTimezone, nowMs).length) ? cal.best : liveGood[0]}
+          slow={liveCaution[0]}
+          onTomorrow={() => go(1)}
+        />
       ) : luck?.moonSignLabel || luck?.moonSymbol ? (
         <CelestialHeaderCard
           heroLabel={dateLabel}
@@ -394,8 +404,8 @@ export default function TodayPage() {
             goodWindows={decorate(liveGood)}
             best={cal?.best && (!isToday || upcomingWindows([cal.best], date, profileTimezone, nowMs).length) ? { ...cal.best, label: t(cal.bestKind === "calm" ? "verdict.calm" : "verdict.best") } : null}
             cautionWindows={decorate(liveCaution)}
-            betterFor={betterForShown}
-            beCareful={beCarefulShown}
+            betterFor={v7On ? [] : betterForShown}
+            beCareful={v7On ? [] : beCarefulShown}
             allPassed={allPassed}
             onTomorrow={() => go(1)}
           />

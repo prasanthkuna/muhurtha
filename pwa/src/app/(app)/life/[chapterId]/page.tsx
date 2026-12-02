@@ -12,7 +12,7 @@ import { PrimaryButton } from "@/components/editorial/primary-button";
 import { PageHeader } from "@/components/editorial/page-header";
 import { useAppData, useEngineBody } from "@/context/app-data-context";
 import { v7User } from "@/lib/v7";
-import { ChapterWhyV7, LifeMovesV7 } from "@/components/v7/life-v7";
+import { ChapterSheetV7, ChapterWhyV7, LifeMovesV7 } from "@/components/v7/life-v7";
 import { useLocale } from "@/context/locale-context";
 import { grahaName } from "@/design-system/graha";
 import { chapterPeriod } from "@/lib/format-date";
@@ -95,6 +95,8 @@ export default function LifeChapterPage() {
 
   if (loading && !views) return <LoadingState message={t("life.chapterLoading")} />;
   if (error || !views) return <ReadingUnavailable title={t("life.chapterTitle")} />;
+  const v7s = v7User(userId) ? views.v7 : null;
+  if (v7s?.life && params.chapterId.startsWith("v7-")) return <ChapterSheetV7 v={v7s} id={Number(params.chapterId.slice(3))} />;
 
   const chapter = views.chapterById(params.chapterId);
   if (!chapter) {

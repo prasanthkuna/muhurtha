@@ -40,7 +40,7 @@ export default function DecodePage() {
   // Decode v6 (MUH-12): only when the reading carries the new content; older readings keep the tiles below.
   // MUH-16 v7 (owner allowlist only) takes precedence over v6 when the reading carries it.
   const v7 = !isChildStage(activeLifeStage) && v7User(userId) ? views.v7 : null;
-  if (v7?.decode) return <DecodeV7 v={v7} chapterTitle={views.currentChapter()?.title} footer={<AfterReadingInstall userId={userId} />} />;
+  if (v7?.decode) return <DecodeV7 v={v7} sign={views.natalLuck} chapterTitle={v7.life?.chapters.find((x) => x.chapter_id === v7.life?.current_chapter_id)?.title ?? views.currentChapter()?.title} footer={<AfterReadingInstall userId={userId} />} />;
   const d6 = isChildStage(activeLifeStage) ? null : views.decode6;
   if (d6) return <DecodeV6 d6={d6} luck={luck} footer={<AfterReadingInstall userId={userId} />} />;
   const birthStar = today?.birthStar ? nakLabel(today.birthStar, locale) : null;

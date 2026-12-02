@@ -5,8 +5,13 @@ export const v7User = (uid: string | null | undefined) => !!uid && V7_USERS.has(
 export type V7Line = { text: string; basis: string[]; why?: string[] };
 export type V7Force = { planet: string; name: string; icon: string; text: string; basis: string[]; topic_id: string; why?: string[] };
 export type V7Topic = { topic_id: string; name: string; text: string; basis: string[]; why?: string[] };
-export type V7Lucky = { days: string[]; colours: { name: string; hex: string }[]; numbers: number[]; why: string };
-export type V7Day = { house: number; title: string; text: string; do: string[]; avoid: string; basis: string[]; why?: string[] };
+export type V7Lucky = { days: string[]; colours: { name: string; hex: string }[]; numbers: number[]; why: string; planets?: string[] };
+export type V7Day = { house: number; variant?: number; title: string; text: string; do: string[]; avoid: string; basis: string[]; why?: string[] };
+export type V7Sheet = { story: string; helps: string[]; pinches: string[]; try: string; basis: string[]; why?: string[] };
+export type V7Chapter = {
+  chapter_id: number; title?: string; text: string; basis: string[]; why?: string[]; tense?: string; kind?: string;
+  age_from?: number; age_to?: number; start_iso?: string; end_iso?: string; md?: string; ad?: string; topics?: string[]; sheet?: V7Sheet;
+};
 export type V7View = {
   version: string;
   locale: "en" | "te" | "hi";
@@ -17,9 +22,9 @@ export type V7View = {
     forces: V7Force[]; gift: V7Line; trap: V7Line & { fix: string }; share: V7Line;
     topics: V7Topic[]; top: string[]; lucky: V7Lucky;
   };
-  life?: { chapters: { chapter_id: number; text: string; basis: string[]; why?: string[] }[]; moves: V7Topic[]; current_chapter_id: number | null };
-  today?: { days: V7Day[]; period: V7Line };
-  calendar?: { days: { date: string; house: number; from_moon: number }[]; purposes: Record<string, { icon: string; label: string }>; months: { key: string; text: string }[] };
+  life?: { chapters: V7Chapter[]; moves: V7Topic[]; current_chapter_id: number | null; stages?: { key: string; label: string; age_from: number; age_to: number; chapter_ids: number[] }[] };
+  today?: { days: V7Day[]; period: V7Line; weeks?: V7Line[] };
+  calendar?: { days: { date: string; house: number; from_moon: number }[]; purposes: Record<string, { icon: string; label: string }>; months: { key: string; text: string; runs?: { house: number; from: number; to: number }[] }[] };
   bond?: { headline: V7Line; needs: V7Line; click: (V7Line & { label: string })[]; rub: V7Line & { label: string; fix: string } };
 };
 
@@ -50,4 +55,35 @@ export const forceName = (lord: string, locale: string) => {
 const NAV_TE: Record<string, string> = { "nav.decode": "మీరు", "nav.life": "జీవిత పటం", "nav.calendar": "రోజులు", "nav.bond": "బంధం", "nav.today": "ఈరోజు" };
 export function v7NavLabel(key: string, locale: string, uid: string | null | undefined, fallback: string): string {
   return v7User(uid) && locale === "te" && NAV_TE[key] ? NAV_TE[key] : fallback;
+}
+
+const addDays = (d: string, n: number) => {
+  const t = new Date(`${d}T12:00:00Z`);
+  t.setUTCDate(t.getUTCDate() + n);
+  return t.toISOString().slice(0, 10);
+};
+/** The Today card for a date: variant 1 when the same life area also had yesterday (so two days in a row never read the same). */
+export function v7CardFor(v: V7View, date: string): V7Day | null {
+  const day = v7DayFor(v, date);
+  if (!day || !v.today) return null;
+  let run = 0;
+  for (let i = 1; i < 4; i++) { const p = v7DayFor(v, addDays(date, -i)); if (p?.house === day.house) run++; else break; }
+  const want = run % 2;
+  return v.today.days.find((x) => x.house === day.house && (x.variant ?? 0) === want) ?? v.today.days.find((x) => x.house === day.house) ?? null;
+}
+export const v7AddDays = addDays;
+/** This week's line for the current chapter (four per month). */
+export function v7WeekLine(v: V7View, date: string): V7Line | null {
+  const ws = v.today?.weeks;
+  if (!ws?.length) return v.today?.period ?? null;
+  return ws[Math.min(ws.length - 1, Math.floor((Number(date.slice(8, 10)) - 1) / 7))];
+}
+const WEEKDAY_PLANET = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"];
+export function v7LuckyDay(v: V7View, date: string): boolean {
+  const ps = v.decode?.lucky?.planets ?? [];
+  return ps.includes(WEEKDAY_PLANET[new Date(`${date}T12:00:00Z`).getUTCDay()]);
+}
+export function v7MonthYear(iso: string | undefined, locale: string): string {
+  if (!iso) return "";
+  return new Date(iso).toLocaleDateString(locale === "te" ? "te-IN" : "en-IN", { month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 }
