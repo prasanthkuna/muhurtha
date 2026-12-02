@@ -1,0 +1,304 @@
+/**
+ * MUH-16 v7 foundation: one chart-fact engine for every screen.
+ * Turns the reading's chart evidence into typed planet / house / yoga / time cards with stable ids
+ * (the "basis ids"), ranks the chart's strongest signatures, derives Lucky from the chart, computes
+ * the daily Moon house for the purpose calendar, and writes plain-word "why" lines (no planet,
+ * sign, star or house names) for the why sheet. Pure code, no model calls.
+ */
+import type { ReadingLocale, V2Facts } from "./reading_v2.ts";
+import { moonSiderealLongitudeDeg } from "./ephemeris.ts";
+import { TOPICS } from "./decode_v6.ts";
+import { PLANET_HOUSE_HINT, DIGNITY_HINT, YOGA_HINT } from "./v7_meanings.ts";
+
+export const PLANETS = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"] as const;
+export type Planet = typeof PLANETS[number];
+export const SIGNS = ["aries", "taurus", "gemini", "cancer", "leo", "virgo", "libra", "scorpio", "sagittarius", "capricorn", "aquarius", "pisces"];
+const SIGN_LORD: Record<string, Planet> = {
+  aries: "Mars", taurus: "Venus", gemini: "Mercury", cancer: "Moon", leo: "Sun", virgo: "Mercury",
+  libra: "Venus", scorpio: "Mars", sagittarius: "Jupiter", capricorn: "Saturn", aquarius: "Saturn", pisces: "Jupiter",
+};
+export type Dignity = "exalted" | "own" | "friendly" | "neutral" | "enemy" | "debilitated" | "";
+
+type Ev = { id: string; kind: string; ref: string; meaning: string; houses?: number[] };
+
+export type PlanetCard = { id: string; planet: Planet; sign: string; house: number; dignity: Dignity; rules: number[]; with: Planet[]; aspects: number[]; aspected_by: Planet[]; d9?: string; hint: string };
+export type HouseCard = { id: string; house: number; topic_id: string; occupants: Planet[]; lord: Planet | null; lord_house: number | null; lord_dignity: Dignity; aspected_by: Planet[] };
+export type Cards = {
+  lagna_sign: string | null; moon_sign: string | null; exact: boolean;
+  planets: Record<string, PlanetCard>; houses: HouseCard[]; yogas: { id: string; hint: string; planets: Planet[]; houses: number[] }[];
+  time: { md: Planet | null; ad: Planet | null; md_id: string | null; ad_id: string | null; transits: { id: string; planet: Planet; house: number }[] };
+  ids: Set<string>; refs: Record<string, string>;
+};
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+const ord = (s: string) => Number((s.match(/\b(1[0-2]|[1-9])(?:st|nd|rd|th)\b/) ?? [])[1] ?? NaN);
+
+export function buildCards(f: V2Facts): Cards {
+  const evs = (f.chart?.evidence ?? []) as Ev[];
+  const n = (f.natal ?? {}) as Record<string, unknown>;
+  const lagnaEv = evs.find((e) => e.id === "lagna");
+  const lagna = (lagnaEv?.ref.match(/Lagna (\w+)/i)?.[1] ?? String(f.chart?.ref_sign ?? "")).toLowerCase() || null;
+  const exact = f.chart?.ref === "lagna";
+  const planets: Record<string, PlanetCard> = {};
+  for (const p of PLANETS) {
+    const e = evs.find((x) => x.id === `p:${p.toLowerCase()}`);
+    if (!e) continue;
+    const m = e.ref.match(/in (\w+), (1[0-2]|[1-9])(?:st|nd|rd|th) from \w+(?:, ([a-z]+))?/i);
+    const rules = [...e.ref.matchAll(/(1[0-2]|[1-9])(?:st|nd|rd|th)/g)].map((x) => Number(x[1])).slice(1);
+    const dig = (m?.[3] ?? "").toLowerCase();
+    planets[p] = {
+      id: e.id, planet: p, sign: (m?.[1] ?? "").toLowerCase(), house: Number(m?.[2] ?? 0),
+      dignity: (["exalted", "own", "friendly", "neutral", "enemy", "debilitated"].includes(dig) ? dig : "") as Dignity,
+      rules: /rules/.test(e.ref) ? rules : [], with: [], aspects: [], aspected_by: [], hint: "",
+    };
+  }
+  for (const e of evs.filter((x) => x.kind === "conjunction")) {
+    const ps = e.id.replace("c:", "").split("-").map(cap) as Planet[];
+    for (const a of ps) for (const b of ps) if (a !== b && planets[a]) planets[a].with.push(b);
+  }
+  for (const e of evs.filter((x) => x.kind === "aspect")) {
+    const m = e.id.match(/^a:(\w+)>(\d+)$/);
+    if (!m) continue;
+    const p = cap(m[1]) as Planet, h = Number(m[2]);
+    planets[p]?.aspects.push(h);
+    for (const occ of Object.values(planets)) if (occ.house === h) occ.aspected_by.push(p);
+  }
+  for (const e of evs.filter((x) => x.kind === "d9")) {
+    const p = cap(e.id.replace("d9:", ""));
+    if (planets[p]) planets[p].d9 = e.ref;
+  }
+  for (const pc of Object.values(planets)) {
+    pc.hint = [PLANET_HOUSE_HINT[pc.planet]?.[pc.house - 1] ?? "", pc.dignity ? DIGNITY_HINT[pc.dignity] ?? "" : ""].filter(Boolean).join(" ");
+  }
+  const houses: HouseCard[] = [];
+  for (let h = 1; h <= 12; h++) {
+    const lordEv = evs.find((x) => x.id === `h${h}`);
+    const lm = lordEv?.ref.match(/lord (\w+) sits in the (1[0-2]|[1-9])/i);
+    const lord = (lm ? cap(lm[1]) : null) as Planet | null;
+    houses.push({
+      id: `h${h}`, house: h, topic_id: TOPICS.find((t) => t.house === h)!.id,
+      occupants: Object.values(planets).filter((p) => p.house === h).map((p) => p.planet),
+      lord, lord_house: lm ? Number(lm[2]) : null, lord_dignity: lord ? planets[lord]?.dignity ?? "" : "",
+      aspected_by: Object.values(planets).filter((p) => p.aspects.includes(h)).map((p) => p.planet),
+    });
+  }
+  const yogas = evs.filter((x) => x.kind === "yoga").map((e) => {
+    const key = e.id.replace(/^y:/, "").split(":")[0];
+    const ps = PLANETS.filter((p) => new RegExp(`\\b${p}\\b`).test(e.ref));
+    return { id: e.id, hint: YOGA_HINT[key] ?? e.meaning.split(";")[0], planets: [...ps], houses: [...new Set([...e.ref.matchAll(/(1[0-2]|[1-9])(?:st|nd|rd|th)/g)].map((x) => Number(x[1])))] };
+  });
+  const md = (evs.find((x) => x.id === "md:" + (x.id.split(":")[1] ?? ""))?.id.split(":")[1]) ?? null;
+  const ad = (evs.find((x) => x.id.startsWith("ad:"))?.id.split(":")[1]) ?? null;
+  const transits = evs.filter((x) => x.kind === "transit" && /^t:\w+$/.test(x.id)).map((e) => {
+    const p = cap(e.id.replace("t:", "")) as Planet;
+    const h = ord((e.ref.match(/(1[0-2]|[1-9])(?:st|nd|rd|th) from Lagna/) ?? [""])[0]);
+    return { id: e.id, planet: p, house: h };
+  }).filter((t) => t.house);
+  const ids = new Set<string>(evs.map((e) => e.id));
+  for (let h = 1; h <= 12; h++) ids.add(`tm:h${h}`);
+  const refs: Record<string, string> = Object.fromEntries(evs.map((e) => [e.id, e.ref]));
+  return {
+    lagna_sign: lagna, moon_sign: String(n.moon_sign ?? "").toLowerCase() || null, exact, planets, houses, yogas,
+    time: { md: md ? cap(md) as Planet : null, ad: ad ? cap(ad) as Planet : null, md_id: md ? `md:${md}` : null, ad_id: ad ? `ad:${ad}` : null, transits },
+    ids, refs,
+  };
+}
+
+/** Strongest features first (code-scored, never shown): yoga 4, dignity extremes 3, angle 2, ... */
+export type Signature = { planet: Planet; score: number; basis: string[]; facts: string[] };
+export function signatures(c: Cards, max = 6): Signature[] {
+  const lagnaLord = c.lagna_sign ? SIGN_LORD[c.lagna_sign] : null;
+  const moonLord = c.moon_sign ? SIGN_LORD[c.moon_sign] : null;
+  const out: Signature[] = [];
+  for (const p of Object.values(c.planets)) {
+    let s = 0;
+    const basis = [p.id];
+    const facts = [`${p.planet} in ${p.sign}, house ${p.house}${p.dignity ? `, ${p.dignity}` : ""}${p.rules.length ? `, rules houses ${p.rules.join(" & ")}` : ""}${p.with.length ? `, together with ${p.with.join(" & ")}` : ""}${p.aspected_by.length ? `, watched by ${p.aspected_by.join(" & ")}` : ""}. Meaning: ${p.hint}`];
+    if (p.dignity === "exalted" || p.dignity === "own" || p.dignity === "debilitated") s += 3;
+    if ([1, 4, 7, 10].includes(p.house)) s += 2;
+    if (p.planet === lagnaLord) s += 2;
+    if (p.planet === "Moon" || p.planet === moonLord) s += 1.5;
+    if (p.with.length) s += 2;
+    s += Math.min(2, p.aspected_by.length);
+    if (c.time.md === p.planet || c.time.ad === p.planet) { s += 2; basis.push(c.time.md === p.planet ? c.time.md_id! : c.time.ad_id!); }
+    for (const y of c.yogas) if (y.planets.includes(p.planet)) { s += 4; basis.push(y.id); facts.push(`Special combination: ${y.hint}`); }
+    for (const w of p.with) {
+      const cid = [`c:${p.planet.toLowerCase()}-${w.toLowerCase()}`, `c:${w.toLowerCase()}-${p.planet.toLowerCase()}`].find((x) => c.ids.has(x));
+      if (cid) basis.push(cid);
+    }
+    if (p.d9) { s += 1; basis.push(`d9:${p.planet.toLowerCase()}`); facts.push(`Grows stronger with age (${p.d9}).`); }
+    out.push({ planet: p.planet, score: s, basis: [...new Set(basis)].filter((b) => c.ids.has(b)), facts });
+  }
+  return out.sort((a, b) => b.score - a.score).slice(0, max);
+}
+
+// ------------------------------------------------------------------ plain words (en / te / hi)
+export const FORCE: Record<Planet, { en: string; te: string; hi: string; icon: string }> = {
+  Sun: { en: "Self-respect", te: "ఆత్మగౌరవం", hi: "आत्मसम्मान", icon: "☀️" },
+  Moon: { en: "Heart and mind", te: "మనసు", hi: "मन", icon: "🌙" },
+  Mars: { en: "Drive", te: "దూకుడు", hi: "जोश", icon: "⚔️" },
+  Mercury: { en: "Sharp mind", te: "బుర్ర, మాట", hi: "तेज़ दिमाग़", icon: "💡" },
+  Jupiter: { en: "Wisdom and luck", te: "తెలివి, అదృష్టం", hi: "समझ और भाग्य", icon: "🧭" },
+  Venus: { en: "Love and pleasures", te: "ప్రేమ, సరదాలు", hi: "प्रेम और सुख", icon: "💞" },
+  Saturn: { en: "Patience and grit", te: "ఓర్పు, కష్టం", hi: "धैर्य और मेहनत", icon: "⛰️" },
+  Rahu: { en: "Big hungers", te: "పెద్ద ఆశలు", hi: "बड़ी चाहतें", icon: "🌌" },
+  Ketu: { en: "Letting go", te: "వదిలేసే గుణం", hi: "छोड़ देने का गुण", icon: "🍃" },
+};
+const DIG_WORD: Record<string, { en: string; te: string; hi: string }> = {
+  exalted: { en: "at its strongest", te: "చాలా బలంగా", hi: "सबसे मज़बूत" },
+  own: { en: "at home and strong", te: "సొంతింట్లోలా బలంగా", hi: "अपने घर जैसा मज़बूत" },
+  friendly: { en: "comfortably", te: "హాయిగా", hi: "आराम से" },
+  enemy: { en: "a little uneasily", te: "కాస్త ఇబ్బందిగా", hi: "थोड़ा असहज" },
+  debilitated: { en: "weak at first, so it grows with effort", te: "మొదట్లో బలహీనంగా; కష్టపడితేనే పెరుగుతుంది", hi: "शुरू में कमज़ोर, मेहनत से बढ़ता है" },
+};
+const area = (h: number, L: ReadingLocale) => TOPICS.find((t) => t.house === h)?.[L] ?? "";
+const q = (s: string, L: ReadingLocale) => (L === "en" ? `"${s}"` : `“${s}”`);
+
+/** One plain sentence per basis id, for the why sheet. Never names a planet, sign, star or house. */
+export function whyLine(id: string, c: Cards, L: ReadingLocale): string | null {
+  const F = (p: string) => FORCE[cap(p) as Planet]?.[L] ?? "";
+  let m: RegExpMatchArray | null;
+  if ((m = id.match(/^p:(\w+)$/))) {
+    const p = c.planets[cap(m[1])];
+    if (!p) return null;
+    const d = p.dignity && DIG_WORD[p.dignity] ? DIG_WORD[p.dignity][L] : "";
+    if (L === "te") return `మీ ${F(m[1])} శక్తి ${q(area(p.house, L), L)} భాగంలో ${d ? d + " " : ""}ఉంది.`.replace("; కష్టపడితేనే పెరుగుతుంది ఉంది.", " ఉంది; కష్టపడితేనే పెరుగుతుంది.");
+    if (L === "hi") return `आपकी ${F(m[1])} की ताक़त ${q(area(p.house, L), L)} वाले हिस्से में ${d ? d + " " : ""}है।`;
+    return `Your ${F(m[1]).toLowerCase()} sits in your ${q(area(p.house, L), L)} area${d ? `, ${d}` : ""}.`;
+  }
+  if ((m = id.match(/^h(\d+)$/))) {
+    const h = c.houses[Number(m[1]) - 1];
+    if (!h?.lord_house) return null;
+    if (L === "te") return `మీ ${q(area(h.house, L), L)} విషయాలు ${q(area(h.lord_house, L), L)} భాగంతో ముడిపడి ఉన్నాయి.`;
+    if (L === "hi") return `आपके ${q(area(h.house, L), L)} की बातें ${q(area(h.lord_house, L), L)} से जुड़ी हैं।`;
+    return `Your ${q(area(h.house, L), L)} side is tied to your ${q(area(h.lord_house, L), L)} area.`;
+  }
+  if ((m = id.match(/^c:(\w+)-(\w+)$/))) {
+    const h = c.planets[cap(m[1])]?.house ?? 0;
+    if (L === "te") return `మీ ${F(m[1])}, ${F(m[2])} శక్తులు ${q(area(h, L), L)} భాగంలో కలిసి పనిచేస్తాయి.`;
+    if (L === "hi") return `आपकी ${F(m[1])} और ${F(m[2])} ${q(area(h, L), L)} में साथ काम करती हैं।`;
+    return `Your ${F(m[1]).toLowerCase()} and ${F(m[2]).toLowerCase()} work together in your ${q(area(h, L), L)} area.`;
+  }
+  if ((m = id.match(/^a:(\w+)>(\d+)$/))) {
+    const h = Number(m[2]);
+    if (L === "te") return `మీ ${F(m[1])} శక్తి ${q(area(h, L), L)} భాగాన్ని ఓ కంట కనిపెడుతూ ఉంటుంది.`;
+    if (L === "hi") return `आपकी ${F(m[1])} ${q(area(h, L), L)} पर नज़र रखती है।`;
+    return `Your ${F(m[1]).toLowerCase()} keeps an eye on your ${q(area(h, L), L)} area.`;
+  }
+  if ((m = id.match(/^y:(\w+)(?::(\w+))?$/))) {
+    const k = m[1];
+    const T: Record<string, Record<ReadingLocale, string>> = {
+      sasa: { en: "Your patience and grit are unusually strong, right in your personality.", te: "మీ ఓర్పు, కష్టం శక్తి మీ స్వభావంలోనే చాలా బలంగా ఉంది.", hi: "आपका धैर्य और मेहनत आपके स्वभाव में ही बहुत मज़बूत है।" },
+      gajakesari: { en: "Your mind has wisdom sitting right beside it.", te: "మీ మనసుకు తెలివి, అదృష్టం పక్కనే తోడుగా ఉన్నాయి.", hi: "आपके मन के पास ही समझ और भाग्य का साथ है।" },
+      budha_aditya: { en: "Your sharp mind and your self-respect sit together.", te: "మీ బుర్ర, మీ ఆత్మగౌరవం ఒకే చోట కలిసి ఉన్నాయి.", hi: "आपका तेज़ दिमाग़ और आत्मसम्मान एक साथ हैं।" },
+      yogakaraka: { en: `Your ${F(m[2] ?? "").toLowerCase()} is a special ally in your life.`, te: `మీ ${F(m[2] ?? "")} శక్తి మీకు ప్రత్యేకంగా కలిసొచ్చేది.`, hi: `आपकी ${F(m[2] ?? "")} आपके लिए ख़ास साथी है।` },
+    };
+    return T[k]?.[L] ?? (L === "te" ? "మీ జాతకంలో ఇది ఒక ప్రత్యేక బలం." : L === "hi" ? "यह आपकी कुंडली की ख़ास ताक़त है।" : "This is a special strength in your chart.");
+  }
+  if ((m = id.match(/^d9:(\w+)$/))) {
+    if (L === "te") return `వయసు పెరిగే కొద్దీ మీ ${F(m[1])} శక్తి ఇంకా గట్టిపడుతుంది.`;
+    if (L === "hi") return `उम्र के साथ आपकी ${F(m[1])} और मज़बूत होती है।`;
+    return `Your ${F(m[1]).toLowerCase()} grows stronger with age.`;
+  }
+  if (id === "lagna") {
+    const lord = c.lagna_sign ? SIGN_LORD[c.lagna_sign] : null;
+    if (!lord) return null;
+    if (L === "te") return `మీరు బయటికి కనిపించే తీరును మీ ${F(lord)} శక్తి నడుపుతుంది.`;
+    if (L === "hi") return `आप बाहर कैसे दिखते हैं, यह आपकी ${F(lord)} तय करती है।`;
+    return `How you come across is run by your ${F(lord).toLowerCase()}.`;
+  }
+  if ((m = id.match(/^(md|ad):(\w+)$/))) {
+    if (L === "te") return m[1] === "md" ? `ఈ జీవిత దశను మీ ${F(m[2])} శక్తి నడుపుతోంది.` : `ఈ దశలో ఇప్పటి భాగాన్ని మీ ${F(m[2])} శక్తి నడుపుతోంది.`;
+    if (L === "hi") return `इस दौर को आपकी ${F(m[2])} चला रही है।`;
+    return m[1] === "md" ? `This stretch of life is run by your ${F(m[2]).toLowerCase()}.` : `The current part of it is run by your ${F(m[2]).toLowerCase()}.`;
+  }
+  if ((m = id.match(/^t:(\w+)$/))) {
+    const t = c.time.transits.find((x) => x.id === id);
+    if (!t) return null;
+    if (L === "te") return `ఇప్పుడు ${F(m[1])} శక్తి మీ ${q(area(t.house, L), L)} భాగం మీదుగా కదులుతోంది.`;
+    if (L === "hi") return `अभी ${F(m[1])} आपके ${q(area(t.house, L), L)} से गुज़र रही है।`;
+    return `Right now, ${F(m[1]).toLowerCase()} is moving through your ${q(area(t.house, L), L)} area.`;
+  }
+  if ((m = id.match(/^tm:h(\d+)$/))) {
+    const h = Number(m[1]);
+    if (L === "te") return `ఈరోజు మనసు మీ ${q(area(h, L), L)} భాగం వైపు లాగుతుంది.`;
+    if (L === "hi") return `आज मन आपके ${q(area(h, L), L)} की ओर खिंचता है।`;
+    return `Today your mood leans toward your ${q(area(h, L), L)} area.`;
+  }
+  return null;
+}
+
+// ------------------------------------------------------------------ Lucky from the chart
+const WEEKDAY: Partial<Record<Planet, { en: string; te: string; hi: string }>> = {
+  Sun: { en: "Sunday", te: "ఆదివారం", hi: "रविवार" }, Moon: { en: "Monday", te: "సోమవారం", hi: "सोमवार" },
+  Mars: { en: "Tuesday", te: "మంగళవారం", hi: "मंगलवार" }, Mercury: { en: "Wednesday", te: "బుధవారం", hi: "बुधवार" },
+  Jupiter: { en: "Thursday", te: "గురువారం", hi: "गुरुवार" }, Venus: { en: "Friday", te: "శుక్రవారం", hi: "शुक्रवार" },
+  Saturn: { en: "Saturday", te: "శనివారం", hi: "शनिवार" },
+};
+const COLOUR: Partial<Record<Planet, { en: string; te: string; hi: string; hex: string }>> = {
+  Sun: { en: "Gold", te: "బంగారు రంగు", hi: "सुनहरा", hex: "#d4a017" }, Moon: { en: "White", te: "తెలుపు", hi: "सफ़ेद", hex: "#f4f1ea" },
+  Mars: { en: "Red", te: "ఎరుపు", hi: "लाल", hex: "#b23a2e" }, Mercury: { en: "Green", te: "ఆకుపచ్చ", hi: "हरा", hex: "#2f7a4a" },
+  Jupiter: { en: "Yellow", te: "పసుపు", hi: "पीला", hex: "#e2b33c" }, Venus: { en: "Light pink", te: "లేత గులాబీ", hi: "हल्का गुलाबी", hex: "#efc3c8" },
+  Saturn: { en: "Deep blue", te: "ముదురు నీలం", hi: "गहरा नीला", hex: "#23366b" },
+};
+const NUMBER: Record<Planet, number> = { Sun: 1, Moon: 2, Jupiter: 3, Rahu: 4, Mercury: 5, Venus: 6, Ketu: 7, Saturn: 8, Mars: 9 };
+export function luckyFromChart(c: Cards, L: ReadingLocale) {
+  const lagnaLord = c.lagna_sign ? SIGN_LORD[c.lagna_sign] : (c.moon_sign ? SIGN_LORD[c.moon_sign] : null);
+  const yk = c.yogas.find((y) => y.id.startsWith("y:yogakaraka:"));
+  const ally = (yk ? cap(yk.id.split(":")[2]) : null) as Planet | null;
+  const ninth = c.houses[8]?.lord ?? null;
+  const pick = [lagnaLord, ally && ally !== lagnaLord ? ally : (ninth !== lagnaLord ? ninth : "Jupiter")].filter(Boolean).filter((p) => WEEKDAY[p as Planet]) as Planet[];
+  const ps = [...new Set(pick)].slice(0, 2);
+  const basis = ["lagna", ...(yk ? [yk.id] : []), ...ps.map((p) => `p:${p.toLowerCase()}`)].filter((b) => c.ids.has(b));
+  const why = L === "te" ? `ఈ రోజులు, రంగులు మీలోని ${ps.map((p) => `“${FORCE[p].te}”`).join(", ")} గుణాలకు బలం ఇస్తాయి.`
+    : L === "hi" ? `आपकी ${ps.map((p) => FORCE[p].hi).join(" और ")} जिन दिनों और रंगों में मज़बूत रहती हैं।`
+    : `The days and colours when your ${ps.map((p) => FORCE[p].en.toLowerCase()).join(" and ")} work best.`;
+  return {
+    days: ps.map((p) => WEEKDAY[p]![L]), colours: ps.map((p) => ({ name: COLOUR[p]![L], hex: COLOUR[p]!.hex })), numbers: ps.map((p) => NUMBER[p]),
+    why, basis, planets: ps,
+  };
+}
+
+// ------------------------------------------------------------------ Moon days (purpose calendar)
+export const PURPOSE: Record<number, { icon: string; en: string; te: string; hi: string }> = {
+  1: { icon: "🌱", en: "Fresh start", te: "కొత్త మొదలు", hi: "नई शुरुआत" },
+  2: { icon: "💰", en: "Money and family", te: "డబ్బు, ఇంటివాళ్లు", hi: "पैसा और परिवार" },
+  3: { icon: "📣", en: "Speak up, short trips", te: "మాట, చిన్న ప్రయాణం", hi: "बात और छोटी यात्रा" },
+  4: { icon: "🏠", en: "Home", te: "ఇల్లు", hi: "घर" },
+  5: { icon: "💞", en: "Love and fun", te: "ప్రేమ, సరదా", hi: "प्यार और मज़ा" },
+  6: { icon: "🛠️", en: "Clear tasks, health", te: "పని పూర్తి, ఆరోగ్యం", hi: "काम निपटाना, सेहत" },
+  7: { icon: "🤝", en: "Partner and deals", te: "భాగస్వామి, ఒప్పందాలు", hi: "साथी और सौदे" },
+  8: { icon: "🔍", en: "Inner accounts", te: "లోపలి లెక్కలు", hi: "भीतर का हिसाब" },
+  9: { icon: "🧭", en: "Elders and learning", te: "పెద్దలు, చదువు", hi: "बड़े और पढ़ाई" },
+  10: { icon: "🏛️", en: "Work moves", te: "పని మాటలు", hi: "काम की बातें" },
+  11: { icon: "🌐", en: "People and gains", te: "పరిచయాలు, లాభం", hi: "लोग और लाभ" },
+  12: { icon: "🌙", en: "Rest and let go", te: "విశ్రాంతి", hi: "आराम" },
+};
+/** Moon house (from the rising sign, else from the natal Moon) for each local date at noon IST. */
+export function moonDays(c: Cards, from: string, n: number): { date: string; house: number; from_moon: number }[] {
+  const ref = c.lagna_sign ?? c.moon_sign;
+  const r = ref ? SIGNS.indexOf(ref) : -1;
+  const mo = c.moon_sign ? SIGNS.indexOf(c.moon_sign) : r;
+  if (r < 0) return [];
+  const out = [];
+  const d0 = new Date(`${from}T06:30:00Z`);
+  for (let i = 0; i < n; i++) {
+    const d = new Date(d0.getTime() + i * 86_400_000);
+    const s = Math.floor(moonSiderealLongitudeDeg(d) / 30);
+    out.push({ date: d.toISOString().slice(0, 10), house: ((s - r + 12) % 12) + 1, from_moon: ((s - mo + 12) % 12) + 1 });
+  }
+  return out;
+}
+
+/** Compact facts for prompts (English, hidden). */
+export function houseFacts(c: Cards, h: number): string {
+  const hc = c.houses[h - 1];
+  const occ = hc.occupants.map((p) => `${p}${c.planets[p]?.dignity ? ` (${c.planets[p].dignity})` : ""}: ${c.planets[p]?.hint ?? ""}`).join("; ");
+  const lord = hc.lord ? `${hc.lord} (ruler of this area) sits in house ${hc.lord_house}${hc.lord_dignity ? `, ${hc.lord_dignity}` : ""}: ${PLANET_HOUSE_HINT[hc.lord]?.[(hc.lord_house ?? 1) - 1] ?? ""}` : "";
+  const asp = hc.aspected_by.length ? `Watched by ${hc.aspected_by.join(" & ")}.` : "";
+  return [occ ? `Planets here: ${occ}.` : "No planets here.", lord, asp].filter(Boolean).join(" ");
+}
+export function houseBasis(c: Cards, h: number): string[] {
+  const hc = c.houses[h - 1];
+  return [hc.id, ...hc.occupants.map((p) => `p:${p.toLowerCase()}`), ...hc.aspected_by.map((p) => `a:${p.toLowerCase()}>${h}`)].filter((x) => c.ids.has(x));
+}

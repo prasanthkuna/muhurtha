@@ -18,6 +18,7 @@ import {
 import { runWarmup } from "./warmup.ts";
 import { restoreDecodePrev, rewriteDecodeV51, writeChaptersV4 } from "./reading_jobs.ts";
 import { removeDecode6, writeDecode6 } from "./decode_v6.ts";
+import { removeV7, writeV7, type V7Screen } from "./v7.ts";
 import { lunaProbe, primaryProvider, readingModel } from "./openai_responses.ts";
 import { maxAttempts, openAiAllowed } from "./llm_policy.ts";
 import { readingEffort } from "./reading_shards.ts";
@@ -320,6 +321,21 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ started: true, reading_id: readingId }), {
         headers: { ...cors, "Content-Type": "application/json" },
       });
+    }
+
+    if (body.action === "v7_generate" || body.action === "v7_remove") {
+      // MUH-16 v7: admin-only, owner allowlist enforced inside writeV7; dry_run returns the text unsaved.
+      const cronSecret = Deno.env.get("PUSH_CRON_SECRET") ?? "";
+      const given = req.headers.get("x-push-cron-secret") ?? "";
+      if (!(cronSecret && given === cronSecret) && !isServiceRoleRequest(req, serviceKey)) {
+        return new Response(JSON.stringify({ error: "forbidden" }), { status: 403, headers: { ...cors, "Content-Type": "application/json" } });
+      }
+      const adminSupabase = createClient(Deno.env.get("SUPABASE_URL") ?? "", serviceKey);
+      const id = String(body.reading_id ?? "");
+      const screens = (Array.isArray(body.screens) ? body.screens : []).map(String).filter((x: string) => ["decode", "life", "today", "bond", "calendar"].includes(x)) as V7Screen[];
+      const result = body.action === "v7_remove" ? await removeV7(adminSupabase, id) : await writeV7(adminSupabase, id, { dryRun: body.dry_run !== false, screens });
+      console.log("[v7]", body.action, id.slice(0, 8), JSON.stringify({ ok: result.ok, error: (result as { error?: string }).error }));
+      return new Response(JSON.stringify(result), { headers: { ...cors, "Content-Type": "application/json" } });
     }
 
     if (body.action === "reading_decode6" || body.action === "reading_decode6_remove") {

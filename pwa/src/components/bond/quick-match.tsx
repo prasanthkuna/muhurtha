@@ -5,6 +5,7 @@ import { MuhField, MuhInput } from "@/components/ui/form-fields";
 import { ShareCardButton } from "@/components/share/share-button";
 import { useLocale } from "@/context/locale-context";
 import { useAppData } from "@/context/app-data-context";
+import { v7User } from "@/lib/v7";
 import type { ChartProfileSummary } from "@/lib/chart-profiles";
 import { bondPost, type Band } from "@/lib/bond";
 import { fill } from "@/lib/messages-bond";
@@ -21,7 +22,8 @@ export function QuickMatch({ myName, onSave, renderExtra, hideSave = false }: { 
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [result, setResult] = useState<QuickResult | null>(null);
-  const { chartProfiles } = useAppData();
+  const { chartProfiles, userId } = useAppData();
+  const plainV7 = v7User(userId);
   // Saved family / partner charts as one-tap picks (fills the name and birth details).
   const picks = (chartProfiles ?? []).filter((c) => c.label && (c.dateOfBirth || c.nakshatra)).slice(0, 6);
   const [pickedId, setPickedId] = useState<string | null>(null);
@@ -61,7 +63,7 @@ export function QuickMatch({ myName, onSave, renderExtra, hideSave = false }: { 
     return (
       <section className="rounded-3xl border border-gold-accent/30 bg-paper px-5 py-6 shadow-[0_12px_36px_rgba(119,84,31,0.08)]" data-testid="quick-result">
         <ScoreRing total={result.total} band={result.band} names={[myName, result.partnerName]} />
-        <p className="mx-auto mt-3 max-w-xs text-center text-sm leading-relaxed text-ink-secondary">{t(`bond.bandLine.${result.band}`)}</p>
+        {plainV7 ? null : <p className="mx-auto mt-3 max-w-xs text-center text-sm leading-relaxed text-ink-secondary">{t(`bond.bandLine.${result.band}`)}</p>}
         {result.approximate ? <p className="mt-2 text-center text-xs text-ink-tertiary">{t("bond.approx")}</p> : null}
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
           <ShareCardButton
@@ -69,7 +71,7 @@ export function QuickMatch({ myName, onSave, renderExtra, hideSave = false }: { 
             label={t("bond.shareMatch")}
             build={() => ({
               title: fill(t("bond.share.title"), { a: myName, b: result.partnerName }),
-              value: `${result.total} / 36`,
+              value: plainV7 ? undefined : `${result.total} / 36`,
               subtitle: t(`bond.band.${result.band}`),
               body: t(`bond.bandLine.${result.band}`),
               glyph: "bond",

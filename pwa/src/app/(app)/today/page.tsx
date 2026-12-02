@@ -30,6 +30,8 @@ import { calWhyLine, tithiLabel } from "@/lib/cal-text";
 import { fill, nakLabel } from "@/lib/messages-bond";
 import { shortDate } from "@/lib/bond";
 import { VerdictCard } from "@/components/v5/verdict-card";
+import { v7DayFor, v7User } from "@/lib/v7";
+import { TodayV7 } from "@/components/v7/today-v7";
 
 /** How far the day browser goes from today (days). */
 const MIN_OFFSET = -30;
@@ -141,6 +143,7 @@ export default function TodayPage() {
     profileTimezone,
     activeChartProfileId,
     activeLifeStage,
+    userId,
   } = useAppData();
   const childChart = isChildStage(activeLifeStage);
   const [outlookOpen, setOutlookOpen] = useState(false);
@@ -191,6 +194,9 @@ export default function TodayPage() {
   }
 
   const isToday = offset === 0;
+  // MUH-16 v7 (owner allowlist only): the day's purpose and line from his saved, chart-grounded library.
+  const v7 = !childChart && v7User(userId) ? views?.v7 ?? null : null;
+  const v7On = Boolean(v7?.today && v7.calendar && v7DayFor(v7, date));
   const dayLoading = !isToday && other?.key !== otherKey;
   const dayError = !isToday && other?.key === otherKey ? other.error : null;
   const day: TodayPayload | null = isToday ? today : other?.key === otherKey ? other.data : null;
@@ -298,7 +304,9 @@ export default function TodayPage() {
         onToday={() => go(0)}
       />
 
-      {luck?.moonSignLabel || luck?.moonSymbol ? (
+      {v7On && v7 ? (
+        <TodayV7 v={v7} date={date} isToday={isToday} />
+      ) : luck?.moonSignLabel || luck?.moonSymbol ? (
         <CelestialHeaderCard
           heroLabel={dateLabel}
           heroTitle={cardTitle}
@@ -311,7 +319,7 @@ export default function TodayPage() {
         <PageHeader eyebrow={dateLabel} title={cardTitle} subtitle={mainAdvice || undefined} />
       )}
 
-      {isToday && !dayLoading ? <TodayBondLine /> : null}
+      {isToday && !dayLoading && !v7On ? <TodayBondLine /> : null}
 
 
       {dayLoading ? (
@@ -352,7 +360,7 @@ export default function TodayPage() {
             </p>
           ) : null}
 
-          {cal ? (
+          {v7On ? null : cal ? (
             <VerdictCard
               cal={cal}
               why={bodyShown ? "" : calWhy}
@@ -363,7 +371,7 @@ export default function TodayPage() {
             <p className="text-xs text-ink-tertiary" data-testid="today-panchang">{panchangLine}</p>
           ) : null}
 
-          {isToday && chapterSummary ? (
+          {isToday && chapterSummary && !v7On ? (
             <ProseBlock>
               <p className="text-xs uppercase tracking-wide text-gold-text">{t("today.chapter")}</p>
               {chapterTitle ? <p className="mt-2 font-serif text-lg leading-snug text-ink">{chapterTitle}</p> : null}
@@ -374,7 +382,7 @@ export default function TodayPage() {
             </ProseBlock>
           ) : null}
 
-          {bodyShown ? (
+          {bodyShown && !v7On ? (
             <ProseBlock>
               <p className="text-sm leading-relaxed text-ink-secondary">{bodyShown}</p>
             </ProseBlock>
@@ -394,7 +402,7 @@ export default function TodayPage() {
         </>
       )}
 
-      {isToday ? (
+      {isToday && !v7On ? (
         <div>
           <DisclosureButton open={outlookOpen} onToggle={() => setOutlookOpen((v) => !v)}>
             {outlookOpen ? t("today.hideOutlook") : t("today.outlook")}

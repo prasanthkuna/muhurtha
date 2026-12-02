@@ -6,6 +6,8 @@ import { ChevronLeft, ChevronRight, Lock } from "lucide-react";
 import { PageHeader } from "@/components/editorial/page-header";
 import { cn } from "@/components/ui/cn";
 import { useAppData } from "@/context/app-data-context";
+import { v7NavLabel, v7User } from "@/lib/v7";
+import { CalendarV7 } from "@/components/v7/calendar-v7";
 import { useLocale } from "@/context/locale-context";
 import { usePaywall } from "@/context/paywall-context";
 import { clock, monthLabel, shortDate, type AreaId, type CalDay } from "@/lib/bond";
@@ -267,7 +269,7 @@ function YearList({ data }: { data: YearResp }) {
 
 export default function CalendarPage() {
   const { t, locale } = useLocale();
-  const { isPro, userId } = useAppData();
+  const { isPro, userId, views } = useAppData();
   const { openPaywall } = usePaywall();
   const [view, setView] = useState<"month" | "year">("month");
   // Deep link from the Pro welcome: /calendar?view=year.
@@ -359,6 +361,19 @@ export default function CalendarPage() {
   // Count only days still ahead (past days stay coloured for reference).
   const favCount = pdata ? pdata.days.filter((d) => d.tone === "favourable" && d.date >= pdata.today).length : 0;
   const pickedDay = useMemo(() => data?.days.find((d) => d.date === picked) ?? null, [data, picked]);
+
+  // MUH-16 v7 (owner allowlist only): a purpose calendar from his own chart replaces the colour verdicts.
+  const v7 = v7User(userId) ? views?.v7 : null;
+  if (v7?.calendar && v7.today) {
+    const todayIst = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+    return (
+      <div className="mx-auto max-w-lg">
+        <PageHeader eyebrow={v7NavLabel("nav.calendar", locale, userId, t("nav.calendar"))} title={locale === "te" ? "ఏ రోజు దేనికి మంచిది" : "What each day is good for"} className="mb-5" />
+        <CalendarV7 v={v7} today={data?.today ?? todayIst} />
+        <Link href="/timing" className="mt-6 block text-center text-sm font-semibold text-gold-text underline-offset-4 hover:underline">{t("cal.findDate")} →</Link>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-lg">

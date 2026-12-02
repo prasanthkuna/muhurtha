@@ -157,6 +157,7 @@ export type V2DayCopy = {
 export type V2Content = {
   /** Decode v6 (MUH-12), written by decode_v6.ts; optional. */
   decode6?: unknown;
+  v7?: unknown;
   profile: {
     title: string;
     summary: string;
@@ -673,6 +674,7 @@ function sanitizeRaw(c: V2Content, facts: V2Facts): V2Content {
   });
   return {
     ...(c.decode6 ? { decode6: c.decode6 } : {}),
+    ...(c.v7 ? { v7: c.v7 } : {}),
     profile: {
       title: clip(c.profile?.title, LIMITS.title),
       summary: clip(c.profile?.summary, LIMITS.profileSummary),
@@ -1439,6 +1441,8 @@ export function buildReadingView(raw: V2Content, factsIn: V2Facts, opts: ViewOpt
       // Decode v6 (MUH-12): the redesigned Decode tiles; absent on older readings (PWA falls back).
       ...(c.decode6 ? { decode6: c.decode6 } : {}),
     },
+    // MUH-16 v7 (owner allowlist only; absent for everyone else): chart-grounded screens.
+    ...(c.v7 ? { v7: c.v7 } : {}),
     ...(v5 ? {
       life_story: c.life_story ?? "",
       life_arcs: arcsOf(facts.chapters).map((a) => ({

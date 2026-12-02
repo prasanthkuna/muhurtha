@@ -30,6 +30,8 @@ export type ChapterView = {
   tense: "past" | "current" | "future";
   proLocked: boolean;
   evidenceLine: string;
+  /** MUH-16 v7: plain why lines behind the chapter text (owner only). */
+  v7Why?: string[];
   /** v4: not written yet (engine card); written on first open. */
   pending: boolean;
   /** v4: rule-engine facts the chapter cites (English refs). */

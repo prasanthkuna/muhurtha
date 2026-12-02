@@ -18,6 +18,8 @@ import { TodayCard } from "@/components/bond/today-card";
 import type { BirthDetailsValues } from "@/components/birth/birth-details-fields";
 import { cn } from "@/components/ui/cn";
 import { useAppData } from "@/context/app-data-context";
+import { v7User } from "@/lib/v7";
+import { BondV7 } from "@/components/v7/bond-v7";
 import { useLocale } from "@/context/locale-context";
 import { usePaywall } from "@/context/paywall-context";
 import { bondPost, cachedBondStatus, clearBondStatus, fetchBondStatus, monthLabel, type BondStatus, type MatchFull, type MatchText, type MonthFactsView, type MonthText, type Progress } from "@/lib/bond";
@@ -207,7 +209,8 @@ function BondInner() {
   const params = useSearchParams();
   const { t } = useLocale();
   const { openPaywall } = usePaywall();
-  const { isPro, userId } = useAppData();
+  const { isPro, userId, views } = useAppData();
+  const v7 = v7User(userId) ? views?.v7 ?? null : null;
   const { status, err, load, setStatus } = useBondStatus(userId);
   const [tab, setTab] = useState<Tab>(() => (params.get("tab") === "month" ? "month" : params.get("tab") === "love" ? "love" : "match"));
   const [adding, setAdding] = useState<QuickResult | null | "blank">(null);
@@ -251,6 +254,7 @@ function BondInner() {
   if (!status.link) {
     return (
       <div className="space-y-5">
+        {v7?.bond ? <BondV7 v={v7} /> : null}
         {/* One way in: the quick match (its result has the save button); no duplicate "Add your partner" link. */}
         <StagePicker stage={stage} onChange={setStage} />
         <QuickMatch
@@ -285,7 +289,7 @@ function BondInner() {
             label={t("bond.shareMatch")}
             build={() => ({
               title: fill(t("bond.share.title"), { a: m.a_name, b: m.b_name }),
-              value: `${m.total} / 36`,
+              value: v7 ? undefined : `${m.total} / 36`,
               subtitle: t(`bond.band.${m.band}`),
               body: status.match_text?.share_line ?? t(`bond.bandLine.${m.band}`),
               glyph: "bond",

@@ -12,6 +12,8 @@ import { LoadingState } from "@/components/editorial/loading-state";
 import { UpgradeSheet } from "@/components/life/upgrade-sheet";
 import { DisclosureButton } from "@/components/ui/disclosure-button";
 import { useAppData } from "@/context/app-data-context";
+import { forceName, v7User } from "@/lib/v7";
+import { LifeMovesV7 } from "@/components/v7/life-v7";
 import { useLocale } from "@/context/locale-context";
 import { grahaSymbol, normalizeGraha } from "@/design-system/graha";
 import type { BirthPackViews } from "@/lib/birth-pack-views";
@@ -288,10 +290,10 @@ function ApproxNote({
 }
 
 /** The current chapter: stage, title, the one-line beat, what it asks of you and the next turn. */
-function NowCard({ c, locale, t }: { c: ChapterView; locale: AppLocale; t: (key: string) => string }) {
+function NowCard({ c, locale, t, plain }: { c: ChapterView; locale: AppLocale; t: (key: string) => string; plain?: boolean }) {
   const ages = agesLabel(c, t);
   const lords = [c.mahadashaLord, c.antardashaLord && c.antardashaLord !== c.mahadashaLord ? c.antardashaLord : ""]
-    .filter(Boolean).map((l) => grahaName(l, locale)).join(" · ");
+    .filter(Boolean).map((l) => (plain ? forceName(l, locale) : grahaName(l, locale))).join(" · ");
   const next = c.themeOnly ? "" : c.periodEnd ? chapterMonth(c.periodEnd, locale, c.approxDates) : "";
   return (
     <Link
@@ -364,7 +366,9 @@ function ArcTimeline({
   locale,
   t,
   onLocked,
+  plain,
 }: {
+  plain?: boolean;
   arcs: Arc[];
   chapters: ChapterView[];
   isPro: boolean;
@@ -397,7 +401,9 @@ function ArcTimeline({
         const early = arc.md === "early";
         const label = early
           ? t((arc.ageTo ?? 0) > EARLY_MAX_AGE ? "life5.arcEarlier" : "life5.arcEarly")
-          : fill(t("life5.arcMd"), { lord: grahaName(arc.md, locale) });
+          : plain
+            ? locale === "te" ? `“${forceName(arc.md, locale)}” కాలం` : `${forceName(arc.md, locale)} years`
+            : fill(t("life5.arcMd"), { lord: grahaName(arc.md, locale) });
         const ages = arc.ageFrom != null && arc.ageTo != null ? fill(t("life5.ages"), { from: arc.ageFrom, to: arc.ageTo }) : "";
         return (
           <section key={`${arc.md}-${arc.chapterIds[0]}`} className="space-y-2" data-testid="life-arc">
@@ -417,7 +423,7 @@ function ArcTimeline({
 
 export default function LifeIndexPage() {
   const { t, locale } = useLocale();
-  const { views, loading, error, isPro } = useAppData();
+  const { views, loading, error, isPro, userId } = useAppData();
   const [lockedChapter, setLockedChapter] = useState<ChapterView | null>(null);
   const [showAllPast, setShowAllPast] = usePersistedOpen("past-all");
   const scrolled = useRef(false);
@@ -438,6 +444,7 @@ export default function LifeIndexPage() {
     return <ReadingUnavailable title={t("life.title")} />;
   }
   const arcs = views.lifeArcs();
+  const v7 = v7User(userId) ? views.v7 : null;
 
   const chapters = views.chapters();
   const past = chapters.filter((c) => c.tense === "past");
@@ -466,8 +473,9 @@ export default function LifeIndexPage() {
       {arcs.length > 0 ? (
         <>
           <StoryCard text={views.lifeStory} t={t} />
-          {currentChapter ? <NowCard c={currentChapter} locale={locale} t={t} /> : null}
-          <ArcTimeline arcs={arcs} chapters={chapters} isPro={isPro} locale={locale} t={t} onLocked={setLockedChapter} />
+          {currentChapter ? <NowCard c={currentChapter} locale={locale} t={t} plain={!!v7?.life} /> : null}
+          {v7?.life ? <LifeMovesV7 v={v7} why={currentChapter?.v7Why} /> : null}
+          <ArcTimeline arcs={arcs} chapters={chapters} isPro={isPro} locale={locale} t={t} onLocked={setLockedChapter} plain={!!v7?.life} />
           <GlyphLegend chapters={chapters} t={t} />
         </>
       ) : (
@@ -487,6 +495,7 @@ export default function LifeIndexPage() {
           />
         </Link>
       ) : null}
+      {v7?.life ? <LifeMovesV7 v={v7} why={currentChapter?.v7Why} /> : null}
 
       <GlyphLegend chapters={chapters} t={t} />
 

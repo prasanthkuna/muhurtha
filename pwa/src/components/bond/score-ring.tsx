@@ -3,10 +3,15 @@
 import { useEffect, useState } from "react";
 import { useLocale } from "@/context/locale-context";
 import { BAND_STYLE, type Band } from "@/lib/bond";
+import { useAppData } from "@/context/app-data-context";
+import { v7User } from "@/lib/v7";
+import { PlainBandV7 } from "@/components/v7/bond-v7";
 
 /** Animated guna ring: counts up to the total and sweeps the arc once. */
 export function ScoreRing({ total, band, size = 184, names }: { total: number; band: Band; size?: number; names?: [string, string] }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const { userId } = useAppData();
+  const plain = v7User(userId);
   const [shown, setShown] = useState(0);
   useEffect(() => {
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -25,6 +30,8 @@ export function ScoreRing({ total, band, size = 184, names }: { total: number; b
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
   }, [total]);
+  // MUH-16 (owner allowlist only): no number ring; the plain band sits in a "for the elders" section.
+  if (plain) return <PlainBandV7 band={band} names={names} locale={locale} />;
   const r = 74;
   const c = 2 * Math.PI * r;
   const frac = Math.max(0, Math.min(1, shown / 36));

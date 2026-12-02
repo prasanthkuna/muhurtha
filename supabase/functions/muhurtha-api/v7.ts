@@ -1,0 +1,540 @@
+/**
+ * MUH-16 v7: chart-grounded content for every screen (Decode, Life map, Today, Calendar, Bond),
+ * owner-only behind an allowlist. Every model-written line carries basis ids from the chart cards;
+ * the validator checks the ids, the plain-language rules (no jargon, no numbers, Telugu script
+ * only, no English in Telugu, no bookish words) and repeats inside and across screens. Stored as
+ * content.v7 (new key); old content is untouched, so removing the key is a full rollback.
+ */
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { costUsd, createResponse, readingModel, type ResponseObject } from "./openai_responses.ts";
+import type { ReadingLocale, V2Facts } from "./reading_v2.ts";
+import { decodeJargon, hasAlien, looksTruncated, wrongScript } from "./reading_v5.ts";
+import { LANG, NUMBER_RE, stems, TE_BOOKISH, TE_LOANS, TOPICS } from "./decode_v6.ts";
+import {
+  buildCards, type Cards, FORCE, houseBasis, houseFacts, luckyFromChart, moonDays, type Planet, PURPOSE, signatures, whyLine,
+} from "./v7_cards.ts";
+
+export const V7_VERSION = "v7.0";
+/** Owner-only rollout: profile ids allowed to get v7 content (and see the v7 screens). */
+export const V7_PROFILES = new Set(["d03368e2-0e1a-4587-a540-0bc26c697893"]);
+export const v7Allowed = (profileId: string | null | undefined) => !!profileId && V7_PROFILES.has(profileId);
+
+type Line = { text: string; basis: string[]; why?: string[] };
+type Flag = { at: string; reason: string; hit?: string };
+const TOPIC_IDS = TOPICS.map((t) => t.id);
+const words = (t: string) => (t ?? "").trim().split(/\s+/).filter(Boolean).length;
+const sentences = (t: string) => (t ?? "").trim().split(/(?<=[.!?।])\s+/).filter(Boolean);
+const PLANET_EN = /\b(Sun|Moon|Mars|Mercury|Jupiter|Venus|Saturn|Rahu|Ketu|ascendant|nakshatra|lagna|dasha|zodiac|horoscope|planet)s?\b/i;
+const PLANET_TE = /(సూర్యుడు|సూర్యుని|చంద్రుడు|చంద్రుని|కుజుడు|అంగారక|బుధుడు|బుధుని|గురుడు|బృహస్పతి|శుక్రుడు|శుక్రుని|శని(?!వారం)|రాహు|కేతు|లగ్న|రాశి|నక్షత్ర|గ్రహ|జాతక|తిథి|దశ(?!ల))/;
+const PLANET_HI = /(सूर्य|चंद्र|मंगल(?!वार)|बुध(?!वार)|बृहस्पति|शुक्र(?!वार)|शनि(?!वार)|राहु|केतु|लग्न|राशि|नक्षत्र|ग्रह|कुंडली|दशा)/;
+const TE_EXTRA_BOOKISH = /(అసంపూర్ణత|బహిరంగంగా|ప్రణాళిక|సంప్రదించ|తెలియజేయ|కేటాయించ|వ్యక్తి(?!గత)|సన్నిహిత|విశ్వాసం|సహనశీల|ఆందోళన|వలయం)/;
+
+function checkLine(out: Flag[], at: string, text: string | undefined, L: ReadingLocale, maxW: number, kind: "sentence" | "head" = "sentence") {
+  const t = String(text ?? "").trim();
+  if (!t) { out.push({ at, reason: "missing" }); return; }
+  const j = decodeJargon(t, L);
+  if (j.length) out.push({ at, reason: "jargon", hit: j.join(",") });
+  const pj = (L === "en" ? PLANET_EN : L === "te" ? PLANET_TE : PLANET_HI).exec(t) ?? (L !== "en" ? PLANET_EN.exec(t) : null);
+  if (pj) out.push({ at, reason: "jargon", hit: pj[0] });
+  if (NUMBER_RE.test(t)) out.push({ at, reason: "number", hit: (t.match(NUMBER_RE) ?? [""])[0] });
+  if (L !== "en" && (wrongScript(t, L) || hasAlien(t, L))) out.push({ at, reason: "wrong_script" });
+  if (L === "te" && /[A-Za-z]/.test(t)) out.push({ at, reason: "english_in_telugu", hit: (t.match(/[A-Za-z]+/) ?? [""])[0] });
+  if (L === "te" && TE_LOANS.test(t)) out.push({ at, reason: "english_in_telugu", hit: (t.match(TE_LOANS) ?? [""])[0] });
+  if (L === "te" && /గురువు|గురుడు|గురు /.test(t)) out.push({ at, reason: "jargon", hit: "గురువు" });
+  if (L === "te" && (TE_BOOKISH.test(t) || TE_EXTRA_BOOKISH.test(t))) out.push({ at, reason: "bookish", hit: (t.match(TE_BOOKISH) ?? t.match(TE_EXTRA_BOOKISH) ?? [""])[0] });
+  if (L === "te" && /నువ్వు|నీకు|నీవు|నిన్ను/.test(t)) out.push({ at, reason: "register", hit: "నువ్వు" });
+  if (words(t) > Math.ceil(maxW * 1.3)) out.push({ at, reason: "too_long", hit: String(words(t)) });
+  if (kind === "sentence") {
+    if (looksTruncated(t)) out.push({ at, reason: "not_full_sentence" });
+    if (sentences(t).length > 2) out.push({ at, reason: "sentence_count" });
+  }
+}
+const BLOCKING = new Set(["missing", "jargon", "number", "wrong_script", "english_in_telugu", "bookish", "register", "not_full_sentence", "basis", "count", "cross_repeat", "repeat_heavy"]);
+const badness = (fs: Flag[]) => fs.reduce((s, f) => s + (BLOCKING.has(f.reason) ? 10 : 1), 0);
+
+// ---------------------------------------------------------------- basis rules
+function basisOk(c: Cards, basis: unknown, mustAny?: string[]): boolean {
+  const b = (Array.isArray(basis) ? basis : []).map(String).filter((x) => c.ids.has(x));
+  if (!b.length || b.length > 4) return false;
+  return mustAny?.length ? b.some((x) => mustAny.includes(x)) : true;
+}
+const lagnaLordOf = (c: Cards) => {
+  const m = (c.refs["lagna"] ?? "").match(/lord (\w+)/i);
+  return m ? m[1] : null;
+};
+
+// ---------------------------------------------------------------- prompts
+function system(L: ReadingLocale, screen: string): string {
+  return [
+    `You write the ${screen} screen of a personal-insight app built on the reader's own birth chart.`,
+    "G1. GROUNDED: every line must come from the chart facts given. Each item has `basis`: one to three fact ids, copied exactly from the FACTS ids, that the line is truly based on. Never invent a fact, never write a line that would fit most people.",
+    "G2. CONCRETE: say what THIS person does or feels in everyday life (a habit, a reaction, a choice), not a vague trait. Prefer the fact's specific angle (e.g. a weak-at-first force = something that grows late with effort).",
+    "G3. PLAIN WORDS: the reader knows no astrology. Never write planet names (in any language), sign, star, house, lord, ruler, chart, horoscope, period names, yoga, transit, exalted, debilitated, or their Telugu/Hindi words (రాశి, నక్షత్రం, లగ్నం, గ్రహం, దశ, జాతకం...).",
+    "G4. NO numbers, digits, ratings, percentages or scores.",
+    "G5. SHORT: one sentence per text (two short clauses at most), within the word limits. Write less rather than cut off.",
+    "G6. NO REPEATS: each line adds a new idea; never reuse an idea, image or key word from another line or from the ALREADY SAID list.",
+    "G7. Kind and practical; no fear, no guarantees, no medical/legal/money certainty; never assume gender, profession, marital status, or past events.",
+    `G8. ${LANG[L]}`,
+  ].join("\n");
+}
+const S = (d?: string) => ({ type: "string", ...(d ? { description: d } : {}) });
+const B = () => ({ type: "array", minItems: 1, maxItems: 3, items: { type: "string" } });
+const O = (props: Record<string, unknown>) => ({ type: "object", additionalProperties: false, required: Object.keys(props), properties: props });
+const lineObj = () => O({ text: S(), basis: B() });
+
+function factsList(c: Cards): string {
+  const rows: string[] = [];
+  for (const [id, ref] of Object.entries(c.refs)) {
+    if (id.startsWith("t:") && !/^t:\w+$/.test(id)) continue;
+    let extra = "";
+    const p = Object.values(c.planets).find((x) => x.id === id);
+    if (p) extra = ` | meaning: ${p.hint}`;
+    rows.push(`${id}: ${ref}${extra}`);
+  }
+  return rows.join("\n");
+}
+
+// ---------------------------------------------------------------- parts
+type Ctx = { admin: SupabaseClient | null; profileId: string; readingId: string; L: ReadingLocale; tot: { cost: number; calls: number } };
+async function call(ctx: Ctx, sys: string, user: string, name: string, schema: Record<string, unknown>, maxOut: number, effort: "low" | "medium"): Promise<Record<string, unknown> | null> {
+  for (const eff of effort === "medium" ? ["medium", "low"] as const : ["low"] as const) {
+    const t0 = Date.now();
+    let r: ResponseObject | null = null;
+    let err = "";
+    try {
+      r = await createResponse({ system: sys, user, schemaName: name, schema, maxOutputTokens: maxOut, reasoningEffort: eff, background: false, timeoutMs: 150_000, promptCacheKey: `v7:${ctx.profileId}`, metadata: { reading_id: ctx.readingId, purpose: "v7", part: name } });
+    } catch (e) { err = e instanceof Error ? e.message : String(e); }
+    const model = r?.model ?? readingModel();
+    const cost = costUsd(model, r?.usage ?? null);
+    ctx.tot.cost += cost; ctx.tot.calls += 1;
+    if (ctx.admin) {
+      await ctx.admin.from("llm_calls").insert({
+        job_id: null, profile_id: ctx.profileId, purpose: "reading_shard", provider: "openai", model, response_id: r?.id ?? null, locale: ctx.L,
+        status: r?.status ?? "error", input_tokens: r?.usage?.input_tokens ?? 0, cached_tokens: r?.usage?.cached_tokens ?? 0, output_tokens: r?.usage?.output_tokens ?? 0,
+        reasoning_tokens: r?.usage?.reasoning_tokens ?? 0, cost_usd: cost, latency_ms: Date.now() - t0, error: err ? err.slice(0, 300) : null, meta: { v7: name },
+      }).then(() => {}, () => {});
+    }
+    if (r?.status === "completed" && r.output_text) {
+      try { return JSON.parse(r.output_text); } catch { /* retry */ }
+    }
+  }
+  return null;
+}
+const repairNote = (fs: Flag[]) => {
+  if (!fs.length) return "";
+  const rows = fs.slice(0, 30).map((f) =>
+    f.reason === "repeat_heavy" || f.reason === "repeat"
+      ? `- the word "${f.hit}" (or its root) is used in these lines: ${f.at.split("+").join(", ")}. Keep it in ONE of them only; rewrite the others with different words AND a different idea.`
+      : `- ${f.at}: ${f.reason}${f.hit ? ` (${f.hit})` : ""}`);
+  return `\n\nFIX THESE PROBLEMS in your last answer (rewrite the whole JSON, keep good lines as they are):\n${rows.join("\n")}\n(basis = ids missing, invalid, or not of the required kind; jargon = astrology word; english_in_telugu = use a Telugu word; bookish = use the everyday spoken word; cross_repeat = say a different idea with different words than the other screen.)`;
+};
+async function part(ctx: Ctx, sys: string, user: string, name: string, schema: Record<string, unknown>, maxOut: number, effort: "low" | "medium", flagsOf: (x: Record<string, unknown>) => Flag[]) {
+  let out = await call(ctx, sys, user, name, schema, maxOut, effort);
+  if (!out) return { out: null, flags: [{ at: name, reason: "missing" }] as Flag[] };
+  let fl = flagsOf(out);
+  // Up to two repair rounds while anything blocking (or many soft flags) remains.
+  for (let round = 0; round < 2 && fl.some((f) => BLOCKING.has(f.reason) || fl.length > 3); round++) {
+    const fixed = await call(ctx, sys, user + `\n\nYOUR LAST ANSWER:\n${JSON.stringify(out)}` + repairNote(fl), name, schema, maxOut, "low");
+    if (fixed) { const f2 = flagsOf(fixed); if (badness(f2) < badness(fl)) { out = fixed; fl = f2; } }
+  }
+  return { out, flags: fl };
+}
+
+// ---------------------------------------------------------------- repeat ledger
+type Claim = { screen: string; at: string; text: string };
+function claimsOf(v: Partial<V7>): Claim[] {
+  const cl: Claim[] = [];
+  const add = (screen: string, at: string, t?: string) => t && cl.push({ screen, at, text: t });
+  const d = v.decode;
+  if (d) {
+    add("decode", "hook", `${d.title?.text ?? ""} ${d.hook?.text ?? ""}`);
+    for (const k of ["outer", "inner", "core"] as const) add("decode", k, `${d.sides?.[k]?.headline ?? ""} ${d.sides?.[k]?.text ?? ""}`);
+    add("decode", "misread", `${d.misread?.seen_as ?? ""} ${d.misread?.really ?? ""}`);
+    (d.forces ?? []).forEach((f) => add("decode", `force.${f.planet}`, f.text));
+    add("decode", "gift", d.gift?.text); add("decode", "trap", `${d.trap?.text ?? ""} ${d.trap?.fix ?? ""}`); add("decode", "share", d.share?.text);
+    (d.topics ?? []).forEach((t) => add("decode", `topic.${t.topic_id}`, t.text));
+  }
+  (v.life?.chapters ?? []).forEach((c) => add("life", `chapter.${c.chapter_id}`, c.text));
+  (v.life?.moves ?? []).forEach((m, i) => add("life", `move.${i}`, m.text));
+  (v.today?.days ?? []).forEach((x) => add("today", `day.${x.house}`, `${x.title} ${x.text}`));
+  add("today", "period", v.today?.period?.text);
+  if (v.bond) {
+    add("bond", "headline", v.bond.headline?.text); add("bond", "needs", v.bond.needs?.text);
+    (v.bond.click ?? []).forEach((x, i) => add("bond", `click.${i}`, x.text)); add("bond", "rub", `${v.bond.rub?.text ?? ""} ${v.bond.rub?.fix ?? ""}`);
+  }
+  return cl;
+}
+// Filler stems that carry no idea (a little, new, first, quick, middle, except, small, good...): never counted as repeats.
+const V7_SOFT = new Set(["కాస్త", "కొత్త", "మొదట", "త్వరగ", "త్వరప", "మధ్య", "తప్ప", "చిన్న", "మంచి", "అసలు", "నిజంగ", "కొన్ని", "ఎంతో", "నెమ్మ", "మెల్ల", "అందరి", "పెద్ద", "దాని", "దాన్ని", "అది", "ఇది", "share", "useful", "small", "first", "quick", "about", "their", "other", "every", "thing", "people", "little", "start"].map((x) => [...x].slice(0, x.match(/[a-z]/) ? 5 : 4).join("")));
+function repeatFlags(v: Partial<V7>, L: ReadingLocale): Flag[] {
+  const cl = claimsOf(v).map((c) => ({ ...c, st: new Set(stems(c.text, L).filter((x) => !V7_SOFT.has(x))) }));
+  const out: Flag[] = [];
+  // Cross-screen: two lines on different screens sharing most of their content words.
+  for (let i = 0; i < cl.length; i++) for (let j = i + 1; j < cl.length; j++) {
+    const a = cl[i], b = cl[j];
+    if (a.screen === b.screen) continue;
+    const shared = [...a.st].filter((x) => b.st.has(x)).length;
+    const jac = shared / Math.max(1, new Set([...a.st, ...b.st]).size);
+    if (shared >= 3 && jac >= 0.4) out.push({ at: `${b.screen}.${b.at}~${a.screen}.${a.at}`, reason: "cross_repeat" });
+  }
+  // Within Decode: a content stem in more than three sections.
+  const where = new Map<string, string[]>();
+  const word = new Map<string, string>();
+  for (const c of cl.filter((x) => x.screen === "decode")) for (const s of c.st) {
+    where.set(s, [...(where.get(s) ?? []), c.at]);
+    if (!word.has(s)) { const w = c.text.split(/[\s,.!?;:'"()\-–—‘’“”।]+/).find((x) => x.replace(/[\u200c\u200d]/g, "").toLowerCase().startsWith(s)); if (w) word.set(s, w); }
+  }
+  for (const [s, secs] of where) {
+    const main = secs.filter((x) => !x.startsWith("topic."));
+    // Story lines: a word root in three lines is a reused verb/idea; with the twelve area lines, four.
+    if (main.length >= 3 || secs.length >= 4) out.push({ at: secs.join("+"), reason: "repeat_heavy", hit: word.get(s) ?? s });
+    else if (secs.length === 3) out.push({ at: secs.join("+"), reason: "repeat", hit: word.get(s) ?? s });
+  }
+  return out;
+}
+const alreadySaid = (v: Partial<V7>) => claimsOf(v).map((c) => `- ${c.text}`).join("\n");
+
+// ---------------------------------------------------------------- types
+export type V7 = {
+  version: string; locale: ReadingLocale; at: string;
+  decode: {
+    title: Line; hook: Line; sides: Record<"outer" | "inner" | "core", { headline: string; text: string; basis: string[]; why?: string[] }>;
+    misread: { seen_as: string; really: string; basis: string[]; why?: string[] };
+    forces: { planet: Planet; name: string; icon: string; text: string; basis: string[]; topic_id: string; why?: string[] }[];
+    gift: Line; trap: { text: string; fix: string; basis: string[]; why?: string[] }; share: Line;
+    topics: { topic_id: string; name: string; text: string; basis: string[]; why?: string[] }[]; top: string[];
+    lucky: ReturnType<typeof luckyFromChart>;
+  };
+  life: { chapters: { chapter_id: number; text: string; basis: string[]; why?: string[] }[]; moves: { topic_id: string; name: string; text: string; basis: string[]; why?: string[] }[]; current_chapter_id: number | null };
+  today: { days: { house: number; title: string; text: string; do: string[]; avoid: string; basis: string[]; why?: string[] }[]; period: Line };
+  calendar: { days: { date: string; house: number; from_moon: number }[]; purposes: Record<number, { icon: string; label: string }>; months: { key: string; text: string }[] };
+  bond: { headline: Line; needs: Line; click: { label: string; text: string; basis: string[]; why?: string[] }[]; rub: { label: string; text: string; fix: string; basis: string[]; why?: string[] } };
+  stats: Record<string, { lines: number; grounded: number; share: number }> & { flags?: string[]; cost_usd?: number };
+};
+
+// ---------------------------------------------------------------- screen builders
+function decodeUser(c: Cards, sig: ReturnType<typeof signatures>, f: V2Facts) {
+  const ll = lagnaLordOf(c);
+  const arch = ((f.natal as Record<string, unknown>)?.archetype ?? null) as Record<string, string> | null;
+  return [
+    "TASK: write the Decode story (who they are) as JSON.",
+    "- title (2-4 words): a warm, playful nickname for a PERSON, the way a close friend would tag them, from the STRONGEST signature (never from the minor note). It must describe a kind of person (Telugu: gender-neutral, usually ending in a person word like మనిషి or మనసు, pattern '<habit> మనిషి'). Never an object, wall, tree, animal, machine or place metaphor. title.basis = that signature's ids.",
+    "- hook (12 words max): the essence in one line, a different angle from the title.",
+    `- sides.outer: how they come across; basis must include one of: lagna${ll ? `, p:${ll.toLowerCase()}` : ""}, or a planet in house 1. headline 4 words, text 14 words.`,
+    "- sides.inner: their mind and feelings; basis must include p:moon (or a Moon combination / d9:moon). headline 4 words, text 14 words.",
+    "- sides.core: what drives them deep down, from a top signature NOT used by outer/inner. headline 4 words, text 14 words.",
+    "- misread: seen_as (12 words, 'You come across as…' / Telugu '…లా కనిపిస్తారు') and really (14 words): the surprising truth, a new angle.",
+    "- forces: one line (14 words) for EACH signature planet listed below, in that order: a habit or reaction showing how that force works for them. The life area only says WHERE it shows; never build a literal scene from the area word (no 'after a long trip', 'in a foreign land', 'at the bank'). basis must include that planet's p: id.",
+    "- gift (14 words): a strength not yet said. trap (14 words): its shadow, not yet said; fix: a verb-first, doable fix (4-8 words).",
+    "- share (12 words): first person ('I …'), a self-aware, witty one-liner about one of their own habits that makes full sense to a stranger reading it alone (no story, no 'and then something comes along'). Postable as-is.",
+    "- VERBS: never use the same verb or word root in two different lines (e.g. if one line says stand firm / నిలబెట్టు, no other line may); vary the vocabulary across all lines.",
+    "",
+    "SIGNATURES (strongest first; each with its ids):",
+    ...sig.map((s, i) => `${i + 1}. ${s.planet} [ids: ${s.basis.join(", ")}] ${s.facts.join(" ")}`),
+    arch ? `MINOR NOTE (birth-star style, use at most as colour, never for the title): ${arch.core}; ${arch.strength}.` : "",
+    "",
+    "FACTS (id: fact):", factsList(c),
+  ].join("\n");
+}
+const DECODE_SCHEMA = (sig: string[]) => O({
+  title: lineObj(), hook: lineObj(),
+  sides: O({ outer: O({ headline: S(), text: S(), basis: B() }), inner: O({ headline: S(), text: S(), basis: B() }), core: O({ headline: S(), text: S(), basis: B() }) }),
+  misread: O({ seen_as: S(), really: S(), basis: B() }),
+  forces: { type: "array", minItems: sig.length, maxItems: sig.length, items: O({ planet: { type: "string", enum: sig }, text: S(), basis: B() }) },
+  gift: lineObj(), trap: O({ text: S(), fix: S(), basis: B() }), share: lineObj(),
+});
+function decodeFlags(c: Cards, x: Record<string, unknown>, L: ReadingLocale, sig: string[]): Flag[] {
+  const d = x as unknown as V7["decode"] & { forces: { planet: string; text: string; basis: string[] }[] };
+  const out: Flag[] = [];
+  const ll = lagnaLordOf(c);
+  checkLine(out, "title", d.title?.text, L, 4, "head"); if (!basisOk(c, d.title?.basis)) out.push({ at: "title", reason: "basis" });
+  checkLine(out, "hook", d.hook?.text, L, 12); if (!basisOk(c, d.hook?.basis)) out.push({ at: "hook", reason: "basis" });
+  const outerIds = ["lagna", ...(ll ? [`p:${ll.toLowerCase()}`] : []), ...c.houses[0].occupants.map((p) => `p:${p.toLowerCase()}`)];
+  const innerIds = [...c.ids].filter((i) => /moon/.test(i) || i === "y:gajakesari");
+  for (const k of ["outer", "inner", "core"] as const) {
+    checkLine(out, `${k}.headline`, d.sides?.[k]?.headline, L, 4, "head"); checkLine(out, `${k}.text`, d.sides?.[k]?.text, L, 14);
+    if (!basisOk(c, d.sides?.[k]?.basis, k === "outer" ? outerIds : k === "inner" ? innerIds : undefined)) out.push({ at: k, reason: "basis" });
+  }
+  checkLine(out, "misread.seen_as", d.misread?.seen_as, L, 12); checkLine(out, "misread.really", d.misread?.really, L, 14);
+  if (!basisOk(c, d.misread?.basis)) out.push({ at: "misread", reason: "basis" });
+  const fp: string[] = (d.forces ?? []).map((f) => String(f.planet));
+  if (sig.some((p) => !fp.includes(p))) out.push({ at: "forces", reason: "count" });
+  for (const f of d.forces ?? []) { checkLine(out, `force.${f.planet}`, f.text, L, 14); if (!basisOk(c, f.basis, [`p:${String(f.planet).toLowerCase()}`])) out.push({ at: `force.${f.planet}`, reason: "basis" }); }
+  checkLine(out, "gift", d.gift?.text, L, 14); if (!basisOk(c, d.gift?.basis)) out.push({ at: "gift", reason: "basis" });
+  checkLine(out, "trap", d.trap?.text, L, 14); checkLine(out, "trap.fix", d.trap?.fix, L, 8); if (!basisOk(c, d.trap?.basis)) out.push({ at: "trap", reason: "basis" });
+  checkLine(out, "share", d.share?.text, L, 12); if (!basisOk(c, d.share?.basis)) out.push({ at: "share", reason: "basis" });
+  return out;
+}
+
+function topicsUser(c: Cards, said: string) {
+  return [
+    "TASK: twelve life topics as JSON, one per topic_id in this order. line: ONE sentence (14 words max) on how this person behaves in THAT area, built from that area's own facts (who sits there, where its ruler sits and how strong, who watches it). basis must include at least one of that topic's ids.",
+    ...TOPICS.map((t) => `- ${t.id} (${t.en}) [ids: ${houseBasis(c, t.house).join(", ")}]: ${houseFacts(c, t.house)}`),
+    "VARY THE WORDS: no content word or verb root in more than two of the twelve lines.",
+    "", "ALREADY SAID ON DECODE (do not repeat these ideas or words):", said,
+  ].join("\n");
+}
+const TOPICS_SCHEMA = O({ topics: { type: "array", minItems: 12, maxItems: 12, items: O({ topic_id: { type: "string", enum: TOPIC_IDS }, text: S(), basis: B() }) } });
+function topicsFlags(c: Cards, x: Record<string, unknown>, L: ReadingLocale): Flag[] {
+  const ts = (x.topics ?? []) as { topic_id: string; text: string; basis: string[] }[];
+  const out: Flag[] = [];
+  for (const id of TOPIC_IDS) if (!ts.some((t) => t.topic_id === id)) out.push({ at: `topic.${id}`, reason: "missing" });
+  for (const t of ts) {
+    const h = TOPICS.find((x) => x.id === t.topic_id)?.house ?? 0;
+    checkLine(out, `topic.${t.topic_id}`, t.text, L, 14);
+    if (!h || !basisOk(c, t.basis, houseBasis(c, h))) out.push({ at: `topic.${t.topic_id}`, reason: "basis" });
+  }
+  return out;
+}
+
+function lifeUser(c: Cards, f: V2Facts, said: string) {
+  const chs = (f.chapters ?? []) as unknown as { chapter_id: number; md: string; ad?: string; period?: string; tense?: string }[];
+  const pc = (p?: string) => { const x = p ? c.planets[p] : null; return x ? `${x.planet}: house ${x.house}${x.dignity ? `, ${x.dignity}` : ""}${x.rules.length ? `, rules houses ${x.rules.join(" & ")}` : ""} (${x.hint})` : ""; };
+  const cur = chs.find((x) => x.chapter_id === f.current_chapter_id);
+  return [
+    "TASK: Life map as JSON. For EVERY chapter below write `text`: one sentence (18 words max) saying what that stretch of life is about for this person, grounded in what the main and sub period forces rule and where they sit (use their life areas, in plain words). basis must include p:<main> or p:<sub> (or md:/ad: ids for the current chapter). Never mention ages or dates.",
+    "VARIETY: chapters that share a main force must still read differently: lead with what the SUB force brings to that stretch; mention the main force's theme in at most one line out of three, and in different words each time. Never open two lines the same way." + (true ? " In Telugu never write గురువు/గురువులు (it is also a planet's name): say పెద్దలు, నేర్పేవాళ్లు, మంచి సలహా ఇచ్చేవాళ్లు." : ""),
+    "Then `moves`: exactly three life areas the CURRENT chapter moves most (topic_id + one sentence of 12 words max with a concrete nudge), each with basis.",
+    "CHAPTERS (id, main/sub force, when, facts):",
+    ...chs.map((x) => `- ${x.chapter_id}${x.chapter_id === f.current_chapter_id ? " (CURRENT)" : ""}: main ${x.md} / sub ${x.ad ?? x.md}, ${x.tense ?? ""}. Main: ${pc(x.md)}. Sub: ${pc(x.ad ?? x.md)}.`),
+    cur ? `CURRENT ids available: ${[c.time.md_id, c.time.ad_id].filter(Boolean).join(", ")}` : "",
+    `topic_ids: ${TOPIC_IDS.join(", ")}`,
+    "", "ALREADY SAID ON OTHER SCREENS (do not repeat):", said,
+  ].join("\n");
+}
+const LIFE_SCHEMA = (n: number) => O({
+  chapters: { type: "array", minItems: n, maxItems: n, items: O({ chapter_id: { type: "integer" }, text: S(), basis: B() }) },
+  moves: { type: "array", minItems: 3, maxItems: 3, items: O({ topic_id: { type: "string", enum: TOPIC_IDS }, text: S(), basis: B() }) },
+});
+function lifeFlags(c: Cards, f: V2Facts, x: Record<string, unknown>, L: ReadingLocale): Flag[] {
+  const chs = (f.chapters ?? []) as unknown as { chapter_id: number; md: string; ad?: string }[];
+  const got = (x.chapters ?? []) as { chapter_id: number; text: string; basis: string[] }[];
+  const out: Flag[] = [];
+  for (const ch of chs) {
+    const g = got.find((y) => y.chapter_id === ch.chapter_id);
+    if (!g) { out.push({ at: `chapter.${ch.chapter_id}`, reason: "missing" }); continue; }
+    checkLine(out, `chapter.${ch.chapter_id}`, g.text, L, 18);
+    const must = [`p:${ch.md.toLowerCase()}`, `p:${(ch.ad ?? ch.md).toLowerCase()}`, ...(ch.chapter_id === f.current_chapter_id ? [c.time.md_id, c.time.ad_id].filter(Boolean) as string[] : [])];
+    if (!basisOk(c, g.basis, must)) out.push({ at: `chapter.${ch.chapter_id}`, reason: "basis" });
+  }
+  // Chapter lines must not all open the same way: a content word root in more than a quarter of the chapters is a repeat.
+  const n = Math.max(1, got.length);
+  const where = new Map<string, number[]>();
+  for (const g of got) for (const st of new Set(stems(g.text, L).filter((z) => !V7_SOFT.has(z)))) where.set(st, [...(where.get(st) ?? []), g.chapter_id]);
+  for (const [st, ids] of where) if (ids.length > Math.max(3, Math.ceil(n / 4))) {
+    const w = (got.find((g) => g.chapter_id === ids[0])?.text ?? "").split(/\s+/).find((z) => z.startsWith(st)) ?? st;
+    out.push({ at: ids.map((i) => `chapter.${i}`).join("+"), reason: "repeat_heavy", hit: w });
+  }
+  ((x.moves ?? []) as { topic_id: string; text: string; basis: string[] }[]).forEach((m, i) => { checkLine(out, `move.${i}`, m.text, L, 12); if (!basisOk(c, m.basis)) out.push({ at: `move.${i}`, reason: "basis" }); });
+  return out;
+}
+
+function todayUser(c: Cards, said: string) {
+  return [
+    "TASK: a Today library as JSON: for EACH of the twelve life areas (house 1-12), what a day feels like when today's mood falls on that area for THIS person, shaped by that area's facts (who sits there, its ruler). Fields: title (4 words max), text (14 words max, one practical line), do (exactly two, 8 words max each, verb-first), avoid (6 words max). basis must include tm:hN for that house (plus the area's facts).",
+    "Then period: one small action (14 words max) for the current life stretch, basis must include the current period ids.",
+    ...Array.from({ length: 12 }, (_, i) => `- house ${i + 1} (${TOPICS[i].en}) [ids: tm:h${i + 1}, ${houseBasis(c, i + 1).join(", ")}]: ${houseFacts(c, i + 1)}`),
+    `CURRENT PERIOD ids: ${[c.time.md_id, c.time.ad_id].filter(Boolean).join(", ")}; main ${c.time.md}, sub ${c.time.ad}. Sub-force facts: ${c.time.ad ? c.planets[c.time.ad]?.hint ?? "" : ""}`,
+    "", "ALREADY SAID ON OTHER SCREENS (do not repeat):", said,
+  ].join("\n");
+}
+const TODAY_SCHEMA = O({
+  days: { type: "array", minItems: 12, maxItems: 12, items: O({ house: { type: "integer" }, title: S(), text: S(), do: { type: "array", minItems: 2, maxItems: 2, items: S() }, avoid: S(), basis: B() }) },
+  period: lineObj(),
+});
+function todayFlags(c: Cards, x: Record<string, unknown>, L: ReadingLocale): Flag[] {
+  const out: Flag[] = [];
+  const ds = (x.days ?? []) as { house: number; title: string; text: string; do: string[]; avoid: string; basis: string[] }[];
+  for (let h = 1; h <= 12; h++) {
+    const d = ds.find((y) => y.house === h);
+    if (!d) { out.push({ at: `day.${h}`, reason: "missing" }); continue; }
+    checkLine(out, `day.${h}.title`, d.title, L, 4, "head"); checkLine(out, `day.${h}.text`, d.text, L, 14);
+    (d.do ?? []).forEach((t, i) => checkLine(out, `day.${h}.do.${i}`, t, L, 8)); checkLine(out, `day.${h}.avoid`, d.avoid, L, 6, "head");
+    if (!basisOk(c, d.basis, [`tm:h${h}`])) out.push({ at: `day.${h}`, reason: "basis" });
+  }
+  const p = x.period as Line | undefined;
+  checkLine(out, "period", p?.text, L, 14);
+  if (!basisOk(c, p?.basis, [c.time.md_id, c.time.ad_id].filter(Boolean) as string[])) out.push({ at: "period", reason: "basis" });
+  return out;
+}
+
+const BOND_IDS = (c: Cards) => [...c.ids].filter((i) => ["h5", "h7", "p:venus", "p:moon", "p:mars", "h4", "h8"].includes(i) || /^a:\w+>(5|7)$/.test(i) || /^c:.*(venus|moon|mars)/.test(i));
+function bondUser(c: Cards, said: string) {
+  return [
+    "TASK: the Bond screen for this person, without a partner yet: their love blueprint as JSON, from their own chart only.",
+    "- headline (12 words max): how they are in a close relationship, a vivid line.",
+    "- needs (14 words max): what they need from a partner.",
+    "- click: exactly two {label (2-3 words), text (14 words max)}: where they shine with a partner.",
+    "- rub: {label (2-3 words), text (14 words max), fix (4-8 words, verb-first)}: where friction usually comes from, and one fix.",
+    `Every item has basis from these ids: ${BOND_IDS(c).join(", ")}.`,
+    `FACTS: love area: ${houseFacts(c, 5)} Partnership area: ${houseFacts(c, 7)} Home area: ${houseFacts(c, 4)}`,
+    `Planet notes: ${["Venus", "Moon", "Mars"].map((p) => c.planets[p] ? `${p}: house ${c.planets[p].house}${c.planets[p].dignity ? `, ${c.planets[p].dignity}` : ""} (${c.planets[p].hint})` : "").join("; ")}`,
+    "", "ALREADY SAID ON OTHER SCREENS (do not repeat):", said,
+  ].join("\n");
+}
+const BOND_SCHEMA = O({ headline: lineObj(), needs: lineObj(), click: { type: "array", minItems: 2, maxItems: 2, items: O({ label: S(), text: S(), basis: B() }) }, rub: O({ label: S(), text: S(), fix: S(), basis: B() }) });
+function bondFlags(c: Cards, x: Record<string, unknown>, L: ReadingLocale): Flag[] {
+  const out: Flag[] = [];
+  const ids = BOND_IDS(c);
+  const b = x as unknown as V7["bond"];
+  checkLine(out, "bond.headline", b.headline?.text, L, 12); if (!basisOk(c, b.headline?.basis, ids)) out.push({ at: "bond.headline", reason: "basis" });
+  checkLine(out, "bond.needs", b.needs?.text, L, 14); if (!basisOk(c, b.needs?.basis, ids)) out.push({ at: "bond.needs", reason: "basis" });
+  (b.click ?? []).forEach((k, i) => { checkLine(out, `bond.click.${i}.label`, k.label, L, 3, "head"); checkLine(out, `bond.click.${i}`, k.text, L, 14); if (!basisOk(c, k.basis, ids)) out.push({ at: `bond.click.${i}`, reason: "basis" }); });
+  checkLine(out, "bond.rub.label", b.rub?.label, L, 3, "head"); checkLine(out, "bond.rub", b.rub?.text, L, 14); checkLine(out, "bond.rub.fix", b.rub?.fix, L, 8);
+  if (!basisOk(c, b.rub?.basis, ids)) out.push({ at: "bond.rub", reason: "basis" });
+  return out;
+}
+
+// ---------------------------------------------------------------- deterministic parts
+function monthLines(days: V7["calendar"]["days"], L: ReadingLocale): { key: string; text: string }[] {
+  const byMonth = new Map<string, V7["calendar"]["days"]>();
+  for (const d of days) byMonth.set(d.date.slice(0, 7), [...(byMonth.get(d.date.slice(0, 7)) ?? []), d]);
+  const out: { key: string; text: string }[] = [];
+  for (const [key, ds] of byMonth) {
+    // Contiguous runs only (the Moon comes back to the same place about every 27 days).
+    const span = (h: number) => {
+      const xs = ds.filter((d) => d.house === h).map((d) => Number(d.date.slice(8)));
+      const runs: number[][] = [];
+      for (const x of xs) { const r = runs[runs.length - 1]; if (r && x === r[r.length - 1] + 1) r.push(x); else runs.push([x]); }
+      return runs.map((r) => (r.length > 1 ? `${r[0]}–${r[r.length - 1]}` : `${r[0]}`)).join(", ");
+    };
+    const text = [1, 10, 11, 12].map((h) => [h, span(h)] as const).filter(([, sp]) => sp)
+      .map(([h, sp]) => `${PURPOSE[h].icon} ${PURPOSE[h][L]}: ${sp}`).join(" · ");
+    out.push({ key, text });
+  }
+  return out;
+}
+
+export function groundingStats(c: Cards, f: V2Facts, v: Partial<V7>) {
+  const st: V7["stats"] = {} as V7["stats"];
+  const L = v.locale ?? "en";
+  const count = (name: string, fl: Flag[], total: number) => {
+    const bad = new Set(fl.filter((x) => x.reason === "basis").map((x) => x.at)).size;
+    st[name] = { lines: total, grounded: total - bad, share: total ? Math.round(((total - bad) / total) * 1000) / 10 : 0 };
+  };
+  if (v.decode) {
+    const d = v.decode;
+    const raw = { title: d.title, hook: d.hook, sides: d.sides, misread: d.misread, forces: d.forces, gift: d.gift, trap: d.trap, share: d.share } as unknown as Record<string, unknown>;
+    count("decode", decodeFlags(c, raw, L, d.forces.map((x) => x.planet)), 9 + d.forces.length);
+    count("topics", topicsFlags(c, { topics: d.topics }, L), 12);
+  }
+  if (v.life) count("life", lifeFlags(c, f, v.life as unknown as Record<string, unknown>, L), v.life.chapters.length + v.life.moves.length);
+  if (v.today) count("today", todayFlags(c, v.today as unknown as Record<string, unknown>, L), 13);
+  if (v.bond) count("bond", bondFlags(c, v.bond as unknown as Record<string, unknown>, L), 5);
+  if (v.calendar) st.calendar = { lines: v.calendar.days.length + v.calendar.months.length, grounded: v.calendar.days.length + v.calendar.months.length, share: 100 };
+  return st;
+}
+
+function withWhy<T extends { basis: string[] }>(x: T, c: Cards, L: ReadingLocale): T & { why: string[] } {
+  return { ...x, basis: x.basis.filter((b) => c.ids.has(b)), why: [...new Set(x.basis.map((b) => whyLine(b, c, L)).filter(Boolean) as string[])].slice(0, 3) };
+}
+
+export type V7Screen = "decode" | "life" | "today" | "bond" | "calendar";
+export async function writeV7(admin: SupabaseClient, readingId: string, opts: { dryRun?: boolean; screens?: V7Screen[]; today?: string } = {}) {
+  const { data } = await admin.from("readings").select("id, profile_id, locale, status, content, facts, updated_at").eq("id", readingId).maybeSingle();
+  const r = data as { id: string; profile_id: string; locale: ReadingLocale; status: string; content: Record<string, unknown> | null; facts: V2Facts | null; updated_at: string } | null;
+  if (!r || r.status !== "ready" || !r.content || !r.facts?.chart) return { ok: false, error: "not_ready_or_no_chart" };
+  if (!v7Allowed(r.profile_id)) return { ok: false, error: "not_allowlisted" };
+  if (r.facts.is_child) return { ok: false, error: "child_chart" };
+  const L = r.locale, f = r.facts, c = buildCards(f);
+  const sig = signatures(c, 6);
+  const sigP = sig.map((s) => s.planet);
+  const screens = new Set<V7Screen>(opts.screens?.length ? opts.screens : ["decode", "life", "today", "bond", "calendar"]);
+  const prev = (r.content.v7 ?? {}) as Partial<V7>;
+  const v: Partial<V7> = { ...prev, version: V7_VERSION, locale: L, at: new Date().toISOString() };
+  const ctx: Ctx = { admin, profileId: r.profile_id, readingId: r.id, L, tot: { cost: 0, calls: 0 } };
+  const allFlags: Flag[] = [];
+  const topicName = (id: string) => TOPICS.find((t) => t.id === id)?.[L] ?? id;
+
+  if (screens.has("decode")) {
+    const sys = system(L, "Decode (who you are)");
+    const p1 = await part(ctx, sys, decodeUser(c, sig, f), "v7_decode", DECODE_SCHEMA(sigP), 9000, "medium", (x) => decodeFlags(c, x, L, sigP));
+    if (!p1.out) return { ok: false, error: "decode_failed", cost_usd: ctx.tot.cost, calls: ctx.tot.calls };
+    const d = p1.out as unknown as V7["decode"] & { forces: { planet: Planet; text: string; basis: string[] }[] };
+    const said = [d.title.text, d.hook.text, d.sides.outer.text, d.sides.inner.text, d.sides.core.text, d.misread.really, ...d.forces.map((x) => x.text), d.gift.text, d.trap.text].map((t) => `- ${t}`).join("\n");
+    const p2 = await part(ctx, system(L, "Decode life topics"), topicsUser(c, said), "v7_topics", TOPICS_SCHEMA, 5000, "low", (x) => [
+      ...topicsFlags(c, x, L),
+      // Repeats against the story lines and across the twelve area lines (the repair sees the exact words).
+      ...repeatFlags({ decode: { ...d, topics: (x.topics ?? []) as never } } as never, L).filter((f) => f.at.includes("topic.") && BLOCKING.has(f.reason)),
+    ]);
+    if (!p2.out) return { ok: false, error: "topics_failed", cost_usd: ctx.tot.cost, calls: ctx.tot.calls };
+    allFlags.push(...p1.flags, ...p2.flags);
+    const ts = (p2.out.topics as { topic_id: string; text: string; basis: string[] }[]).sort((a, b) => TOPIC_IDS.indexOf(a.topic_id) - TOPIC_IDS.indexOf(b.topic_id));
+    // Topics a signature force lives in open first (top 4), then the rest.
+    const seat = (p: Planet) => TOPICS.find((t) => t.house === c.planets[p]?.house)?.id ?? "self";
+    const top = [...new Set([...sigP.map(seat), ...TOPIC_IDS])].slice(0, 12);
+    v.decode = {
+      title: withWhy(d.title, c, L), hook: withWhy(d.hook, c, L),
+      sides: { outer: withWhy(d.sides.outer, c, L), inner: withWhy(d.sides.inner, c, L), core: withWhy(d.sides.core, c, L) },
+      misread: withWhy(d.misread, c, L),
+      forces: sigP.map((p) => {
+        const x = d.forces.find((y) => y.planet === p) ?? { planet: p, text: "", basis: [`p:${p.toLowerCase()}`] };
+        return withWhy({ planet: p, name: FORCE[p][L], icon: FORCE[p].icon, text: x.text, basis: x.basis, topic_id: seat(p) }, c, L);
+      }),
+      gift: withWhy(d.gift, c, L), trap: withWhy(d.trap, c, L), share: withWhy(d.share, c, L),
+      topics: ts.map((t) => withWhy({ topic_id: t.topic_id, name: topicName(t.topic_id), text: t.text, basis: t.basis }, c, L)), top,
+      lucky: luckyFromChart(c, L),
+    };
+  }
+  if (screens.has("life")) {
+    const n = (f.chapters ?? []).length;
+    const p = await part(ctx, system(L, "Life map"), lifeUser(c, f, alreadySaid({ decode: v.decode })), "v7_life", LIFE_SCHEMA(n), 9000, "low", (x) => [...lifeFlags(c, f, x, L), ...repeatFlags({ ...v, life: { chapters: (x.chapters ?? []) as never, moves: (x.moves ?? []) as never, current_chapter_id: null } }, L).filter((q) => q.at.startsWith("life."))]);
+    if (p.out) {
+      allFlags.push(...p.flags);
+      v.life = {
+        chapters: (p.out.chapters as { chapter_id: number; text: string; basis: string[] }[]).map((x) => withWhy(x, c, L)),
+        moves: (p.out.moves as { topic_id: string; text: string; basis: string[] }[]).map((x) => withWhy({ ...x, name: topicName(x.topic_id) }, c, L)),
+        current_chapter_id: (f.current_chapter_id as number | undefined) ?? null,
+      };
+    } else allFlags.push({ at: "life", reason: "missing" });
+  }
+  if (screens.has("today")) {
+    const p = await part(ctx, system(L, "Today"), todayUser(c, alreadySaid({ decode: v.decode, life: v.life })), "v7_today", TODAY_SCHEMA, 8000, "low", (x) => [...todayFlags(c, x, L), ...repeatFlags({ ...v, today: x as never }, L).filter((q) => q.at.startsWith("today."))]);
+    if (p.out) {
+      allFlags.push(...p.flags);
+      v.today = { days: (p.out.days as V7["today"]["days"]).sort((a, b) => a.house - b.house).map((x) => withWhy(x, c, L)), period: withWhy(p.out.period as Line, c, L) };
+    } else allFlags.push({ at: "today", reason: "missing" });
+  }
+  if (screens.has("bond")) {
+    const p = await part(ctx, system(L, "Bond (relationships)"), bondUser(c, alreadySaid({ decode: v.decode, life: v.life, today: v.today })), "v7_bond", BOND_SCHEMA, 5000, "low", (x) => [...bondFlags(c, x, L), ...repeatFlags({ ...v, bond: x as never }, L).filter((q) => q.at.startsWith("bond."))]);
+    if (p.out) {
+      allFlags.push(...p.flags);
+      const b = p.out as unknown as V7["bond"];
+      v.bond = { headline: withWhy(b.headline, c, L), needs: withWhy(b.needs, c, L), click: b.click.map((x) => withWhy(x, c, L)), rub: withWhy(b.rub, c, L) };
+    } else allFlags.push({ at: "bond", reason: "missing" });
+  }
+  if (screens.has("calendar") || !v.calendar) {
+    const start = opts.today ?? new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+    const days = moonDays(c, start.slice(0, 8) + "01", 120);
+    v.calendar = { days, purposes: Object.fromEntries(Object.entries(PURPOSE).map(([h, p]) => [h, { icon: p.icon, label: p[L] }])) as never, months: monthLines(days, L) };
+  }
+  const rep = repeatFlags(v, L);
+  const finalFlags = [...rep];
+  for (const [name, fn] of [["decode", () => v.decode ? decodeFlags(c, v.decode as never, L, sigP) : []], ["topics", () => v.decode ? topicsFlags(c, { topics: v.decode.topics }, L) : []], ["life", () => v.life ? lifeFlags(c, f, v.life as never, L) : []], ["today", () => v.today ? todayFlags(c, v.today as never, L) : []], ["bond", () => v.bond ? bondFlags(c, v.bond as never, L) : []]] as const) {
+    finalFlags.push(...(fn() as Flag[]).map((x) => ({ ...x, at: x.at.startsWith(name) ? x.at : `${name}:${x.at}` })));
+  }
+  v.stats = { ...groundingStats(c, f, v), flags: finalFlags.map((x) => `${x.at}:${x.reason}${x.hit ? `(${x.hit})` : ""}`), cost_usd: Number(ctx.tot.cost.toFixed(5)) } as V7["stats"];
+  const blocking = finalFlags.filter((x) => BLOCKING.has(x.reason) && x.reason !== "basis");
+  const res = { cost_usd: Number(ctx.tot.cost.toFixed(5)), calls: ctx.tot.calls, signatures: sig.map((s) => `${s.planet}:${s.score}`), stats: v.stats, blocking: blocking.map((x) => `${x.at}:${x.reason}${x.hit ? `(${x.hit})` : ""}`) };
+  if (opts.dryRun) return { ok: true, ...res, preview: v };
+  let cur = { content: r.content, updated_at: r.updated_at };
+  for (let i = 0; i < 3; i++) {
+    const { data: upd } = await admin.from("readings").update({ content: { ...cur.content, v7: v }, updated_at: new Date().toISOString() }).eq("id", r.id).eq("updated_at", cur.updated_at).eq("status", "ready").select("id");
+    if ((upd ?? []).length) return { ok: true, saved: true, ...res };
+    const { data: fresh } = await admin.from("readings").select("content, updated_at, status").eq("id", r.id).maybeSingle();
+    const fr = fresh as { content: Record<string, unknown>; updated_at: string; status: string } | null;
+    if (!fr || fr.status !== "ready") return { ok: false, error: "not_ready_anymore", ...res };
+    cur = { content: fr.content, updated_at: fr.updated_at };
+  }
+  return { ok: false, error: "concurrent_update", ...res };
+}
+
+/** One-step rollback: drop content.v7 (screens fall back to the current versions). */
+export async function removeV7(admin: SupabaseClient, readingId: string) {
+  const { data } = await admin.from("readings").select("id, profile_id, content, updated_at").eq("id", readingId).maybeSingle();
+  const r = data as { id: string; profile_id: string; content: Record<string, unknown> | null; updated_at: string } | null;
+  if (!r?.content?.v7) return { ok: false, error: "no_v7" };
+  const { v7: _x, ...rest } = r.content;
+  const { data: upd } = await admin.from("readings").update({ content: rest, updated_at: new Date().toISOString() }).eq("id", r.id).eq("updated_at", r.updated_at).select("id");
+  return (upd ?? []).length ? { ok: true } : { ok: false, error: "concurrent_update" };
+}

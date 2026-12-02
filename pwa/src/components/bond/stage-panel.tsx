@@ -6,6 +6,8 @@ import { useLocale } from "@/context/locale-context";
 import { bondPost, shortDate, type Band } from "@/lib/bond";
 import { nakLabel } from "@/lib/messages-bond";
 import { cn } from "@/components/ui/cn";
+import { useAppData } from "@/context/app-data-context";
+import { v7User } from "@/lib/v7";
 
 export const STAGES = ["single", "considering", "dating", "planning_marriage", "married"] as const;
 export type Stage = (typeof STAGES)[number];
@@ -133,6 +135,7 @@ type SavedPerson = { id: string; name: string; nakshatra: string; approximate: b
 /** Several saved people, each compared against you; only their star is stored. */
 export function SavedPeople({ stage, refreshKey = 0 }: { stage: Stage | null; refreshKey?: number }) {
   const { t, locale } = useLocale();
+  const plainV7 = v7User(useAppData().userId);
   const [items, setItems] = useState<SavedPerson[] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const load = useCallback(() => {
@@ -148,7 +151,7 @@ export function SavedPeople({ stage, refreshKey = 0 }: { stage: Stage | null; re
           <div className="flex items-center justify-between gap-2">
             <button type="button" className="flex-1 text-left" onClick={() => setOpen(open === p.id ? null : p.id)} data-testid={`saved-person-${p.id}`}>
               <p className="text-sm font-semibold text-ink">{p.name}</p>
-              <p className="text-xs text-ink-tertiary">{nakLabel(p.nakshatra, locale)}{p.total != null ? ` · ${p.total} / 36` : ""}</p>
+              <p className="text-xs text-ink-tertiary">{nakLabel(p.nakshatra, locale)}{p.total != null && !plainV7 ? ` · ${p.total} / 36` : ""}</p>
             </button>
             <button
               type="button"

@@ -1,0 +1,87 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight } from "@/components/celestial/muh-icon";
+import { useLocale } from "@/context/locale-context";
+import { cn } from "@/components/ui/cn";
+import { type V7View } from "@/lib/v7";
+import { useV7Copy, useV7Label, v7Tile, WhyChip, WhyProvider } from "./why";
+
+const WEEK = { en: ["M", "T", "W", "T", "F", "S", "S"], te: ["సో", "మం", "బు", "గు", "శు", "శ", "ఆ"] };
+
+/**
+ * MUH-16 v7 Calendar (owner only): each day shows what it is good for (an icon from where the Moon sits
+ * for this chart) instead of a colour verdict; a line per month; tapping a day shows its purpose and line.
+ */
+export function CalendarV7({ v, today }: { v: V7View; today: string }) {
+  const { locale } = useLocale();
+  const c = useV7Copy();
+  const label = useV7Label();
+  const cal = v.calendar!;
+  const months = useMemo(() => [...new Set(cal.days.map((d) => d.date.slice(0, 7)))], [cal]);
+  const [mi, setMi] = useState(() => Math.max(0, months.indexOf(today.slice(0, 7))));
+  const [picked, setPicked] = useState<string>(today);
+  const ym = months[mi] ?? months[0];
+  const days = cal.days.filter((d) => d.date.startsWith(ym));
+  const lead = (new Date(`${ym}-01T12:00:00Z`).getUTCDay() + 6) % 7;
+  const pd = cal.days.find((d) => d.date === picked) ?? days[0];
+  const entry = pd ? v.today?.days.find((x) => x.house === pd.house) : null;
+  const pp = pd ? cal.purposes[String(pd.house)] : null;
+  const line = cal.months.find((m) => m.key === ym)?.text;
+  const monthName = new Date(`${ym}-01T12:00:00Z`).toLocaleDateString(locale === "te" ? "te-IN" : "en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
+  const used = [...new Set(days.map((d) => d.house))].sort((a, b) => a - b);
+  return (
+    <WhyProvider>
+      <div className="space-y-3" data-testid="v7-calendar">
+        <div className="flex items-center justify-between">
+          <button type="button" aria-label="previous month" disabled={mi === 0} onClick={() => setMi(mi - 1)} className="rounded-full p-2 text-ink-secondary disabled:opacity-30"><ChevronLeft className="h-5 w-5" /></button>
+          <p className="font-serif text-lg text-ink">{monthName}</p>
+          <button type="button" aria-label="next month" disabled={mi >= months.length - 1} onClick={() => setMi(mi + 1)} className="rounded-full p-2 text-ink-secondary disabled:opacity-30"><ChevronRight className="h-5 w-5" /></button>
+        </div>
+        {line ? (
+          <section className={v7Tile} data-testid="v7-month-line">
+            <p className={label}>{c("month")}</p>
+            <p className="mt-1 text-[15px] leading-relaxed text-ink">{line}</p>
+          </section>
+        ) : null}
+        <div className="grid grid-cols-7 gap-1 text-center">
+          {WEEK[locale === "te" ? "te" : "en"].map((w, i) => <span key={i} className="text-[11px] font-semibold text-ink-tertiary">{w}</span>)}
+          {Array.from({ length: lead }, (_, i) => <span key={`b${i}`} />)}
+          {days.map((d) => (
+            <button
+              key={d.date}
+              type="button"
+              onClick={() => setPicked(d.date)}
+              data-testid={`v7-cal-${d.date}`}
+              className={cn(
+                "flex aspect-square flex-col items-center justify-center rounded-xl border text-[13px]",
+                d.date === picked ? "border-ink bg-ink text-paper" : d.date === today ? "border-gold-accent bg-gold-wash/40 text-ink" : "border-line bg-paper text-ink",
+                d.date < today && d.date !== picked ? "opacity-50" : "",
+              )}
+            >
+              <span className="text-[16px] leading-none" aria-hidden>{cal.purposes[String(d.house)]?.icon}</span>
+              <span className="mt-0.5 leading-none">{Number(d.date.slice(8))}</span>
+            </button>
+          ))}
+        </div>
+        {pd && pp ? (
+          <section className={v7Tile} data-testid="v7-cal-detail">
+            <p className={label}>{pp.icon} {pp.label}</p>
+            {entry ? (
+              <>
+                <p className="mt-1 text-[16px] font-semibold text-ink">{entry.title}</p>
+                <p className="mt-1 text-[15px] leading-relaxed text-ink-secondary">{entry.text} <WhyChip why={entry.why} /></p>
+              </>
+            ) : null}
+          </section>
+        ) : null}
+        <details className="rounded-2xl border border-line bg-paper px-4 py-2 text-xs text-ink-secondary" data-testid="v7-cal-legend">
+          <summary className="cursor-pointer py-1 font-semibold text-ink-tertiary">{c("legend")}</summary>
+          <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1">
+            {used.map((h) => <span key={h}>{cal.purposes[String(h)]?.icon} {cal.purposes[String(h)]?.label}</span>)}
+          </div>
+        </details>
+      </div>
+    </WhyProvider>
+  );
+}

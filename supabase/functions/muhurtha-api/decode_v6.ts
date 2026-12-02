@@ -168,7 +168,7 @@ export const TOPIC_ANGLE: Record<string, string> = {
   spending_letting_go: "sleep, time alone, where money leaks, far-away travel, letting go",
 };
 
-const LANG: Record<ReadingLocale, string> = {
+export const LANG: Record<ReadingLocale, string> = {
   en: "Write in English: warm, witty, plain, like a sharp friend who knows them well. Short punchy lines; contractions are fine.",
   te: [
     "Write in Telugu script only. TONE: urban, young, conversational Telugu of Hyderabad and the coast, like the dialogue of a modern Telugu comedy-drama (think Vivek Athreya's films): natural rhythm, light situational wit, understatement, short punchy lines, a smile in the voice, never loud, never preachy, never bookish.",
@@ -273,7 +273,7 @@ export type Decode6 = {
 /** Telugu: bookish/grandhika markers and English loanwords written in Telugu script (both blocking). */
 export const TE_BOOKISH = /(కలదు|కలరు|అగును|వలెను|చేయుము|యొక్క|మరియు|తద్వారా|గలవారు|అయినప్పటికీ|ఎడల|తోడువారు|శ్రద్ధగా|కృతజ్ఞత)/;
 export const TE_LOANS = /(టైమ్|టైం|ప్లాన్|ఫోకస్|ఆఫీస్|కెరీర్|ఓకే|టెన్షన్|ఫ్రెండ్|లైఫ్|వర్క్|మనీ|లవ్|హెల్త్|ఫ్యామిలీ|బిజీ|సూపర్|స్ట్రెస్|ప్రాజెక్ట్|టాస్క్|బడ్జెట్|డెడ్‌లైన్|రిలాక్స్|ఎనర్జీ|బ్యాలెన్స్|ఛాన్స్|మెసేజ్|ఫోన్|బ్రేక్|వీకెండ్|బాస్|టీమ్|మీటింగ్|గోల్|రొటీన్|సపోర్ట్|ప్రెజర్|సీరియస్|కూల్|జోక్)/;
-const NUMBER_RE = /[0-9%\u0C66-\u0C6F\u0966-\u096F]|\b(percent|per cent|out of|score|rating|rated)\b|శాతం|प्रतिशत/i;
+export const NUMBER_RE = /[0-9%\u0C66-\u0C6F\u0966-\u096F]|\b(percent|per cent|out of|score|rating|rated)\b|శాతం|प्रतिशत/i;
 const sentences = (t: string) => (t ?? "").trim().split(/(?<=[.!?।])\s+/).map((x) => x.trim()).filter(Boolean);
 const words = (t: string) => (t ?? "").trim().split(/\s+/).filter(Boolean).length;
 
@@ -284,7 +284,7 @@ export type Flag6 = { at: string; reason: string; hit?: string };
 const STOP_TE = new Set(["మీరు", "మీకు", "మీలో", "మీతో", "మీదే", "మీరే", "మీకే", "మిమ్మ", "మీది", "వాళ్", "దగ్గ", "ఉంటా", "ఉండే", "ఉండా", "ఉంటు", "ఉండం", "ఉండద", "చేస్", "చేయం", "చేయా", "చేసే", "చేసు", "చేయడ", "అనిప", "కూడా", "ఇంకా", "అందు", "ఎప్ప", "ఏదై", "ఒక్క", "కొంచ", "అంతే", "కానీ", "అయిత", "లేదా", "అవుత", "వస్త", "వచ్చ", "పెట్ట", "తీసు", "చూస్", "చూడం", "చూసు", "ఇప్ప", "ముంద", "తర్వ", "మనసు", "మనసే", "జీవి", "మనిష", "విషయ", "ఎక్కు", "బాగా", "అన్ని", "ఎవరి", "మాత్", "లాగా", "అనుక", "వెంట", "కావా", "ఉన్న", "ఉంది", "ఉన్నా", "అంటే", "చెప్", "మాట్", "వదిల", "నుంచ", "కోసం", "మీదా", "ఎలా", "ఏమిట", "అలాగ", "ఇలాగ", "ఇతరు", "అందర", "మొదల", "పనిల", "పనుల", "దాన్ని", "ప్రతి", "కనిపి", "కలిసి", "అవసరం", "ఎందుక", "అయినా", "ఉంటుం", "వల్ల", "గురించి", "ఇంట్లో", "మీరెప", "చేతిక"].map((x) => [...x].slice(0, 4).join("")));
 const STOP_EN = new Set(["about", "there", "their", "which", "would", "could", "peopl", "thing", "every", "other", "someo", "somet", "these", "those", "where", "while", "befor", "after", "until", "yours", "yourself", "reall", "often", "still", "alway", "never", "being", "doing", "makes", "makin", "first", "start", "maybe", "throu", "aroun", "witho", "close", "right", "again", "place", "worth", "means", "inste", "befor", "every", "mostl", "quiet", "until", "might", "liste", "takes", "stret", "becom", "perso", "toward", "somebody", "anyth", "every", "littl"].map((x) => x.slice(0, 5)));
 const STOP_HI = new Set(["आपके", "आपको", "आपकी", "लेकिन", "सकते", "होते", "करते", "रहते", "जाते", "वाले", "बहुत", "क्यों", "जैसे", "इसलि", "उनके", "लोगों"].map((x) => [...x].slice(0, 4).join("")));
-function stems(text: string, locale: ReadingLocale): string[] {
+export function stems(text: string, locale: ReadingLocale): string[] {
   const out = new Set<string>();
   for (const raw of (text ?? "").split(/[\s,.!?;:'"()\-–—‘’“”।]+/)) {
     const wd = locale === "en" ? raw.toLowerCase().replace(/[^a-z]/g, "") : raw.replace(/[\u200c\u200d]/g, "");
@@ -463,6 +463,8 @@ export async function writeDecode6(
   const r = data as { id: string; profile_id: string; locale: ReadingLocale; status: string; content: Record<string, unknown> | null; facts: V2Facts | null; validation: Record<string, unknown> | null; updated_at: string } | null;
   if (!r || r.status !== "ready" || !r.content || !r.facts?.chart) return { ok: false, error: "not_ready_or_no_chart" };
   if (r.facts.is_child) return { ok: false, error: "child_chart" };
+  // MUH-16: a reading with v7 content uses v7 for Decode; never add v6 on top of it.
+  if (r.content.v7 && !opts.dryRun) return { ok: false, error: "v7_present" };
   // A sample in another language is allowed only as a dry run (never saved onto a reading of a different locale).
   if (opts.locale && opts.locale !== r.locale && !opts.dryRun) return { ok: false, error: "locale_override_dry_run_only" };
   const L: ReadingLocale = opts.locale ?? r.locale;
@@ -564,7 +566,7 @@ export async function sweepDecode6(admin: SupabaseClient, limit = 1): Promise<Re
   const since = new Date(Date.now() - 3 * 86_400_000).toISOString();
   const { data } = await admin.from("readings").select("id, locale, facts->is_child, facts->facts_version, validation, ready_at")
     .eq("status", "ready").gt("ready_at", since).lt("ready_at", new Date(Date.now() - 120_000).toISOString())
-    .is("content->decode6", null).order("ready_at", { ascending: false }).limit(25);
+    .is("content->decode6", null).is("content->v7", null).order("ready_at", { ascending: false }).limit(25);
   type Row = { id: string; locale: ReadingLocale; is_child: boolean | null; facts_version: number | null; validation: Record<string, unknown> | null };
   const todo = ((data ?? []) as Row[]).filter((x) => {
     if (x.is_child || !(x.facts_version === 4 || x.facts_version === 5) || !decodeV6Enabled(x.locale)) return false;

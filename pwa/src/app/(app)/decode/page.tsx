@@ -19,6 +19,8 @@ import { fill, nakLabel } from "@/lib/messages-bond";
 import { formatWindowRange } from "@/lib/format-time";
 import { ExplainTerm } from "@/components/explainer/explain-term";
 import { DecodeV6 } from "@/components/decode/decode-v6";
+import { DecodeV7 } from "@/components/v7/decode-v7";
+import { v7User } from "@/lib/v7";
 
 const ADULT_ONLY_DOMAINS = new Set(["career", "money", "business", "relationship"]);
 
@@ -36,6 +38,9 @@ export default function DecodePage() {
     : views.domainReports();
   const luck = views.natalLuck;
   // Decode v6 (MUH-12): only when the reading carries the new content; older readings keep the tiles below.
+  // MUH-16 v7 (owner allowlist only) takes precedence over v6 when the reading carries it.
+  const v7 = !isChildStage(activeLifeStage) && v7User(userId) ? views.v7 : null;
+  if (v7?.decode) return <DecodeV7 v={v7} chapterTitle={views.currentChapter()?.title} footer={<AfterReadingInstall userId={userId} />} />;
   const d6 = isChildStage(activeLifeStage) ? null : views.decode6;
   if (d6) return <DecodeV6 d6={d6} luck={luck} footer={<AfterReadingInstall userId={userId} />} />;
   const birthStar = today?.birthStar ? nakLabel(today.birthStar, locale) : null;

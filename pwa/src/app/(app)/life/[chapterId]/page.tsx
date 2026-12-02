@@ -11,6 +11,8 @@ import { LoadingState } from "@/components/editorial/loading-state";
 import { PrimaryButton } from "@/components/editorial/primary-button";
 import { PageHeader } from "@/components/editorial/page-header";
 import { useAppData, useEngineBody } from "@/context/app-data-context";
+import { v7User } from "@/lib/v7";
+import { ChapterWhyV7, LifeMovesV7 } from "@/components/v7/life-v7";
 import { useLocale } from "@/context/locale-context";
 import { grahaName } from "@/design-system/graha";
 import { chapterPeriod } from "@/lib/format-date";
@@ -48,7 +50,7 @@ type WriteState = "idle" | "writing" | "failed";
 export default function LifeChapterPage() {
   const params = useParams<{ chapterId: string }>();
   const { t, locale } = useLocale();
-  const { views, loading, error, pack, isPro, refresh } = useAppData();
+  const { views, loading, error, pack, isPro, refresh, userId } = useAppData();
   const engineBody = useEngineBody();
   const [write, setWrite] = useState<WriteState>("idle");
   const asked = useRef<string | null>(null);
@@ -138,6 +140,12 @@ export default function LifeChapterPage() {
           {stage || ages ? <p className="mt-1 text-xs text-ink-tertiary">{period}</p> : null}
         </div>
       </header>
+      {v7User(userId) && views.v7?.life ? (
+        <>
+          <ChapterWhyV7 why={chapter.v7Why} />
+          {chapter.tense === "current" ? <LifeMovesV7 v={views.v7} /> : null}
+        </>
+      ) : null}
 
       {showWriting ? (
         <p data-testid="chapter-writing" className="animate-pulse text-sm text-gold-text">{t("life5.writing")}</p>

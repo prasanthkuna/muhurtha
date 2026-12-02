@@ -1,5 +1,6 @@
 import { chapterIdFrom } from "./chapter-id";
 import type { Decode6View } from "./decode6";
+import type { V7View } from "./v7";
 import type {
   BirthPackPayload,
   ChapterView,
@@ -67,6 +68,14 @@ export class BirthPackViews {
     return d;
   }
 
+  /** MUH-16 v7 (owner allowlist only): chart-grounded content for all screens; null for everyone else. */
+  get v7(): V7View | null {
+    const me = this.content.me_profile as Record<string, unknown> | undefined;
+    const v = (this.content.v7 ?? me?.v7) as V7View | undefined;
+    if (!v || typeof v !== "object" || !v.version) return null;
+    return v;
+  }
+
   /** v5: one plain sentence, the chart fact behind the profile summary. */
   get profileWhy(): string {
     const me = this.content.me_profile as Record<string, unknown> | undefined;
@@ -96,6 +105,8 @@ export class BirthPackViews {
   }
 
   get lifeStory(): string {
+    // MUH-16 v7: the old story paragraph is not chart-grounded; v7 owners see chapter lines only.
+    if (this.v7?.life) return "";
     return this.content.life_story?.toString() ?? "";
   }
 
@@ -107,7 +118,7 @@ export class BirthPackViews {
       .filter((a): a is Record<string, unknown> => typeof a === "object" && a !== null)
       .map((a) => ({
         md: a.md?.toString() ?? "",
-        line: a.line?.toString() ?? "",
+        line: this.v7?.life ? "" : a.line?.toString() ?? "",
         ageFrom: numOrUndef(a.ageFrom) ?? null,
         ageTo: numOrUndef(a.ageTo) ?? null,
         chapterIds: Array.isArray(a.chapterIds) ? a.chapterIds.map(Number).filter(Number.isFinite) : [],
@@ -184,26 +195,28 @@ export class BirthPackViews {
           : p.highlight?.toString() ?? "";
         const strList = (raw: unknown) =>
           Array.isArray(raw) ? raw.map(String).filter(Boolean) : [];
+        const v7c = this.v7?.life?.chapters.find((x) => x.chapter_id === sortOrder);
         return {
+          ...(v7c ? { v7Why: v7c.why ?? [] } : {}),
           id: chapterIdFrom(sortOrder, periodLabel),
           sortOrder,
           periodLabel,
           title: p.title?.toString() ?? periodLabel,
-          highlight: p.highlight?.toString() ?? "",
-          body: sentences,
+          highlight: v7c?.text ?? p.highlight?.toString() ?? "",
+          body: v7c ? "" : sentences,
           tense,
           proLocked: p.proLocked === true,
-          evidenceLine: p.evidenceLine?.toString() ?? "",
+          evidenceLine: v7c ? "" : p.evidenceLine?.toString() ?? "",
           pending: p.pending === true,
           evidence: strList(p.evidence),
-          shareHook: p.shareHook?.toString() ?? "",
+          shareHook: v7c ? "" : p.shareHook?.toString() ?? "",
           mahadashaLord: p.mahadashaLord?.toString() ?? "",
           antardashaLord: p.antardashaLord?.toString() ?? "",
-          phasePulse: p.phasePulse?.toString() ?? "",
+          phasePulse: v7c ? "" : p.phasePulse?.toString() ?? "",
           focusAreas: strList(p.focusAreas ?? fact?.focusAreas),
           pressureThemes: strList(p.pressureThemes ?? fact?.pressureThemes),
           domainLenses: strList(p.domainLenses ?? fact?.domainLenses),
-          transitionNote:
+          transitionNote: v7c ? "" :
             p.transitionNote?.toString() ?? fact?.transitionNote?.toString() ?? "",
           periodStart:
             p.periodStart?.toString() ?? fact?.periodStart?.toString() ?? fact?.start?.toString(),
@@ -214,7 +227,7 @@ export class BirthPackViews {
           openEnded: p.openEnded === true,
           ageFrom: numOrUndef(p.ageFrom ?? fact?.ageFrom),
           ageTo: numOrUndef(p.ageTo ?? fact?.ageTo),
-          action: p.action?.toString() ?? "",
+          action: v7c ? "" : p.action?.toString() ?? "",
           lifeStage: p.lifeStage?.toString() ?? "",
           chapterDomains: strList(p.chapterDomains),
           arcMd: p.arcMd?.toString() ?? "",
