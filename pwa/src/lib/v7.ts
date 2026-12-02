@@ -1,5 +1,5 @@
 /** MUH-16 v7: chart-grounded screens (owner allowlist only; other users never get v7 content). */
-export const V7_USERS = new Set(["c8b27487-fd8e-4039-a4d1-d6a6764c401f"]);
+export const V7_USERS = new Set(["c8b27487-fd8e-4039-a4d1-d6a6764c401f", "20d5024d-c00c-4382-8d2c-c7d54e395a4d"]);
 export const v7User = (uid: string | null | undefined) => !!uid && V7_USERS.has(uid);
 
 export type V7Line = { text: string; basis: string[]; why?: string[] };

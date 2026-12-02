@@ -16,7 +16,7 @@ import {
 
 export const V7_VERSION = "v7.0";
 /** Owner-only rollout: profile ids allowed to get v7 content (and see the v7 screens). */
-export const V7_PROFILES = new Set(["d03368e2-0e1a-4587-a540-0bc26c697893"]);
+export const V7_PROFILES = new Set(["d03368e2-0e1a-4587-a540-0bc26c697893", "08762eaf-cfc3-49cd-b4b8-c0b81a87b1ca"]);
 export const v7Allowed = (profileId: string | null | undefined) => !!profileId && V7_PROFILES.has(profileId);
 
 type Line = { text: string; basis: string[]; why?: string[] };
