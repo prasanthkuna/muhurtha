@@ -20,6 +20,7 @@ import { restoreDecodePrev, rewriteDecodeV51, writeChaptersV4 } from "./reading_
 import { removeDecode6, writeDecode6 } from "./decode_v6.ts";
 import { removeV7, writeV7, type V7Screen } from "./v7.ts";
 import { removeLifePro, writeLifePro } from "./life_pro.ts";
+import { removeLifeGuide, writeLifeGuide } from "./life_guide.ts";
 import { lunaProbe, primaryProvider, readingModel } from "./openai_responses.ts";
 import { maxAttempts, openAiAllowed } from "./llm_policy.ts";
 import { readingEffort } from "./reading_shards.ts";
@@ -339,6 +340,21 @@ async function serveRequest(req: Request): Promise<Response> {
       return new Response(JSON.stringify(result), { headers: { ...cors, "Content-Type": "application/json" } });
     }
 
+    if (body.action === "v7_life_guide" || body.action === "v7_life_guide_remove") {
+      // MUH-16 Life map Vedic Guide: admin-only; owner allowlist inside. One writer call per reading id.
+      const cronSecret = Deno.env.get("PUSH_CRON_SECRET") ?? "";
+      const given = req.headers.get("x-push-cron-secret") ?? "";
+      if (!(cronSecret && given === cronSecret) && !isServiceRoleRequest(req, serviceKey)) {
+        return new Response(JSON.stringify({ error: "forbidden" }), { status: 403, headers: { ...cors, "Content-Type": "application/json" } });
+      }
+      const adminSupabase = createClient(Deno.env.get("SUPABASE_URL") ?? "", serviceKey);
+      const ids = (Array.isArray(body.reading_ids) ? body.reading_ids : [body.reading_id]).map(String).filter(Boolean).slice(0, 3);
+      const result = body.action === "v7_life_guide_remove"
+        ? await removeLifeGuide(adminSupabase, ids[0] ?? "")
+        : await writeLifeGuide(adminSupabase, ids, { dryRun: body.dry_run !== false, now: typeof body.now === "string" ? body.now : undefined });
+      console.log("[v7_guide]", body.action, ids.map((x: string) => x.slice(0, 8)).join(","), JSON.stringify({ ok: result.ok, error: (result as { error?: string }).error }));
+      return new Response(JSON.stringify(result), { headers: { ...cors, "Content-Type": "application/json" } });
+    }
     if (body.action === "v7_life_pro" || body.action === "v7_life_pro_remove") {
       // MUH-16 Life map Pro: admin-only; owner allowlist inside. One shared plan call for all reading ids (one per language).
       const cronSecret = Deno.env.get("PUSH_CRON_SECRET") ?? "";

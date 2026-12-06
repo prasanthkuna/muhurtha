@@ -60,11 +60,11 @@ type Eng = {
   chs: Ch[]; lords: Record<number, Planet>; func: Record<string, number>; role: Record<string, string>;
 };
 const sgn = (s: string | null | undefined) => Math.max(0, SIGNS.indexOf(String(s ?? "").toLowerCase()));
-const mi = (t: number) => { const d = new Date(t + 5.5 * 3600000); return (d.getUTCFullYear() - SLOW_FROM) * 12 + d.getUTCMonth(); };
+export const mi = (t: number) => { const d = new Date(t + 5.5 * 3600000); return (d.getUTCFullYear() - SLOW_FROM) * 12 + d.getUTCMonth(); };
 const miTime = (m: number) => Date.UTC(SLOW_FROM + Math.floor(m / 12), m % 12, 15);
 const slowAt = (tbl: string, m: number) => parseInt(tbl[Math.max(0, Math.min(tbl.length - 1, m))], 12);
-const juAt = (m: number) => slowAt(SLOW_JU, m);
-const saAt = (m: number) => slowAt(SLOW_SA, m);
+export const juAt = (m: number) => slowAt(SLOW_JU, m);
+export const saAt = (m: number) => slowAt(SLOW_SA, m);
 const juTouch = (s: number, t: number) => [0, 4, 6, 8].some((k) => (s + k) % 12 === t);
 const saTouch = (s: number, t: number) => [0, 2, 6, 9].some((k) => (s + k) % 12 === t);
 const ASPECTS: Record<string, number[]> = { Mars: [4, 7, 8], Jupiter: [5, 7, 9], Saturn: [3, 7, 10] };
@@ -115,7 +115,7 @@ function link(E: Eng, p: Planet, H: number, depth = 0): number {
   return Math.min(3, s);
 }
 function relCost(E: Eng, a: Planet, b: Planet) { return [6, 8, 12].includes(nthFrom(E.house[a] ?? 1, E.house[b] ?? 1)); }
-function toneOf(E: Eng, outer: Planet, inner: Planet): Tone {
+export function toneOf(E: Eng, outer: Planet, inner: Planet): Tone {
   const t = (E.func[inner] ?? 0) + (relCost(E, outer, inner) ? -1.5 : 0.5);
   return t > 0.6 ? "support" : t < -0.4 ? "cost" : "mixed";
 }

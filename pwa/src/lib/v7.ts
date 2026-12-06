@@ -23,6 +23,24 @@ export type V7LifePro = {
   slices: { id: string; start_iso: string; end_iso: string; tense: string; tone: V7ProTone; title: string; text: string; why: string[] }[];
   tracks: { id: string; name: string; windows: { start_iso: string; end_iso: string; strength: number }[]; now: boolean; text: string; why: string[] }[];
 };
+/** MUH-16 Life map Vedic Guide (content.v7.life.guide): Mahadasha flow from code, words from the model. */
+export type V7GuideAd = {
+  id: string; planet: string; start_iso: string; end_iso: string; tense: string; detail: boolean; tone: V7ProTone;
+  good_at: string; nature: string; rules: string[]; sits: string; relation: string;
+  window: { month_iso: string; area: string; kind: string } | null;
+  title: string; story: string; tip: string; suggestion?: string;
+  slices?: { id: string; planet: string; start_iso: string; end_iso: string; tense: string; tone: V7ProTone; relation: string; title: string; line: string }[];
+};
+export type V7GuideMd = {
+  id: string; planet: string; start_iso: string; end_iso: string; age_from: number; age_to: number; tense: string;
+  section: "early" | "recent" | "current" | "next" | "later"; tone: V7ProTone;
+  good_at: string; nature: string; rules: string[]; sits: string; dignity: string; moon: string; title: string; gist: string; ads: V7GuideAd[];
+};
+export type V7LifeGuide = {
+  version: string; locale: string; at: string; now_iso: string; age_now: number; lagna: string; moon_sign: string;
+  star: { name: string; lord: string } | null; walk: { jupiter: string; saturn: string };
+  areas: { name: string; vedic: string }[]; mds: V7GuideMd[];
+};
 export type V7View = {
   version: string;
   locale: "en" | "te" | "hi";
@@ -33,7 +51,7 @@ export type V7View = {
     forces: V7Force[]; gift: V7Line; trap: V7Line & { fix: string }; share: V7Line;
     topics: V7Topic[]; top: string[]; lucky: V7Lucky;
   };
-  life?: { pro?: V7LifePro; chapters: V7Chapter[]; moves: V7Topic[]; current_chapter_id: number | null; stages?: { key: string; label: string; age_from: number; age_to: number; chapter_ids: number[] }[] };
+  life?: { guide?: V7LifeGuide; pro?: V7LifePro; chapters: V7Chapter[]; moves: V7Topic[]; current_chapter_id: number | null; stages?: { key: string; label: string; age_from: number; age_to: number; chapter_ids: number[] }[] };
   today?: { days: V7Day[]; period: V7Line; weeks?: V7Line[] };
   calendar?: { days: { date: string; house: number; from_moon: number }[]; purposes: Record<string, { icon: string; label: string }>; months: { key: string; text: string; runs?: { house: number; from: number; to: number }[] }[] };
   bond?: { headline: V7Line; needs: V7Line; click: (V7Line & { label: string })[]; rub: V7Line & { label: string; fix: string } };
