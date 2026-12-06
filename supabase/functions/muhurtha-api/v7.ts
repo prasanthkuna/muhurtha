@@ -182,7 +182,7 @@ function withIdEnum(schema: unknown, ids: string[]): unknown {
   return out;
 }
 const HARD = new Set(["jargon", "number", "wrong_script", "english_in_telugu", "basis", "missing"]);
-export async function call(ctx: Ctx, sys: string, user: string, name: string, schema: Record<string, unknown>, maxOut: number, flagsOf: (x: Record<string, unknown>) => Flag[], effort: "low" | "medium" = "low"): Promise<{ out: Record<string, unknown> | null; flags: Flag[] }> {
+export async function call(ctx: Ctx, sys: string, user: string, name: string, schema: Record<string, unknown>, maxOut: number, flagsOf: (x: Record<string, unknown>) => Flag[], effort: "low" | "medium" = "low", raw = false): Promise<{ out: Record<string, unknown> | null; flags: Flag[] }> {
   const sch = withIdEnum(schema, ctx.ids) as Record<string, unknown>;
   // One call. A second attempt happens only when the provider errors or cuts the answer off (not for quality).
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -196,10 +196,11 @@ export async function call(ctx: Ctx, sys: string, user: string, name: string, sc
     const cost = costUsd(model, r?.usage ?? null);
     ctx.tot.cost += cost; ctx.tot.calls += 1;
     let out: Record<string, unknown> | null = null;
-    if (r?.status === "completed" && r.output_text) { try { out = cleanDeep(JSON.parse(r.output_text), ctx.L) as Record<string, unknown>; } catch { out = null; } }
+    if (r?.status === "completed" && r.output_text) { try { const j = JSON.parse(r.output_text); out = (raw ? j : cleanDeep(j, ctx.L)) as Record<string, unknown>; } catch { out = null; } }
     const callMs = Date.now() - t0;
     const rawFlags = out ? flagsOf(out).length : 0;
-    if (out) out = await scriptGuard(ctx, out, name);
+    // raw (t172u): the Life guide shows model text exactly as written: no digit strip, no rewrite pass.
+    if (out && !raw) out = await scriptGuard(ctx, out, name);
     const flags = out ? flagsOf(out) : [];
     if (ctx.admin) {
       await ctx.admin.from("llm_calls").insert({
