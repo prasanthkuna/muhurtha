@@ -20,7 +20,7 @@ export const V7_PROFILES = new Set(["d03368e2-0e1a-4587-a540-0bc26c697893", "087
 export const v7Allowed = (profileId: string | null | undefined) => !!profileId && V7_PROFILES.has(profileId);
 
 type Line = { text: string; basis: string[]; why?: string[] };
-type Flag = { at: string; reason: string; hit?: string };
+export type Flag = { at: string; reason: string; hit?: string };
 const TOPIC_IDS = TOPICS.map((t) => t.id);
 const words = (t: string) => (t ?? "").trim().split(/\s+/).filter(Boolean).length;
 const sentences = (t: string) => (t ?? "").trim().split(/(?<=[.!?।])\s+/).filter(Boolean);
@@ -48,7 +48,7 @@ export function fkGrade(t: string): number {
 // Only fully naturalised loans are fine in Telugu (ఫోన్, టైమ్).
 const TE_OK_LOANS = /(ఫోన్|టైమ్|టైం)/g;
 type Kind = "two" | "one" | "head" | "para";
-function checkLine(out: Flag[], at: string, text: string | undefined, L: ReadingLocale, maxW: number, kind: Kind = "two") {
+export function checkLine(out: Flag[], at: string, text: string | undefined, L: ReadingLocale, maxW: number, kind: Kind = "two") {
   const t = String(text ?? "").trim();
   if (!t) { out.push({ at, reason: "missing" }); return; }
   const j = decodeJargon(t, L);
@@ -74,7 +74,7 @@ function checkLine(out: Flag[], at: string, text: string | undefined, L: Reading
   if (long) out.push({ at, reason: "long_sentence", hit: String(words(long)) });
   if (L === "en" && words(t) >= 8 && fkGrade(t) > 8) out.push({ at, reason: "hard_words", hit: fkGrade(t).toFixed(1) });
 }
-const BLOCKING = new Set(["missing", "jargon", "number", "wrong_script", "english_in_telugu", "bookish", "register", "not_full_sentence", "basis", "count", "cross_repeat", "repeat_heavy", "semicolon", "sentence_count", "long_sentence", "hard_words"]);
+export const BLOCKING = new Set(["missing", "jargon", "number", "wrong_script", "english_in_telugu", "bookish", "register", "not_full_sentence", "basis", "count", "cross_repeat", "repeat_heavy", "semicolon", "sentence_count", "long_sentence", "hard_words"]);
 const _badness = (fs: Flag[]) => fs.reduce((s, f) => s + (BLOCKING.has(f.reason) ? 10 : 1), 0);
 
 // ---------------------------------------------------------------- basis rules
@@ -89,7 +89,7 @@ const lagnaLordOf = (c: Cards) => {
 };
 
 // ---------------------------------------------------------------- prompts
-const V7_LANG: Record<ReadingLocale, string> = {
+export const V7_LANG: Record<ReadingLocale, string> = {
   en: "LANGUAGE: English, warm and casual, like a close friend over tea. Plain grade-6 words, contractions fine.",
   te: "LANGUAGE: Telugu script only. Easy, natural Hyderabad Telugu, the way a friend talks. Always మీరు with polite spoken endings (-ండి, ఉంటారు, చేసేస్తారు, అనిపిస్తుంది). Never నువ్వు, రా or రేయ్. No bookish words (కలదు, యొక్క, మరియు, తద్వారా, వ్యక్తి, ప్రణాళిక, విశ్వాసం, ఆందోళన, తెలియజేయ, కేటాయించ, శ్రద్ధగా). Every single word is written in Telugu letters; the only English loans allowed are ఫోన్ and టైమ్. Say టైమ్ పెట్టండి, not సమయం కేటాయించండి; say చెప్పండి, not తెలియజేయండి; say జాగ్రత్తగా, not శ్రద్ధగా; say గుంపు, not వలయం. Never write దశ; say ఈ ఏళ్లు or ఈ కాలం. Do not force slang; కదా or అంతే only where natural. Say వాళ్లు for other people; in Telugu never write గురువు (say పెద్దలు).",
   hi: "LANGUAGE: natural spoken Hindi (देवनागरी), warm, casual and respectful (आप). Everyday words, no English sentences.",
@@ -131,7 +131,7 @@ function factsList(c: Cards): string {
 }
 
 // ---------------------------------------------------------------- parts
-type Ctx = { admin: SupabaseClient | null; profileId: string; readingId: string; L: ReadingLocale; tot: { cost: number; calls: number }; ids: string[] };
+export type Ctx = { admin: SupabaseClient | null; profileId: string; readingId: string; L: ReadingLocale; tot: { cost: number; calls: number }; ids: string[] };
 const NO_CLEAN = new Set(["basis", "topic_id", "planet", "house", "variant", "chapter_id"]);
 /** Free code-side cleanup (t148u): trim, semicolons to a sentence break, stray digits out. Never re-asks the model. */
 const TE_SWAP: [RegExp, string][] = [
@@ -143,6 +143,7 @@ const TE_SWAP: [RegExp, string][] = [
   [/కేటాయించ/g, "టైమ్ పెట్ట"],
   [/శ్రద్ధగా/g, "జాగ్రత్తగా"],
   [/వలయం/g, "గుంపు"],
+  [/కెరీర్/g, "పని"],
 ];
 const TE_FINITE = /^(.*? (?:ఉంటుంది|వస్తుంది|ఉంది|ఉంటారు|వస్తారు|చేస్తారు|చేస్తుంది|అనిపిస్తుంది|తెస్తాయి|వస్తాయి|ఉంటాయి|చేసేస్తారు|పెడతారు|ఇస్తుంది|ఇస్తారు|చూస్తారు|అవుతుంది|అవుతారు)[.!]?) +(.+)$/;
 export function cleanText(t: string, L: ReadingLocale): string {
@@ -181,7 +182,7 @@ function withIdEnum(schema: unknown, ids: string[]): unknown {
   return out;
 }
 const HARD = new Set(["jargon", "number", "wrong_script", "english_in_telugu", "basis", "missing"]);
-async function call(ctx: Ctx, sys: string, user: string, name: string, schema: Record<string, unknown>, maxOut: number, flagsOf: (x: Record<string, unknown>) => Flag[]): Promise<{ out: Record<string, unknown> | null; flags: Flag[] }> {
+export async function call(ctx: Ctx, sys: string, user: string, name: string, schema: Record<string, unknown>, maxOut: number, flagsOf: (x: Record<string, unknown>) => Flag[], effort: "low" | "medium" = "low"): Promise<{ out: Record<string, unknown> | null; flags: Flag[] }> {
   const sch = withIdEnum(schema, ctx.ids) as Record<string, unknown>;
   // One call. A second attempt happens only when the provider errors or cuts the answer off (not for quality).
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -189,7 +190,7 @@ async function call(ctx: Ctx, sys: string, user: string, name: string, schema: R
     let r: ResponseObject | null = null;
     let err = "";
     try {
-      r = await createResponse({ system: sys, user, schemaName: name, schema: sch, maxOutputTokens: maxOut, reasoningEffort: "low", background: false, timeoutMs: 150_000, promptCacheKey: `v7:${ctx.L}`, metadata: { reading_id: ctx.readingId, purpose: "v7", part: name } });
+      r = await createResponse({ system: sys, user, schemaName: name, schema: sch, maxOutputTokens: maxOut, reasoningEffort: effort, background: false, timeoutMs: 150_000, promptCacheKey: `v7:${ctx.L}`, metadata: { reading_id: ctx.readingId, purpose: "v7", part: name } });
     } catch (e) { err = e instanceof Error ? e.message : String(e); }
     const model = r?.model ?? readingModel();
     const cost = costUsd(model, r?.usage ?? null);

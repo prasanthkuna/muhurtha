@@ -59,7 +59,7 @@ function Row({ ch, locale, dim = false }: { ch: V7Chapter; locale: string; dim?:
       data-testid={`v7-chapter-row-${ch.chapter_id}`}
       className={cn("flex gap-3 rounded-2xl border px-4 py-3 transition-colors", cur ? "border-gold-accent bg-gold-wash/30" : "border-line bg-paper", dim ? "opacity-80" : "")}
     >
-      <IconMedallion kind="force" id={ch.ad ?? ch.md ?? ""} size="md" active={cur} className="mt-0.5" />
+      <IconMedallion kind="force" id={ch.ad || ch.md || ""} size="md" active={cur} className="mt-0.5" />
       <div className="min-w-0 flex-1">
         <p className="text-[12px] font-semibold text-ink-tertiary">
           {cur ? <span className="mr-1.5 rounded-full bg-gold-accent px-1.5 py-0.5 text-[11px] text-paper">{c("now")}</span> : null}
@@ -81,12 +81,12 @@ function StageRow({ label, chs, locale }: { label: string; chs: V7Chapter[]; loc
     <div className="rounded-2xl border border-line bg-paper" data-testid="v7-stage-row">
       <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-center gap-3 px-4 py-3 text-left">
         <span className="flex -space-x-2">
-          {chs.slice(0, 3).map((x) => <IconMedallion key={x.chapter_id} kind="force" id={x.ad ?? x.md ?? ""} size="xs" className="bg-paper" />)}
+          {chs.slice(0, 3).map((x) => <IconMedallion key={x.chapter_id} kind="force" id={x.ad || x.md || ""} size="xs" className="bg-paper" />)}
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-[12px] font-semibold text-ink-tertiary">{c("age")} {a.age_from}–{b.age_to} · {fillN(c("chaptersN"), chs.length)}</span>
           <span className="block font-serif text-[17px] text-ink">{label}</span>
-          <span className="block truncate text-[13px] text-ink-secondary">{chs.map((x) => x.title).join(" · ")}</span>
+          <span className="block text-[13px] leading-snug text-ink-secondary">{chs.map((x) => x.title).join(" · ")}</span>
         </span>
         <ChevronRight className={cn("h-4 w-4 shrink-0 text-gold-text transition-transform", open ? "rotate-90" : "")} aria-hidden />
       </button>
@@ -114,7 +114,7 @@ export function LifeV7({ v, header }: { v: V7View; header?: React.ReactNode }) {
       {cur ? (
         <Link href={v7ChapterHref(cur.chapter_id)} className="relative block overflow-hidden rounded-2xl border border-gold-accent/40 bg-gradient-to-br from-paper via-paper to-gold-wash/40 px-5 py-5" data-testid="v7-now">
           <div className="flex items-center gap-3">
-            <IconMedallion kind="force" id={cur.ad ?? cur.md ?? ""} size="lg" active />
+            <IconMedallion kind="force" id={cur.ad || cur.md || ""} size="lg" active />
             <div className="min-w-0">
               <p className={label}>{c("chapter")}</p>
               <p className="text-[12px] font-semibold text-ink-tertiary">{ages(cur) ? `${c("age")} ${ages(cur)} · ` : ""}{span(cur, locale)}</p>
@@ -140,7 +140,6 @@ export function LifeV7({ v, header }: { v: V7View; header?: React.ReactNode }) {
           return xs.length ? <StageRow key={s.key} label={s.label} chs={xs} locale={locale} /> : null;
         })}
         {pastDetail.map((x) => <Row key={x.chapter_id} ch={x} locale={locale} dim />)}
-        {cur ? <Row ch={cur} locale={locale} /> : null}
         {future.length ? <p className={`${label} pt-3`}>{c("future")}</p> : null}
         {future.map((x) => <Row key={x.chapter_id} ch={x} locale={locale} />)}
       </section>
@@ -170,7 +169,7 @@ export function ChapterSheetV7({ v, id, backHref = "/life" }: { v: V7View; id: n
         <Link href={backHref} className="inline-flex items-center gap-1 text-sm font-semibold text-gold-text"><ChevronLeft className="h-4 w-4" aria-hidden />{c("lifeBack")}</Link>
         <section className={cn("rounded-2xl border px-5 py-5", cur ? "border-gold-accent/50 bg-gradient-to-br from-paper via-paper to-gold-wash/40" : "border-line bg-paper")}>
           <div className="flex items-center gap-3">
-            <IconMedallion kind="force" id={ch.ad ?? ch.md ?? ""} size="lg" active={cur} />
+            <IconMedallion kind="force" id={ch.ad || ch.md || ""} size="lg" active={cur} />
             <div className="min-w-0">
               <p className={label}>{cur ? c("chapter") : past ? c("past") : c("future")}</p>
               <p className="text-[12px] font-semibold text-ink-tertiary">{ages(ch) ? `${c("age")} ${ages(ch)} · ` : ""}{span(ch, locale)}</p>
@@ -226,7 +225,7 @@ export function ChapterSheetV7({ v, id, backHref = "/life" }: { v: V7View; id: n
         {cur ? <LifeMovesV7 v={v} /> : null}
         {next ? (
           <Link href={v7ChapterHref(next.chapter_id)} className="flex items-center gap-3 rounded-2xl border border-dashed border-line bg-paper px-4 py-3" data-testid="v7-sheet-next">
-            <IconMedallion kind="force" id={next.ad ?? next.md ?? ""} size="sm" />
+            <IconMedallion kind="force" id={next.ad || next.md || ""} size="sm" />
             <span className="min-w-0 flex-1">
               <span className="block text-[12px] font-semibold text-ink-tertiary">{c("nextCh")}{ages(next) ? ` · ${c("age")} ${ages(next)}` : ""}</span>
               <span className="block text-[15px] font-medium text-ink">{next.title}</span>

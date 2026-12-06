@@ -12,6 +12,17 @@ export type V7Chapter = {
   chapter_id: number; title?: string; text: string; basis: string[]; why?: string[]; tense?: string; kind?: string;
   age_from?: number; age_to?: number; start_iso?: string; end_iso?: string; md?: string; ad?: string; topics?: string[]; sheet?: V7Sheet;
 };
+export type V7ProTone = "support" | "cost" | "mixed";
+/** MUH-16 Life map Pro (content.v7.life.pro): code-made dates and tones, model-written words. */
+export type V7LifePro = {
+  version: string; locale: string; at: string; now_iso: string;
+  arc: { id: string; start_iso: string; end_iso: string; tone: V7ProTone; title: string }[];
+  phases: { id: string; chapter_id: number; start_iso: string; end_iso: string; tense: string; tone: V7ProTone; areas: string[]; area_names: string[]; title: string; text: string; more: string; why: string[] }[];
+  turning_points: { id: string; kind: "past" | "next"; area: string; area_name: string; from_iso: string; to_iso: string; peak_iso: string; title: string; text: string; tip: string; why: string[] }[];
+  now: { chapter_id: number; start_iso: string; end_iso: string; title: string; text: string } | null;
+  slices: { id: string; start_iso: string; end_iso: string; tense: string; tone: V7ProTone; title: string; text: string; why: string[] }[];
+  tracks: { id: string; name: string; windows: { start_iso: string; end_iso: string; strength: number }[]; now: boolean; text: string; why: string[] }[];
+};
 export type V7View = {
   version: string;
   locale: "en" | "te" | "hi";
@@ -22,7 +33,7 @@ export type V7View = {
     forces: V7Force[]; gift: V7Line; trap: V7Line & { fix: string }; share: V7Line;
     topics: V7Topic[]; top: string[]; lucky: V7Lucky;
   };
-  life?: { chapters: V7Chapter[]; moves: V7Topic[]; current_chapter_id: number | null; stages?: { key: string; label: string; age_from: number; age_to: number; chapter_ids: number[] }[] };
+  life?: { pro?: V7LifePro; chapters: V7Chapter[]; moves: V7Topic[]; current_chapter_id: number | null; stages?: { key: string; label: string; age_from: number; age_to: number; chapter_ids: number[] }[] };
   today?: { days: V7Day[]; period: V7Line; weeks?: V7Line[] };
   calendar?: { days: { date: string; house: number; from_moon: number }[]; purposes: Record<string, { icon: string; label: string }>; months: { key: string; text: string; runs?: { house: number; from: number; to: number }[] }[] };
   bond?: { headline: V7Line; needs: V7Line; click: (V7Line & { label: string })[]; rub: V7Line & { label: string; fix: string } };
