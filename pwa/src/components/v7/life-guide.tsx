@@ -6,64 +6,59 @@ import { PageHeader } from "@/components/editorial/page-header";
 import { cn } from "@/components/ui/cn";
 import { useLocale } from "@/context/locale-context";
 import { grahaName, grahaSymbol } from "@/design-system/graha";
-import type { V7GuideAd, V7GuideMd, V7GuideSky, V7LifeGuide, V7ProTone } from "@/lib/v7";
+import type { V7GAd, V7GMd, V7GSky, V7Guide4, V7ProTone } from "@/lib/v7";
 import { IconMedallion } from "./icons";
 import { useV7Label, v7Tile } from "./why";
 
+/** MUH-16 Life map guide4: timeline → now → your planets (once) → yogas → main phases with sub-phases. All facts come from the shared Vedic engine. */
 type L = "en" | "te" | "hi";
 const COPY: Record<"en" | "te", Record<string, string>> = {
   en: {
-    eyebrow: "Your life map", title: "Your life, phase by phase",
-    how: "How to read this", md: "Mahadasha", ad: "Antardasha", pd: "Pratyantar",
-    howText: "A Mahadasha (main phase) is a long stretch of years run by one planet. Inside it, each Antardasha (sub-phase) is run by another planet that adds its own colour for months to a few years.",
-    howMore: "The Mahadasha sets the big theme; the Antardasha decides what shows up day to day. Each planet is good at certain things and, for your chart, looks after certain life areas (bhavas).",
-    areas: "The twelve life areas (bhavas)", star: "Your birth star {s} is ruled by {p}, so your life began in the {p} Mahadasha.",
-    rising: "Rising sign (Lagna): {l} · Moon sign: {m}", now: "Now", nowCard: "Where you are now", left: "about {n} months left in this sub-phase",
-    early: "Early years", earlyHint: "Ages {a}–{b} · tap to open", gist: "How this phase runs", goodAt: "What {p} is good at",
-    rules: "For your chart it rules", sits: "Where it sits", nature: "For your chart", moon: "With your Moon (birth star)",
-    subs: "Sub-phases (Antardasha)", brings: "What {p} brings", relation: "With the main planet", window: "Key window",
-    windowText: "Around {d}, Jupiter and Saturn together touch your {a}.", tip: "Tip", suggest: "A gentle suggestion",
-    slices: "Smaller slices now (Pratyantar)", walk: "Planets walking over your Moon sign now", ages: "Ages {a}–{b}",
-    past: "Past", future: "Ahead", noArea: "No area of its own (a shadow planet).",
-    support: "Flows well", mixed: "Mixed", cost: "Takes effort", later: "Later life",
-    oneLine: "{p} in one line", job: "Its job in your chart", placed: "How it's placed for you", verdict: "So, this phase for you",
-    sky: "Big sky events in this phase", fallsIn: "Falls in: {p} sub-phase", subJob: "Its job in your chart", along: "How it gets along with {p}", subSky: "Sky event in this sub-phase",
+    eyebrow: "Your life map", title: "Your life, phase by phase", how: "How to read this",
+    howText: "Each main phase (Mahadasha) is a run of years led by one planet. Inside it, sub-phases (Antardasha) led by other planets add their own colour for months to a few years.",
+    chart: "Rising sign (Lagna): {l} · Moon sign: {m} · Birth star: {s}", ak: "Soul planet (Atmakaraka): {p}",
+    timeline: "Your main phases", now: "Now", nowCard: "Where you are now", left: "about {n} months left in this sub-phase",
+    planets: "Your planets", planetsHint: "Tap a planet to see its role in your chart", job: "Its job in your chart", nature: "For your chart",
+    yogas: "Special combinations (yogas)", career: "Career chart (D10)", md: "Main phase", ad: "sub-phase", slices: "Smaller slices now (Pratyantar)",
+    early: "Early years", earlyHint: "Ages {a} · tap to open", past: "Past", future: "Ahead", ages: "Ages {a}",
+    opening: "Opening", turning: "Turning point", ending: "Ending", subs: "Sub-phases (Antardasha)", along: "How it works with {p}",
+    sky: "Sky event", tip: "Tip", suggest: "A gentle suggestion", support: "Flows well", mixed: "Mixed", cost: "Takes effort", weak: "",
   },
   te: {
-    eyebrow: "మీ జీవిత పటం", title: "దశల వారీగా మీ జీవితం",
-    how: "ఇది ఎలా చదవాలి", md: "మహాదశ", ad: "అంతర్దశ", pd: "ప్రత్యంతర దశ",
-    howText: "మహాదశ అంటే ఒక గ్రహం నడిపే పెద్ద కాలం. దాని లోపల ప్రతి అంతర్దశను ఇంకో గ్రహం కొన్ని నెలల నుంచి కొన్నేళ్ల వరకు నడుపుతుంది.",
-    howMore: "మహాదశ పెద్ద విషయం చెబుతుంది, అంతర్దశ రోజువారీగా ఏం జరుగుతుందో చెబుతుంది. ప్రతి గ్రహానికి కొన్ని బలాలు ఉంటాయి, మీ జాతకంలో కొన్ని భావాలను చూసుకుంటుంది.",
-    areas: "పన్నెండు భావాలు", star: "మీ జన్మ నక్షత్రం {s}, దానికి అధిపతి {p}. అందుకే మీ జీవితం {p} మహాదశతో మొదలైంది.",
-    rising: "లగ్నం: {l} · చంద్ర రాశి: {m}", now: "ఇప్పుడు", nowCard: "మీరు ఇప్పుడు ఇక్కడ", left: "ఈ అంతర్దశలో ఇంకా సుమారు {n} నెలలు",
-    early: "చిన్ననాటి సంవత్సరాలు", earlyHint: "వయసు {a}–{b} · తెరవడానికి నొక్కండి", gist: "ఈ దశ ఎలా సాగుతుంది", goodAt: "{p} బలం",
-    rules: "మీ జాతకంలో చూసుకునేవి", sits: "ఎక్కడ ఉంది", nature: "మీ జాతకానికి", moon: "మీ చంద్రుడితో (జన్మ నక్షత్రం)",
-    subs: "అంతర్దశలు", brings: "{p} తెచ్చేది", relation: "మహాదశ గ్రహంతో", window: "ముఖ్యమైన సమయం",
-    windowText: "{d} దగ్గర గురు, శని కలిసి మీ {a} వైపు తాకుతారు.", tip: "సూచన", suggest: "చిన్న సూచన",
-    slices: "ఇప్పటి చిన్న దశలు (ప్రత్యంతర)", walk: "ఇప్పుడు మీ చంద్ర రాశి మీద గ్రహ సంచారం", ages: "వయసు {a}–{b}",
-    past: "గతం", future: "ముందు", noArea: "దీనికి సొంత భావం లేదు (ఛాయా గ్రహం).",
-    support: "కలిసొస్తుంది", mixed: "మిశ్రమం", cost: "కష్టం అడుగుతుంది", later: "తర్వాతి జీవితం",
-    oneLine: "{p} ఒక్క మాటలో", job: "మీ జాతకంలో దీని పని", placed: "మీకు ఎలా ఉంది", verdict: "మీకు ఈ దశ ఎలా",
-    sky: "ఈ దశలో పెద్ద గ్రహ సంచారాలు", fallsIn: "{p} అంతర్దశలో", subJob: "మీ జాతకంలో దీని పని", along: "{p}తో ఎలా కలుస్తుంది", subSky: "ఈ అంతర్దశలో గ్రహ సంచారం",
+    eyebrow: "మీ జీవిత పటం", title: "దశల వారీగా మీ జీవితం", how: "ఇది ఎలా చదవాలి",
+    howText: "ప్రతి మహాదశ ఒక గ్రహం నడిపే కొన్నేళ్ల కాలం. దాని లోపల ఇతర గ్రహాల అంతర్దశలు కొన్ని నెలల నుంచి కొన్నేళ్ల వరకు తమ రంగును కలుపుతాయి.",
+    chart: "లగ్నం: {l} · చంద్ర రాశి: {m} · జన్మ నక్షత్రం: {s}", ak: "ఆత్మకారకుడు: {p}",
+    timeline: "మీ మహాదశలు", now: "ఇప్పుడు", nowCard: "మీరు ఇప్పుడు ఇక్కడ", left: "ఈ అంతర్దశలో ఇంకా సుమారు {n} నెలలు",
+    planets: "మీ గ్రహాలు", planetsHint: "మీ జాతకంలో దాని పాత్ర చూడటానికి గ్రహాన్ని నొక్కండి", job: "మీ జాతకంలో దీని పని", nature: "మీ జాతకానికి",
+    yogas: "ప్రత్యేక యోగాలు", career: "ఉద్యోగ చక్రం (దశాంశ)", md: "మహాదశ", ad: "అంతర్దశ", slices: "ఇప్పటి చిన్న దశలు (ప్రత్యంతర)",
+    early: "చిన్ననాటి సంవత్సరాలు", earlyHint: "వయసు {a} · తెరవడానికి నొక్కండి", past: "గతం", future: "ముందు", ages: "వయసు {a}",
+    opening: "మొదలు", turning: "మలుపు", ending: "ముగింపు", subs: "అంతర్దశలు", along: "{p}తో ఎలా కలుస్తుంది",
+    sky: "గ్రహ సంచారం", tip: "సూచన", suggest: "చిన్న సూచన", support: "కలిసొస్తుంది", mixed: "మిశ్రమం", cost: "కష్టం అడుగుతుంది", weak: "",
   },
 };
+const SIGN_TE: Record<string, string> = { Aries: "మేషం", Taurus: "వృషభం", Gemini: "మిథునం", Cancer: "కర్కాటకం", Leo: "సింహం", Virgo: "కన్య", Libra: "తుల", Scorpio: "వృశ్చికం", Sagittarius: "ధనుస్సు", Capricorn: "మకరం", Aquarius: "కుంభం", Pisces: "మీనం" };
+const NAK_TE: Record<string, string> = { Ashwini: "అశ్విని", Bharani: "భరణి", Krittika: "కృత్తిక", Rohini: "రోహిణి", Mrigashira: "మృగశిర", Ardra: "ఆరుద్ర", Punarvasu: "పునర్వసు", Pushya: "పుష్యమి", Ashlesha: "ఆశ్లేష", Magha: "మఖ", "Purva Phalguni": "పుబ్బ", "Uttara Phalguni": "ఉత్తర", Hasta: "హస్త", Chitra: "చిత్త", Swati: "స్వాతి", Vishakha: "విశాఖ", Anuradha: "అనూరాధ", Jyeshtha: "జ్యేష్ఠ", Mula: "మూల", "Purva Ashadha": "పూర్వాషాఢ", "Uttara Ashadha": "ఉత్తరాషాఢ", Shravana: "శ్రవణం", Dhanishta: "ధనిష్ఠ", Shatabhisha: "శతభిషం", "Purva Bhadrapada": "పూర్వాభాద్ర", "Uttara Bhadrapada": "ఉత్తరాభాద్ర", Revati: "రేవతి" };
+const ROW_TE: Record<string, string> = { Comfort: "రాశిలో సౌకర్యం", Star: "నక్షత్రం", "Inner strength": "లోపలి బలం (నవాంశ)", Notes: "గమనిక", "Looks at": "దృష్టి", "With your Moon": "మీ చంద్రుడితో", "Special combination": "ప్రత్యేక యోగం", "Soul planet": "ఆత్మకారకుడు" };
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ""));
 const TONE_CLS: Record<V7ProTone, string> = {
   support: "border-emerald-700/30 bg-emerald-50 text-emerald-800",
   mixed: "border-gold-accent/40 bg-gold-wash/40 text-gold-text",
   cost: "border-rose-700/25 bg-rose-50 text-rose-800",
 };
+const BAR_CLS: Record<V7ProTone, string> = { support: "bg-emerald-600/70", mixed: "bg-gold-accent/70", cost: "bg-rose-600/60" };
+type C = (k: string, v?: Record<string, string | number>) => string;
 
-function useG(g: V7LifeGuide) {
+function useG(g: V7Guide4) {
   useLocale();
   const lang = (g.locale === "te" ? "te" : "en") as "en" | "te";
-  const c = (k: string, v: Record<string, string | number> = {}) => fill(COPY[lang][k] ?? COPY.en[k] ?? k, v);
+  const c: C = (k, v = {}) => fill(COPY[lang][k] ?? COPY.en[k] ?? k, v);
   const pn = (p: string) => (lang === "en" ? p : grahaName(p, lang as L) || p);
   const mon = (iso: string) => new Date(iso).toLocaleDateString(lang === "te" ? "te-IN" : "en-IN", { month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
-  return { c, pn, mon };
+  const yr = (iso: string) => new Date(iso).getUTCFullYear();
+  return { c, pn, mon, yr };
 }
-
-function Tone({ t, c }: { t: V7ProTone; c: (k: string) => string }) {
+const sym = (p: string) => `${grahaSymbol(p)}\uFE0E`;
+function Tone({ t, c }: { t: V7ProTone; c: C }) {
   return <span className={cn("shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold", TONE_CLS[t])}>{c(t)}</span>;
 }
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
@@ -74,39 +69,113 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
     </div>
   );
 }
-function Chips({ xs }: { xs: string[] }) {
-  return <div className="mt-1 flex flex-wrap gap-1.5">{xs.map((x) => <span key={x} className="rounded-full border border-line bg-canvas px-2.5 py-1 text-[13px] text-ink">{x}</span>)}</div>;
-}
-function SkyList({ xs, c, pn }: { xs: V7GuideSky[]; c: (k: string, v?: Record<string, string | number>) => string; pn: (p: string) => string }) {
+function Sky({ xs, c }: { xs: V7GSky[]; c: C }) {
+  if (!xs.length) return null;
   return (
-    <ul className="mt-1 space-y-2">
-      {xs.map((x) => (
-        <li key={`${x.k}-${x.when}`} className="rounded-xl border border-line/70 bg-canvas px-3 py-2" data-testid={`guide-sky-${x.k}`}>
-          <p className="text-[12px] font-semibold text-ink-tertiary">{x.when}</p>
-          <p className="text-[14px] font-semibold leading-snug text-ink">{x.event}</p>
-          <p className="mt-0.5 text-[13px] leading-relaxed text-ink-secondary">{x.meaning}</p>
-          {x.falls_in ? <p className="mt-1 text-[12px] font-semibold text-gold-text">{c("fallsIn", { p: pn(x.falls_in) })}</p> : null}
-        </li>
-      ))}
-    </ul>
-  );
-}
-function Placed({ rows }: { rows: { k: string; v: string }[] }) {
-  return (
-    <dl className="mt-1 divide-y divide-line/70 rounded-xl border border-line/70" data-testid="guide-placed">
-      {rows.map((r) => (
-        <div key={r.k} className="grid grid-cols-[96px_1fr] gap-3 px-3 py-2">
-          <dt className="text-[12px] font-semibold text-ink-tertiary">{r.k}</dt>
-          <dd className="text-[13px] leading-relaxed text-ink">{r.v}</dd>
-        </div>
-      ))}
-    </dl>
+    <Fact label={c("sky")}>
+      <ul className="mt-1 space-y-2">
+        {xs.map((x) => (
+          <li key={`${x.k}-${x.start_iso}`} className="rounded-xl border border-line/70 bg-canvas px-3 py-2" data-testid={`guide-sky-${x.k}`}>
+            <p className="text-[12px] font-semibold text-ink-tertiary">{x.when}</p>
+            <p className="text-[14px] font-semibold leading-snug text-ink">{x.event}</p>
+            <p className="mt-0.5 text-[13px] leading-relaxed text-ink-secondary">{x.meaning}</p>
+            {x.grade ? <p className="mt-1 text-[12px] leading-relaxed text-gold-text">{x.grade}</p> : null}
+          </li>
+        ))}
+      </ul>
+    </Fact>
   );
 }
 const monthsLeft = (end: string, now: string) => Math.max(0, Math.round((Date.parse(end) - Date.parse(now)) / (30.44 * 86400000)));
 const progress = (s: string, e: string, now: string) => Math.min(100, Math.max(0, ((Date.parse(now) - Date.parse(s)) / (Date.parse(e) - Date.parse(s))) * 100));
 
-function AdRow({ a, g, mdPlanet }: { a: V7GuideAd; g: V7LifeGuide; mdPlanet: string }) {
+function Timeline({ g }: { g: V7Guide4 }) {
+  const { c, pn, yr } = useG(g);
+  const label = useV7Label();
+  const t = g.timeline;
+  if (!t.length) return null;
+  const s0 = Date.parse(t[0].start_iso), span = Date.parse(t[t.length - 1].end_iso) - s0;
+  const nowPct = ((Date.parse(g.now_iso) - s0) / span) * 100;
+  return (
+    <section className={v7Tile} data-testid="guide-timeline">
+      <p className={label}>{c("timeline")}</p>
+      <div className="relative mt-3">
+        <div className="flex h-9 overflow-hidden rounded-xl border border-line/70">
+          {t.map((x) => (
+            <div key={x.start_iso} title={pn(x.planet)} style={{ width: `${((Date.parse(x.end_iso) - Date.parse(x.start_iso)) / span) * 100}%` }}
+              className={cn("flex items-center justify-center border-r border-paper/70 text-[13px] font-semibold text-paper", BAR_CLS[x.tone], x.current ? "ring-2 ring-inset ring-ink/60" : "")}>
+              <span aria-hidden>{sym(x.planet)}</span>
+            </div>
+          ))}
+        </div>
+        {nowPct > 0 && nowPct < 100 ? <div className="absolute -bottom-1 top-0 w-0.5 bg-ink" style={{ left: `${nowPct}%` }} aria-label={c("now")} /> : null}
+      </div>
+      <div className="mt-1.5 flex justify-between text-[11px] font-semibold text-ink-tertiary"><span>{yr(t[0].start_iso)}</span><span>{yr(t[t.length - 1].end_iso)}</span></div>
+    </section>
+  );
+}
+
+function Planets({ g }: { g: V7Guide4 }) {
+  const { c, pn } = useG(g);
+  const label = useV7Label();
+  const [sel, setSel] = useState<string | null>(null);
+  const p = g.planets.find((x) => x.planet === sel);
+  return (
+    <section className={v7Tile} data-testid="guide-planets">
+      <p className={label}>{c("planets")}</p>
+      <p className="mt-1 text-[13px] text-ink-tertiary">{c("planetsHint")}</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {g.planets.map((x) => (
+          <button key={x.planet} type="button" onClick={() => setSel(sel === x.planet ? null : x.planet)} aria-pressed={sel === x.planet}
+            className={cn("flex flex-col items-center gap-1 rounded-xl border px-2 py-1.5", sel === x.planet ? "border-gold-accent bg-gold-wash/30" : "border-line/70")} data-testid={`guide-planet-${x.planet}`}>
+            <IconMedallion kind="force" id={x.planet} size="sm" active={sel === x.planet} />
+            <span className="text-[11px] font-semibold text-ink">{pn(x.planet)}</span>
+          </button>
+        ))}
+      </div>
+      {p ? (
+        <div className="mt-3 border-t border-line/70 pt-2" data-testid="guide-planet-open">
+          <p className="font-serif text-[18px] text-ink"><span aria-hidden className="mr-1">{sym(p.planet)}</span>{pn(p.planet)}</p>
+          <p className="mt-1 text-[14px] leading-relaxed text-ink-secondary">{p.one_line}</p>
+          {p.gist ? <p className="mt-2 text-[15px] leading-relaxed text-ink">{p.gist}</p> : null}
+          <Fact label={c("job")}>{p.job}</Fact>
+          <Fact label={c("nature")}>{p.nature}</Fact>
+          <dl className="mt-1 divide-y divide-line/70 rounded-xl border border-line/70">
+            {p.rows.map((r) => (
+              <div key={r.k} className="grid grid-cols-[104px_1fr] gap-3 px-3 py-2">
+                <dt className="text-[12px] font-semibold text-ink-tertiary">{g.locale === "te" ? (ROW_TE[r.k] ?? r.k) : r.k}</dt>
+                <dd className="text-[13px] leading-relaxed text-ink">{r.v}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function Yogas({ g }: { g: V7Guide4 }) {
+  const { c } = useG(g);
+  const label = useV7Label();
+  if (!g.yogas.length && !g.d10) return null;
+  return (
+    <section className={v7Tile} data-testid="guide-yogas">
+      <p className={label}>{c("yogas")}</p>
+      <ul className="mt-2 space-y-2">
+        {g.yogas.map((y) => (
+          <li key={y.key} className="rounded-xl border border-line/70 px-3 py-2">
+            <p className="text-[14px] font-semibold text-ink"><span aria-hidden className="mr-1">{y.planets.map(sym).join(" ")}</span>{y.name}</p>
+            <p className="mt-0.5 text-[13px] leading-relaxed text-ink-secondary">{y.gloss}</p>
+            <p className="mt-0.5 text-[12px] leading-relaxed text-ink-tertiary">{y.cond}{y.weak ? ` ${y.weak}` : ""}</p>
+          </li>
+        ))}
+      </ul>
+      {g.d10 ? <Fact label={c("career")}>{g.d10}</Fact> : null}
+    </section>
+  );
+}
+
+function AdRow({ a, g, md }: { a: V7GAd; g: V7Guide4; md: string }) {
   const { c, pn, mon } = useG(g);
   const cur = a.tense === "current";
   const [open, setOpen] = useState(cur);
@@ -117,12 +186,10 @@ function AdRow({ a, g, mdPlanet }: { a: V7GuideAd; g: V7LifeGuide; mdPlanet: str
         <span className="min-w-0 flex-1">
           <span className="block text-[12px] font-semibold text-ink-tertiary">
             {cur ? <span className="mr-1.5 rounded-full bg-gold-accent px-1.5 py-0.5 text-[11px] text-paper">{c("now")}</span> : null}
-            {mon(a.start_iso)} – {mon(a.end_iso)}
+            {mon(a.start_iso)} – {mon(a.end_iso)} · {pn(a.planet)} {c("ad")}
           </span>
-          <span className="mt-0.5 block text-[13px] font-semibold text-gold-text"><span aria-hidden className="mr-1">{`${grahaSymbol(a.planet)}\uFE0E`}</span>{pn(a.planet)} {c("ad")}</span>
           {a.title ? <span className="block font-serif text-[17px] leading-snug text-ink">{a.title}</span> : null}
           {!open && a.story ? <span className="mt-0.5 line-clamp-2 block text-[14px] leading-relaxed text-ink-secondary">{a.story}</span> : null}
-          {!open && !a.story ? <span className="mt-0.5 block text-[13px] leading-snug text-ink-secondary">{a.job ?? a.relation}</span> : null}
         </span>
         <span className="flex flex-col items-end gap-2">
           <Tone t={a.tone} c={c} />
@@ -138,24 +205,10 @@ function AdRow({ a, g, mdPlanet }: { a: V7GuideAd; g: V7LifeGuide; mdPlanet: str
               <p className="text-[14px] font-medium leading-relaxed text-ink">{a.suggestion}</p>
             </div>
           ) : null}
-          {a.tip && a.tense === "future" ? <Fact label={c("tip")}>{a.tip}</Fact> : null}
-          {a.job ? (
-            <>
-              <Fact label={c("subJob")}>{a.job}</Fact>
-              <Fact label={c("along", { p: pn(mdPlanet) })}>{a.along}</Fact>
-              {a.sky?.length ? <Fact label={c("subSky")}><SkyList xs={a.sky} c={c} pn={pn} /></Fact> : null}
-            </>
-          ) : (
-            <>
-              <Fact label={c("brings", { p: pn(a.planet) })}>{a.good_at}</Fact>
-              <Fact label={c("rules")}>{a.rules.length ? <Chips xs={a.rules} /> : c("noArea")}</Fact>
-              <Fact label={c("sits")}>{a.sits}</Fact>
-              <Fact label={c("nature")}>{a.nature}</Fact>
-              <Fact label={c("relation")}>{a.relation}</Fact>
-            </>
-          )}
-          {a.window ? <Fact label={c("window")}>{c("windowText", { d: mon(a.window.month_iso), a: a.window.area })}</Fact> : null}
-          {cur && a.slices?.length ? (
+          {a.tense === "future" && a.tip ? <Fact label={c("tip")}>{a.tip}</Fact> : null}
+          <Fact label={c("along", { p: pn(md) })}>{a.along}</Fact>
+          <Sky xs={a.sky} c={c} />
+          {cur && a.slices.length ? (
             <div className="pt-2">
               <p className="text-[12px] font-semibold text-gold-text">{c("slices")}</p>
               <ol className="mt-2 space-y-2">
@@ -173,11 +226,6 @@ function AdRow({ a, g, mdPlanet }: { a: V7GuideAd; g: V7LifeGuide; mdPlanet: str
                   </li>
                 ))}
               </ol>
-              <div className="mt-3 rounded-xl border border-line/70 px-3 py-2">
-                <p className="text-[12px] font-semibold text-gold-text">{c("walk")}</p>
-                <p className="mt-0.5 text-[13px] leading-relaxed text-ink-secondary">{g.walk.jupiter}</p>
-                <p className="mt-1 text-[13px] leading-relaxed text-ink-secondary">{g.walk.saturn}</p>
-              </div>
             </div>
           ) : null}
         </div>
@@ -186,7 +234,7 @@ function AdRow({ a, g, mdPlanet }: { a: V7GuideAd; g: V7LifeGuide; mdPlanet: str
   );
 }
 
-function MdCard({ m, g }: { m: V7GuideMd; g: V7LifeGuide }) {
+function MdCard({ m, g }: { m: V7GMd; g: V7Guide4 }) {
   const { c, pn, mon } = useG(g);
   const cur = m.section === "current";
   const [open, setOpen] = useState(cur);
@@ -195,10 +243,10 @@ function MdCard({ m, g }: { m: V7GuideMd; g: V7LifeGuide }) {
       <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-start gap-3 px-4 py-4 text-left" aria-expanded={open}>
         <IconMedallion kind="force" id={m.planet} size="lg" active={cur} />
         <span className="min-w-0 flex-1">
-          <span className="block text-[12px] font-semibold text-ink-tertiary">{c("ages", { a: m.age_from, b: m.age_to })} · {mon(m.start_iso)} – {mon(m.end_iso)}</span>
-          <span className="mt-0.5 block text-[14px] font-semibold text-gold-text"><span aria-hidden className="mr-1">{`${grahaSymbol(m.planet)}\uFE0E`}</span>{pn(m.planet)} {c("md")}</span>
+          <span className="block text-[12px] font-semibold text-ink-tertiary">{c("ages", { a: m.ages })} · {mon(m.start_iso)} – {mon(m.end_iso)}</span>
+          <span className="mt-0.5 block text-[14px] font-semibold text-gold-text"><span aria-hidden className="mr-1">{sym(m.planet)}</span>{pn(m.planet)} {c("md")}</span>
           {m.title ? <span className="block font-serif text-[21px] leading-tight text-ink">{m.title}</span> : null}
-          {!open && (m.verdict || m.gist) ? <span className="mt-1 line-clamp-2 block text-[14px] leading-relaxed text-ink-secondary">{m.verdict || m.gist}</span> : null}
+          {!open && m.gist ? <span className="mt-1 line-clamp-2 block text-[14px] leading-relaxed text-ink-secondary">{m.gist}</span> : null}
         </span>
         <span className="flex flex-col items-end gap-2">
           <Tone t={m.tone} c={c} />
@@ -207,42 +255,27 @@ function MdCard({ m, g }: { m: V7GuideMd; g: V7LifeGuide }) {
       </button>
       {open ? (
         <div className="border-t border-line/70 px-4 pb-4 pt-2">
-          {m.one_line ? (
-            <>
-              <Fact label={c("oneLine", { p: pn(m.planet) })}>{m.one_line}</Fact>
-              {m.job ? <Fact label={c("job")}>{m.job}</Fact> : null}
-              {m.placed?.length ? <Fact label={c("placed")}><Placed rows={m.placed} /></Fact> : null}
-              {m.verdict ? (
-                <Fact label={c("verdict")}>
-                  <span className="text-[15px]">{m.verdict}</span>
-                  {m.best_heavy ? <span className="mt-1.5 block text-[13px] leading-relaxed text-ink-secondary" data-testid="guide-best-heavy">{m.best_heavy}</span> : null}
-                </Fact>
-              ) : null}
-              {m.sky?.length ? <Fact label={c("sky")}><SkyList xs={m.sky} c={c} pn={pn} /></Fact> : null}
-            </>
-          ) : (
-            <>
-              {m.gist ? <Fact label={c("gist")}><span className="text-[15px]">{m.gist}</span></Fact> : null}
-              <Fact label={c("goodAt", { p: pn(m.planet) })}>{m.good_at}</Fact>
-              <Fact label={c("rules")}>{m.rules.length ? <Chips xs={m.rules} /> : c("noArea")}</Fact>
-              <Fact label={c("sits")}>{m.sits}{m.dignity ? `, ${m.dignity}` : ""}</Fact>
-              <Fact label={c("nature")}>{m.nature}</Fact>
-              <Fact label={c("moon")}>{m.moon}</Fact>
-            </>
-          )}
+          {m.gist ? <p className="pt-1 text-[15px] leading-relaxed text-ink">{m.gist}</p> : null}
+          {m.best_heavy ? <p className="mt-1.5 text-[13px] leading-relaxed text-ink-secondary" data-testid="guide-best-heavy">{m.best_heavy}</p> : null}
+          <ol className="mt-2 space-y-1">
+            {m.beats.filter((b) => b.text).map((b) => (
+              <li key={b.k} className="border-l-2 border-gold-accent/50 py-1 pl-3">
+                <p className="text-[12px] font-semibold text-gold-text">{c(b.k)} · {b.when}</p>
+                <p className="text-[14px] leading-relaxed text-ink">{b.text}</p>
+              </li>
+            ))}
+          </ol>
           <p className="pb-2 pt-3 text-[12px] font-semibold text-gold-text">{c("subs")}</p>
-          <ol className="space-y-2">{m.ads.map((a) => <AdRow key={a.id} a={a} g={g} mdPlanet={m.planet} />)}</ol>
+          <ol className="space-y-2">{m.ads.map((a) => <AdRow key={a.id} a={a} g={g} md={m.planet} />)}</ol>
         </div>
       ) : null}
     </section>
   );
 }
 
-/** MUH-16 Life map Vedic Guide: explainer → now → early years (folded) → each Mahadasha with its Antardashas. */
-export function LifeGuide({ g }: { g: V7LifeGuide }) {
+export function LifeGuide({ g }: { g: V7Guide4 }) {
   const { c, pn, mon } = useG(g);
   const label = useV7Label();
-  const [how, setHow] = useState(false);
   const [early, setEarly] = useState(false);
   const curMd = g.mds.find((m) => m.section === "current");
   const curAd = curMd?.ads.find((a) => a.tense === "current");
@@ -250,25 +283,15 @@ export function LifeGuide({ g }: { g: V7LifeGuide }) {
   const pastMds = g.mds.filter((m) => m.section === "recent");
   const futMds = g.mds.filter((m) => m.section === "next" || m.section === "later");
   return (
-    <div className="space-y-5" data-testid="life-loaded" data-life-version="guide">
+    <div className="space-y-5" data-testid="life-loaded" data-life-version="guide4">
       <PageHeader eyebrow={c("eyebrow")} title={c("title")} className="mb-0" />
       <section className={v7Tile} data-testid="guide-explainer">
         <p className={label}>{c("how")}</p>
         <p className="mt-2 text-[15px] leading-relaxed text-ink">{c("howText")}</p>
-        {g.star ? <p className="mt-2 text-[14px] leading-relaxed text-ink-secondary">{c("star", { s: g.star.name, p: pn(g.star.lord) })}</p> : null}
-        <p className="mt-1 text-[13px] text-ink-tertiary">{c("rising", { l: g.lagna, m: g.moon_sign })}</p>
-        <button type="button" onClick={() => setHow(!how)} className="mt-2 inline-flex items-center gap-1 text-[13px] font-semibold text-gold-text" aria-expanded={how}>
-          {c("areas")}<ChevronRight className={cn("h-3.5 w-3.5 transition-transform", how ? "rotate-90" : "")} aria-hidden />
-        </button>
-        {how ? (
-          <div className="mt-2">
-            <p className="text-[14px] leading-relaxed text-ink-secondary">{c("howMore")}</p>
-            <ul className="mt-2 grid grid-cols-1 gap-1">
-              {g.areas.map((a) => <li key={a.vedic} className="flex justify-between gap-3 border-b border-line/60 py-1 text-[13px]"><span className="text-ink">{a.name}</span><span className="text-ink-tertiary">{a.vedic}</span></li>)}
-            </ul>
-          </div>
-        ) : null}
+        <p className="mt-2 text-[13px] text-ink-tertiary">{g.locale === "te" ? c("chart", { l: SIGN_TE[g.lagna] ?? g.lagna, m: SIGN_TE[g.moon_sign] ?? g.moon_sign, s: NAK_TE[g.star] ?? g.star }) : c("chart", { l: g.lagna, m: g.moon_sign, s: g.star })}</p>
+        {g.atmakaraka ? <p className="mt-0.5 text-[13px] text-ink-tertiary">{c("ak", { p: pn(g.atmakaraka) })}</p> : null}
       </section>
+      <Timeline g={g} />
       {curMd && curAd ? (
         <a href="#current-chapter" className="block rounded-2xl border border-gold-accent/40 bg-gradient-to-br from-paper via-paper to-gold-wash/40 px-5 py-5" data-testid="guide-now">
           <div className="flex items-center gap-3">
@@ -286,6 +309,8 @@ export function LifeGuide({ g }: { g: V7LifeGuide }) {
           </div>
         </a>
       ) : null}
+      <Planets g={g} />
+      <Yogas g={g} />
       <div className="space-y-3" data-testid="guide-flow">
         {earlyMds.length ? (
           <section className="rounded-2xl border border-line bg-paper" data-testid="guide-early">
@@ -293,7 +318,7 @@ export function LifeGuide({ g }: { g: V7LifeGuide }) {
               <span className="flex -space-x-2">{earlyMds.map((m) => <IconMedallion key={m.id} kind="force" id={m.planet} size="sm" className="bg-paper" />)}</span>
               <span className="min-w-0 flex-1">
                 <span className="block font-serif text-[18px] text-ink">{c("early")}</span>
-                <span className="block text-[12px] font-semibold text-ink-tertiary">{c("earlyHint", { a: earlyMds[0].age_from, b: earlyMds[earlyMds.length - 1].age_to })} · {earlyMds.map((m) => `${pn(m.planet)} ${c("md")}`).join(" · ")}</span>
+                <span className="block text-[12px] font-semibold text-ink-tertiary">{c("earlyHint", { a: `${earlyMds[0].ages.split("–")[0]}–${earlyMds[earlyMds.length - 1].ages.split("–")[1] ?? ""}` })}</span>
               </span>
               <ChevronRight className={cn("h-4 w-4 shrink-0 text-gold-text transition-transform", early ? "rotate-90" : "")} aria-hidden />
             </button>
@@ -310,3 +335,4 @@ export function LifeGuide({ g }: { g: V7LifeGuide }) {
     </div>
   );
 }
+export const isGuide4 = (g: unknown): g is V7Guide4 => !!g && typeof g === "object" && (g as { version?: string }).version === "guide4" && Array.isArray((g as V7Guide4).mds) && (g as V7Guide4).mds.length > 0;

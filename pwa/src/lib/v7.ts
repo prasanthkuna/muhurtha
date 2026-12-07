@@ -13,38 +13,24 @@ export type V7Chapter = {
   age_from?: number; age_to?: number; start_iso?: string; end_iso?: string; md?: string; ad?: string; topics?: string[]; sheet?: V7Sheet;
 };
 export type V7ProTone = "support" | "cost" | "mixed";
-/** MUH-16 Life map Pro (content.v7.life.pro): code-made dates and tones, model-written words. */
-export type V7LifePro = {
-  version: string; locale: string; at: string; now_iso: string;
-  arc: { id: string; start_iso: string; end_iso: string; tone: V7ProTone; title: string }[];
-  phases: { id: string; chapter_id: number; start_iso: string; end_iso: string; tense: string; tone: V7ProTone; areas: string[]; area_names: string[]; title: string; text: string; more: string; why: string[] }[];
-  turning_points: { id: string; kind: "past" | "next"; area: string; area_name: string; from_iso: string; to_iso: string; peak_iso: string; title: string; text: string; tip: string; why: string[] }[];
-  now: { chapter_id: number; start_iso: string; end_iso: string; title: string; text: string } | null;
-  slices: { id: string; start_iso: string; end_iso: string; tense: string; tone: V7ProTone; title: string; text: string; why: string[] }[];
-  tracks: { id: string; name: string; windows: { start_iso: string; end_iso: string; strength: number }[]; now: boolean; text: string; why: string[] }[];
+/** MUH-16 Life map guide4 (content.v7.life.guide, version "guide4"): every chart fact from the shared Vedic engine, words from the model. */
+export type V7GSky = { k: string; when: string; event: string; meaning: string; grade: string; start_iso: string };
+export type V7GPlanet = { planet: string; one_line: string; job: string; nature: string; rows: { k: string; v: string }[]; gist: string; func: number };
+export type V7GSlice = { id: string; planet: string; start_iso: string; end_iso: string; tense: string; tone: V7ProTone; along: string; sky: V7GSky[]; title: string; line: string };
+export type V7GAd = {
+  id: string; planet: string; start_iso: string; end_iso: string; tense: string; tone: V7ProTone; along: string; sky: V7GSky[];
+  title: string; story: string; tip: string; suggestion: string; slices: V7GSlice[];
 };
-/** MUH-16 Life map Vedic Guide (content.v7.life.guide): Mahadasha flow from code, words from the model. */
-export type V7GuideAd = {
-  id: string; planet: string; start_iso: string; end_iso: string; tense: string; detail: boolean; tone: V7ProTone;
-  good_at: string; nature: string; rules: string[]; sits: string; relation: string;
-  window: { month_iso: string; area: string; kind: string } | null;
-  title: string; story: string; tip: string; suggestion?: string;
-  slices?: { id: string; planet: string; start_iso: string; end_iso: string; tense: string; tone: V7ProTone; relation: string; title: string; line: string; job?: string; sky?: V7GuideSky[] }[];
-  /** guide3 (t174u): code-written short card */
-  job?: string; along?: string; sky?: V7GuideSky[]; theme?: string[];
+export type V7GMd = {
+  id: string; planet: string; start_iso: string; end_iso: string; ages: string; age_from: number; tense: string;
+  section: "early" | "recent" | "current" | "next" | "later"; tone: V7ProTone; title: string; gist: string; best_heavy: string;
+  best: string | null; heavy: string | null; beats: { k: "opening" | "turning" | "ending"; when: string; text: string }[]; ads: V7GAd[];
 };
-export type V7GuideSky = { k: string; when: string; event: string; meaning: string; falls_in?: string };
-export type V7GuideMd = {
-  id: string; planet: string; start_iso: string; end_iso: string; age_from: number; age_to: number; tense: string;
-  section: "early" | "recent" | "current" | "next" | "later"; tone: V7ProTone;
-  good_at: string; nature: string; rules: string[]; sits: string; dignity: string; moon: string; title: string; gist: string; ads: V7GuideAd[];
-  /** guide3 (t174u): code-written Mahadasha card + model verdict */
-  one_line?: string; job?: string; placed?: { k: string; v: string }[]; verdict?: string; best_heavy?: string; sky?: V7GuideSky[];
-};
-export type V7LifeGuide = {
-  version: string; locale: string; at: string; now_iso: string; age_now: number; lagna: string; moon_sign: string;
-  star: { name: string; lord: string } | null; walk: { jupiter: string; saturn: string };
-  areas: { name: string; vedic: string }[]; mds: V7GuideMd[];
+export type V7Guide4 = {
+  version: "guide4"; locale: string; at: string; now_iso: string; age_now: number; exact: boolean;
+  lagna: string; moon_sign: string; star: string; pada: number; atmakaraka: string;
+  planets: V7GPlanet[]; yogas: { key: string; planets: string[]; name: string; gloss: string; cond: string; weak: string }[]; d10: string | null;
+  timeline: { planet: string; start_iso: string; end_iso: string; tone: V7ProTone; current: boolean }[]; mds: V7GMd[];
 };
 export type V7View = {
   version: string;
@@ -56,7 +42,7 @@ export type V7View = {
     forces: V7Force[]; gift: V7Line; trap: V7Line & { fix: string }; share: V7Line;
     topics: V7Topic[]; top: string[]; lucky: V7Lucky;
   };
-  life?: { guide?: V7LifeGuide; pro?: V7LifePro; chapters: V7Chapter[]; moves: V7Topic[]; current_chapter_id: number | null; stages?: { key: string; label: string; age_from: number; age_to: number; chapter_ids: number[] }[] };
+  life?: { guide?: V7Guide4 | { version?: string }; chapters: V7Chapter[]; moves: V7Topic[]; current_chapter_id: number | null; stages?: { key: string; label: string; age_from: number; age_to: number; chapter_ids: number[] }[] };
   today?: { days: V7Day[]; period: V7Line; weeks?: V7Line[] };
   calendar?: { days: { date: string; house: number; from_moon: number }[]; purposes: Record<string, { icon: string; label: string }>; months: { key: string; text: string; runs?: { house: number; from: number; to: number }[] }[] };
   bond?: { headline: V7Line; needs: V7Line; click: (V7Line & { label: string })[]; rub: V7Line & { label: string; fix: string } };
