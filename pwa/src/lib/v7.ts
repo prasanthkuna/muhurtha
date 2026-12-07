@@ -29,12 +29,17 @@ export type V7GuideAd = {
   good_at: string; nature: string; rules: string[]; sits: string; relation: string;
   window: { month_iso: string; area: string; kind: string } | null;
   title: string; story: string; tip: string; suggestion?: string;
-  slices?: { id: string; planet: string; start_iso: string; end_iso: string; tense: string; tone: V7ProTone; relation: string; title: string; line: string }[];
+  slices?: { id: string; planet: string; start_iso: string; end_iso: string; tense: string; tone: V7ProTone; relation: string; title: string; line: string; job?: string; sky?: V7GuideSky[] }[];
+  /** guide3 (t174u): code-written short card */
+  job?: string; along?: string; sky?: V7GuideSky[]; theme?: string[];
 };
+export type V7GuideSky = { k: string; when: string; event: string; meaning: string; falls_in?: string };
 export type V7GuideMd = {
   id: string; planet: string; start_iso: string; end_iso: string; age_from: number; age_to: number; tense: string;
   section: "early" | "recent" | "current" | "next" | "later"; tone: V7ProTone;
   good_at: string; nature: string; rules: string[]; sits: string; dignity: string; moon: string; title: string; gist: string; ads: V7GuideAd[];
+  /** guide3 (t174u): code-written Mahadasha card + model verdict */
+  one_line?: string; job?: string; placed?: { k: string; v: string }[]; verdict?: string; best_heavy?: string; sky?: V7GuideSky[];
 };
 export type V7LifeGuide = {
   version: string; locale: string; at: string; now_iso: string; age_now: number; lagna: string; moon_sign: string;

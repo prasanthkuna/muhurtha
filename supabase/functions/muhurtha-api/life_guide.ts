@@ -244,7 +244,7 @@ const EV_META: Record<string, { name: string; mean: string; prio: number; jup?: 
   s_return: { name: "Saturn return (Saturn back in its birth sign)", mean: "The thirty-year duty cycle comes round: you take stock and rebuild on firmer ground.", prio: 2 },
   ardhashtama: { name: "Ardhashtama Shani (Saturn in the home spot from your Moon sign)", mean: "Home, property and peace of mind need attention; inner pressure is higher than it looks.", prio: 1 },
 };
-type Ev = { k: string; s: number; e: number; m0: number; m1: number; when: string; name: string; mean: string; prio: number };
+type Ev = { k: string; s: number; e: number; m0: number; m1: number; short: string; when: string; name: string; mean: string; prio: number };
 /** Slow-planet events read from the Moon sign (Gochara), month by month. Retrograde step-backs within six months stay inside one event
  *  and are named as breaks; a Jupiter event keeps a main window of about a year, and a later retrograde dip back is a "short revisit". */
 function transitEvents(g: G): Ev[] {
@@ -261,8 +261,9 @@ function transitEvents(g: G): Ev[] {
       const a = grp.runs[0][0], b = grp.runs[grp.runs.length - 1][1];
       const breaks = grp.runs.slice(1).map((r, i) => span(grp!.runs[i][1] + 1, r[0] - 1));
       const who = meta.jup ? "Jupiter" : "Saturn";
-      const notes = [breaks.length ? `${meta.jup ? "pauses" : "eases"} ${breaks.join(" and ")} while ${who} steps back in retrograde` : "", grp.revisit.length ? `short revisit ${grp.revisit.map((r) => span(r[0], r[1])).join(", ")}` : ""].filter(Boolean);
-      out.push({ k, s: mTime(a), e: mTime(b), m0: a, m1: b, when: `${span(a, b)}${notes.length ? ` (${notes.join("; ")})` : ""}`, name: meta.name, mean: meta.mean, prio: meta.prio });
+      const notes = [breaks.length ? `${meta.jup ? "pauses" : "eases"} ${breaks.join(" and ")}` : "", grp.revisit.length ? `short revisit ${grp.revisit.map((r) => span(r[0], r[1])).join(", ")}` : ""].filter(Boolean);
+      void who;
+      out.push({ k, s: mTime(a), e: mTime(b), m0: a, m1: b, short: span(a, b), when: `${span(a, b)}${notes.length ? ` (${notes.join("; ")}: ${who} crosses the sign edge in retrograde)` : ""}`, name: meta.name, mean: meta.mean, prio: meta.prio });
       grp = null;
     };
     for (const r of runs) {
@@ -413,7 +414,7 @@ function cardFacts(g: G) {
   const ev = transitEvents(g);
   const evStart = (s: number, e: number) => ev.filter((x) => x.s >= s && x.s < e);
   const top = (xs: Ev[]) => xs.slice().sort((a, b) => b.prio - a.prio)[0];
-  const evLabel = (x: Ev) => `${x.name}, ${x.when}: ${x.mean}`;
+  const evLabel = (x: Ev) => `${x.name}, ${x.short}: ${x.mean}`;
   const used = new Set<string>();
   const themesFor = (hs: number[], age: number) => {
     const pick: string[] = [];
@@ -466,7 +467,7 @@ function cardFacts(g: G) {
           theme: a.detail ? themesFor(focusH, age) : [],
           sky: aev.map((x) => ({ k: x.k, when: x.when, event: x.name, meaning: x.mean })),
           window: win,
-          key_moment: win ? `${win.when}: Jupiter and Saturn both touch ${win.area} (a double transit, a classic turning-point marker)${win.why.filter((w) => !w.startsWith("Jupiter and Saturn")).length ? `; ${win.why.filter((w) => !w.startsWith("Jupiter and Saturn")).join("; ")}` : ""}` : kv ? evLabel(kv) : null,
+          key_moment: win ? `${win.when}: Jupiter and Saturn both touch ${win.area} (a double transit, a classic turning-point marker)` : kv ? evLabel(kv) : null,
         };
       }),
     };
@@ -499,9 +500,9 @@ function sys(L: ReadingLocale) {
     "WHAT YOU WRITE:",
     "- Mahadasha (main phase) verdict, shown under the heading 'So, this phase for you': one or two sentences. Use tone and tone_reasons to say WHY the phase is good, mixed or effortful, in everyday words. You may name one yoga or the key_event, with its gloss.",
     "- Antardasha (sub-phase) story: exactly two sentences. Sentence one: what the period is (past: was) about, built from its theme and the planet's job, coloured by along_effect. Sentence two: how it felt or what it changed (past), what is live now (current), or what may open (future). If key_moment is given, anchor sentence two on it with its month and year; if not, mention no sky event at all.",
-    "- Pratyantar (small slice) line: exactly two short sentences in the same spirit, using its own along_effect and key_moment only.",
+    "- Pratyantar (small slice) line: exactly two short sentences in the same spirit, using its own along_effect and key_moment only. Pick ONE life area from its job; never list its areas. Past and current slices give no advice; a future slice may end with a short pointer.",
     "RULES:",
-    "1. Titles 2-4 everyday words, no planet names, never repeated. Never repeat a three-word opening or a key noun across cards.",
+    "1. Titles 2-4 everyday words in sentence case, no planet names, never repeated. Never start two texts with the same three words (no run of 'This period may...'); never open with 'This period' or 'This time'. Never repeat a key noun across cards.",
     "2. Light Vedic terms only with a plain gloss in brackets on first use in that text: Mahadasha (main phase), Antardasha (sub-phase), Pratyantar (small slice), Lagna (rising sign), Yogakaraka, Gajakesari, Sasa, Budha-Aditya, Sade Sati, Ashtama Shani. Never house numbers, 'Nth house', 'lord of', degrees, scores or percentages.",
     `3. Never restate how planets relate; the app prints that line. Do not use these words: ${RELATION_WORDS.join(", ")}. Give only the effect in everyday words (smooth, some friction, hard-won, quick results).`,
     "4. PAST cards: confident past tense, no hedging, no advice; tip is an empty string. The theme is what that period was ABOUT, never something that happened: never invent specific events, objects, people or outcomes (no claims, raises, promotions, bills, visas, colleagues, deadlines, exams, moves, purchases). Describe the focus, the pressure and what it built in you.",
