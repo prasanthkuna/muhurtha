@@ -329,8 +329,8 @@ export function buildRequests(g: Guide, L: ReadingLocale) {
   const S = sys(L);
   reqs.push({
     name: "planets", system: S,
-    user: `${head(g)}\n\nTASK: for each planet write gist: two sentences on what this planet means in this person's everyday life, from its facts. Present tense; no advice.\n\nPLANETS:\n${g.planets.map((p) => JSON.stringify({ planet: p.p, stands_for: p.one_line, job: p.job, nature: p.nature, placement: p.rows.map((r) => r.v).join(" ") })).join("\n")}`,
-    schema: O({ planets: A(O({ planet: Sx, gist: Sx })) }),
+    user: `${head(g)}\n\nTASK: for each planet write gist (keep the planet field exactly as given, in English, e.g. \"Sun\"): two sentences on what this planet means in this person's everyday life, from its facts. Present tense; no advice.\n\nPLANETS:\n${g.planets.map((p) => JSON.stringify({ planet: p.p, stands_for: p.one_line, job: p.job, nature: p.nature, placement: p.rows.map((r) => r.v).join(" ") })).join("\n")}`,
+    schema: O({ planets: A(O({ planet: { type: "string", enum: g.planets.map((p) => p.p) }, gist: Sx })) }),
   });
   for (const m of g.mds) {
     const cur = m.tense === "current";
