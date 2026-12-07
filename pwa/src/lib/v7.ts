@@ -13,24 +13,26 @@ export type V7Chapter = {
   age_from?: number; age_to?: number; start_iso?: string; end_iso?: string; md?: string; ad?: string; topics?: string[]; sheet?: V7Sheet;
 };
 export type V7ProTone = "support" | "cost" | "mixed";
-/** MUH-16 Life map guide4 (content.v7.life.guide, version "guide4"): every chart fact from the shared Vedic engine, words from the model. */
+/** MUH-16 Life map guide4/guide5 (content.v7.life.guide, version "guide4" | "guide5"; guide5 adds life areas): every chart fact from the shared Vedic engine, words from the model. */
 export type V7GSky = { k: string; when: string; event: string; meaning: string; grade: string; start_iso: string };
 export type V7GPlanet = { planet: string; one_line: string; job: string; nature: string; rows: { k: string; v: string }[]; gist: string; func: number };
+export type V7GArea = { id: string; h: number; outcome: "comes easily" | "mixed" | "needs work" | string };
+export type V7GLifeArea = { id: string; h: number; strength: "strong" | "mixed" | "weak" | string; promise: string; windows: { start_iso: string; end_iso: string; outcome: string; md: string; ad: string; tense: string }[] };
 export type V7GSlice = { id: string; planet: string; start_iso: string; end_iso: string; tense: string; tone: V7ProTone; along: string; sky: V7GSky[]; title: string; line: string };
 export type V7GAd = {
   id: string; planet: string; start_iso: string; end_iso: string; tense: string; tone: V7ProTone; along: string; sky: V7GSky[];
-  title: string; story: string; tip: string; suggestion: string; slices: V7GSlice[];
+  title: string; story: string; tip: string; suggestion: string; slices: V7GSlice[]; areas?: V7GArea[];
 };
 export type V7GMd = {
   id: string; planet: string; start_iso: string; end_iso: string; ages: string; age_from: number; tense: string;
   section: "early" | "recent" | "current" | "next" | "later"; tone: V7ProTone; title: string; gist: string; best_heavy: string;
-  best: string | null; heavy: string | null; beats: { k: "opening" | "turning" | "ending"; when: string; text: string }[]; ads: V7GAd[];
+  best: string | null; heavy: string | null; beats: { k: "opening" | "turning" | "ending"; when: string; text: string }[]; ads: V7GAd[]; areas?: V7GArea[];
 };
 export type V7Guide4 = {
-  version: "guide4"; locale: string; at: string; now_iso: string; age_now: number; exact: boolean;
+  version: "guide4" | "guide5"; locale: string; at: string; now_iso: string; age_now: number; exact: boolean;
   lagna: string; moon_sign: string; star: string; pada: number; atmakaraka: string;
   planets: V7GPlanet[]; yogas: { key: string; planets: string[]; name: string; gloss: string; cond: string; weak: string }[]; d10: string | null;
-  timeline: { planet: string; start_iso: string; end_iso: string; tone: V7ProTone; current: boolean }[]; mds: V7GMd[];
+  timeline: { planet: string; start_iso: string; end_iso: string; tone: V7ProTone; current: boolean }[]; mds: V7GMd[]; life_areas?: V7GLifeArea[];
 };
 export type V7View = {
   version: string;

@@ -334,3 +334,87 @@ function scanYogas(pl: Record<P, PlanetFacts>, lords: Record<number, P>, lag: nu
   if (!near.length && !cancel) add("kemadruma", "Kemadruma", ["Moon"], "no planet sits with or beside the Moon, and none is in a kendra from it");
   return Y;
 }
+
+// ================================================================ guide5: natal promise -> dasha activation -> transit timing
+// Parashari chain: the birth chart promises (per life area), a dasha lord can only switch on what is promised for the
+// areas it rules / occupies / aspects / signifies, and transits only sharpen or soften an area that is already on.
+// Code does every rule lookup and writes plain meanings; the writer only phrases and connects them.
+import { DIGNITY_HINT, PLANET_HOUSE_HINT, YOGA_HINT } from "./v7_meanings.ts";
+
+/** Natural significators (karakatva) per house. */
+export const KARAKA_HOUSES: Record<number, P[]> = { 1: ["Sun"], 2: ["Jupiter"], 3: ["Mars"], 4: ["Moon", "Venus"], 5: ["Jupiter"], 6: ["Mars", "Saturn"], 7: ["Venus"], 8: ["Saturn"], 9: ["Jupiter", "Sun"], 10: ["Sun", "Mercury", "Saturn"], 11: ["Jupiter"], 12: ["Saturn", "Ketu"] };
+const UPACHAYA = [3, 6, 10, 11];
+/** Plain promise sentence per house (index = house - 1) for strong / mixed / weak. */
+export const AREA_PROMISE: Record<"strong" | "mixed" | "weak", string[]> = {
+  strong: ["you carry yourself with a natural steadiness and bounce back well", "money builds and tends to stay; people at home listen to you", "you act on ideas without waiting; nerve grows with use", "home is a real anchor; comfort and property come your way", "learning, ideas and creative work come naturally", "you beat problems by facing them; work and routines reward you", "partnerships tend to back you; agreements hold", "you recover well from shocks; joint money can grow", "good guidance finds you; faith and long plans pay off", "work brings visible respect; what you build gets noticed", "gains arrive through people; wishes have a way of coming true", "rest and distance restore you; spending goes to things that matter"],
+  mixed: ["confidence comes in waves; some days you lead, some days you hold back", "money comes in and goes out; savings need a habit", "courage shows when it has to; siblings are a mix of help and friction", "home life has both comfort and pressure", "ideas come, but finishing them needs structure", "work is steady but asks for routine and care of health", "partnerships give and ask in equal measure", "change arrives in bursts; shared money needs clear terms", "luck comes through steady trying and the right mentor", "career moves in steps, with stretches of waiting", "gains depend on the circle you keep", "spending and rest need a balance"],
+  weak: ["confidence is built slowly and by practice", "money needs a firm plan before it settles", "starting things takes a push; you find your nerve over time", "peace at home needs conscious work", "study and creative work ask for patience and a method", "daily problems and health need regular attention", "partnerships need patience and clear words", "sudden turns are better met with a buffer", "beliefs get tested before they settle", "recognition at work comes late and through persistence", "gains come slowly; choose the circle with care", "spending leaks easily; rest has to be protected"],
+};
+/** Plain nouns per house for "this area is tied to that area" (ruler placement). */
+export const AREA_NOUN = ["how you carry yourself", "family and savings", "courage, siblings and your own initiative", "home and inner peace", "learning, children and creative ideas", "daily work, routines and health", "partnerships", "sudden change and shared money", "teachers, faith and luck", "work and reputation", "income and friendships", "rest, spending and far places"];
+export type AreaPromise = { h: number; score: number; strength: "strong" | "mixed" | "weak"; why: string[]; seeds: string[]; carriers: P[] };
+const digVal = (x: PlanetFacts) => ["exalted", "moolatrikona", "own"].includes(x.dignity) ? 2 : x.dignity === "friendly" ? 1 : x.dignity === "enemy" ? -1 : x.dignity === "debilitated" ? (x.neechaBhanga.length ? 0.5 : -2) : 0;
+const MALEFIC = new Set<P>(["Sun", "Mars", "Saturn", "Rahu", "Ketu"]);
+
+/** Natal promise per house from lord, occupants, aspects, karaka, SAV, yogas, D9 and (10th) D10. Chart-generic. */
+export function areaPromises(c: Chart): AreaPromise[] {
+  const out: AreaPromise[] = [];
+  for (let h = 1; h <= 12; h++) {
+    const sign = (c.lagna + h - 1) % 12, L = c.lords[h], lx = c.planets[L];
+    let s = 0; const why: string[] = [];
+    // lord: dignity, placement, combustion, D9
+    s += digVal(lx); if (digVal(lx) >= 1) why.push(`its ruler ${L} is comfortable`); if (digVal(lx) <= -1) why.push(`its ruler ${L} is uneasy`);
+    if (KENDRA.includes(lx.house) || TRIKONA.includes(lx.house)) { s += 1; why.push(`its ruler sits in a strong area`); }
+    else if (DUSTHANA.includes(lx.house)) { if (DUSTHANA.includes(h)) { s += 1; why.push("its ruler sits in a hidden area, which turns trouble around (vipareeta)"); } else { s -= 1; why.push("its ruler sits in a hidden area"); } }
+    if (lx.combust) s -= 1;
+    if (lx.d9Dig === "own" || lx.d9Dig === "exalted") s += 0.5; else if (lx.d9Dig === "debilitated") s -= 0.5;
+    if (lx.vargottama) s += 0.5;
+    // occupants (malefics help the growth areas 3/6/10/11)
+    const occ = (Object.values(c.planets) as PlanetFacts[]).filter((x) => x.house === h);
+    for (const x of occ) {
+      if (MALEFIC.has(x.p)) s += UPACHAYA.includes(h) ? 0.5 : digVal(x) >= 1 ? 0.5 : -0.5;
+      else s += digVal(x) <= -1 ? 0 : 1;
+    }
+    // aspects on the house
+    for (const x of Object.values(c.planets) as PlanetFacts[]) {
+      if (!x.aspects.includes(h)) continue;
+      if (x.p === "Jupiter") { s += 1; why.push("Jupiter watches over it"); }
+      else if (x.p === "Venus") s += 0.5;
+      else if ((x.p === "Saturn" || x.p === "Mars") && !UPACHAYA.includes(h)) s -= 0.5;
+    }
+    // natural significator
+    for (const k of KARAKA_HOUSES[h]) { const d = digVal(c.planets[k]); if (d >= 1) s += 0.5; else if (d <= -1) s -= 0.5; }
+    // Ashtakavarga of the house sign
+    if (c.sav[sign] >= 30) { s += 1; why.push("the sign holds many support points"); } else if (c.sav[sign] <= 24) { s -= 1; why.push("the sign holds few support points"); }
+    // yogas touching the house, and the career chart for the 10th
+    for (const y of c.yogas) if (y.houses.includes(h) && !/^kemadruma/.test(y.key)) { s += y.weak ? 0.5 : 1; why.push(`${/yoga$/i.test(y.name) ? y.name : y.name + " yoga"} touches it`); }
+    if (h === 10 && c.d10) s += ["own", "exalted", "moolatrikona"].includes(c.d10.dig) ? 1 : c.d10.dig === "debilitated" ? -1 : 0;
+    const strength = s >= 2 ? "strong" : s <= -1 ? "weak" : "mixed";
+    // plain meanings, strongest first: promise sentence, occupant habits, ruler placement, yoga hints
+    const seeds = [AREA_PROMISE[strength][h - 1]];
+    for (const x of occ.sort((a, b) => digVal(b) - digVal(a))) { const t = PLANET_HOUSE_HINT[x.p]?.[h - 1]; if (t) seeds.push(`${x.p} here: ${t}` + (DIGNITY_HINT[x.dignity] ? ` (${DIGNITY_HINT[x.dignity].replace(/^This force is /, "").replace(/\.$/, "")})` : "")); }
+    if (lx.house !== h) seeds.push(`${AREA_NOUN[h - 1]} often shows up through ${AREA_NOUN[lx.house - 1]}`);
+    for (const y of c.yogas) if (y.houses.includes(h)) { const t = YOGA_HINT[y.key.split(":")[0]] ?? YOGA_HINT[(y.name || "").toLowerCase()]; if (t) seeds.push(t); }
+    out.push({ h, score: Math.round(s * 4) / 4, strength, why: [...new Set(why)], seeds: [...new Set(seeds)].slice(0, 4), carriers: [L, ...occ.map((x) => x.p)].filter((v, i, a) => a.indexOf(v) === i) });
+  }
+  return out;
+}
+
+/** How strongly a dasha lord switches each house on: rules 1, occupies 1, aspects 0.5, signifies 0.5, star lord's rule 0.25; nodes act for their sign lord. */
+export function activation(c: Chart, p: P): Record<number, number> {
+  const x = c.planets[p], w: Record<number, number> = {};
+  const add = (h: number, v: number) => { w[h] = (w[h] ?? 0) + v; };
+  for (const h of x.rules) add(h, 1);
+  if (p === "Rahu" || p === "Ketu") for (const h of c.planets[x.dispositor].rules) add(h, 0.75);
+  add(x.house, 1);
+  for (const h of x.aspects) add(h, 0.5);
+  for (const [h, ks] of Object.entries(KARAKA_HOUSES)) if (ks.includes(p)) add(Number(h), 0.5);
+  if (x.nakLord !== p) for (const h of c.planets[x.nakLord].rules) add(h, 0.25);
+  return w;
+}
+
+/** Natal houses a transit event touches (whole sign from the Lagna/Moon reference). */
+export function eventHouses(c: Chart, e: TEvent): number[] {
+  const hs = (s: number) => nth(c.lagna, ((s % 12) + 12) % 12);
+  return [...new Set(e.signs.map(hs))];
+}

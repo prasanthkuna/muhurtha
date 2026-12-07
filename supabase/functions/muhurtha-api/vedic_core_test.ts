@@ -1,7 +1,7 @@
-// MUH-16 guide4: chart-generic engine checks on synthetic charts (different lagnas and ages). No real person's data.
+// MUH-16 guide4/guide5: chart-generic engine checks on synthetic charts (different lagnas and ages). No real person's data.
 import { assertEquals, assert } from "jsr:@std/assert@1";
 import { natalGrahas } from "./grahas.ts";
-import { buildChart, DASHA_YEARS, LORD, natFriend, YR } from "./vedic_core.ts";
+import { activation, areaPromises, buildChart, DASHA_YEARS, LORD, natFriend, YR } from "./vedic_core.ts";
 import { buildGuide, relScore } from "./life_guide.ts";
 
 const NOW = Date.parse("2026-12-07T09:00:00Z");
@@ -56,6 +56,26 @@ for (const x of CASES) {
     }
     const shown = g.mds.flatMap((m) => m.ads.flatMap((a) => a.sky.filter((k) => k.k !== "double").map((k) => k.s)));
     assertEquals(new Set(shown).size, shown.length);
+    // guide5: natal promise per area, activation, top-N areas per period
+    const pr = areaPromises(c);
+    assertEquals(pr.length, 12);
+    for (const a of pr) {
+      assert(["strong", "mixed", "weak"].includes(a.strength));
+      assertEquals(a.strength, a.score >= 2 ? "strong" : a.score <= -1 ? "weak" : "mixed");
+      assert(a.seeds.length >= 1 && a.seeds.length <= 4, `seeds ${a.h}`);
+      for (const t of [...a.seeds, ...a.why]) assert(!/\b(1st|2nd|3rd|[4-9]th|1[0-2]th|house \d)/i.test(t), t);
+    }
+    for (const p of ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"] as const) {
+      const w = activation(c, p);
+      for (const h of c.planets[p].rules ?? []) assert((w[h] ?? 0) >= 1, `${p} rules ${h}`);
+      assert((w[c.planets[p].house] ?? 0) >= 1, `${p} occupies`);
+    }
+    for (const m of g.mds) {
+      assert(m.areas.length >= 1 && m.areas.length <= 3);
+      for (const a of m.ads) { assert(a.areas.length >= 1 && a.areas.length <= 2); assertEquals(new Set(a.areas.map((x) => x.h)).size, a.areas.length); for (const x of a.areas) assert(x.meaning.length > 10); }
+    }
+    assert(g.life_areas.length >= 4);
+    for (const la of g.life_areas) for (let i = 1; i < la.windows.length; i++) assert(la.windows[i].s >= la.windows[i - 1].e - 1000);
     // no house numbers or digits other than years in code-written planet lines
     for (const p of g.planets) for (const r of [p.job, p.nature, ...p.rows.map((y) => y.v)]) assert(!/\b(1st|2nd|3rd|[4-9]th|1[0-2]th)\b/.test(r), r);
   });

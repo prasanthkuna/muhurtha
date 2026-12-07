@@ -1,5 +1,5 @@
 /**
- * MUH-16 Life map "Vedic Guide", guide4 (t180u). One pipeline:
+ * MUH-16 Life map "Vedic Guide", guide5 (t183u; guide4 rules + natal promise -> dasha activation -> transit timing). One pipeline:
  *   birth input -> vedic_core.buildChart (every Vedic fact, chart-generic)
  *   -> buildGuide (per-card fact sheets in plain words, code-written)
  *   -> buildRequests (gpt-6-luna writes titles, gists, chapter lines, stories, tips; raw, no post-filter)
@@ -11,9 +11,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ReadingLocale } from "./reading_v2.ts";
 import { type BioRow, natalChartFor } from "./engine.ts";
 import { call, type Ctx, type Flag, v7Allowed } from "./v7.ts";
-import { buildChart, type Chart, DASHA_ORDER, doubleOn, link, type Md, NAK_EN, natFriend, nth, type P, type Seg, SIGN_EN, type TEvent, YR } from "./vedic_core.ts";
+import { activation, AREA_PROMISE, areaPromises, buildChart, type Chart, DASHA_ORDER, doubleOn, eventHouses, link, type Md, NAK_EN, natFriend, nth, type P, type Seg, SIGN_EN, type TEvent, YR } from "./vedic_core.ts";
 
-export const GUIDE_VERSION = "guide4";
+export const GUIDE_VERSION = "guide5";
 const DAY = 86400000;
 export type Tone = "support" | "mixed" | "cost";
 
@@ -38,20 +38,6 @@ const KARAKA: Record<P, string> = {
   Rahu: "Rahu stands for big hungers, foreign or unusual paths, technology and sudden rises.",
   Ketu: "Ketu stands for letting go, research, inner pull and a quiet kind of wisdom.",
 };
-const THEMES: { young: string[]; adult: string[] }[] = [
-  { young: ["how you saw yourself", "standing on your own feet"], adult: ["your health and daily rhythm", "how you carry yourself", "personal goals", "a fresh personal start"] },
-  { young: ["family life at home", "the way you spoke"], adult: ["family finances", "what you save", "how you speak and are heard", "family ties"] },
-  { young: ["siblings and cousins", "courage to try new things"], adult: ["initiative and courage", "siblings and close helpers", "short travel and messages", "skills you practise"] },
-  { young: ["home and mother", "feeling safe at home"], adult: ["home and property", "your mother and inner peace", "vehicles and comforts", "where you live"] },
-  { young: ["learning and play", "creative play"], adult: ["learning and higher skills", "creative work", "children or creative projects", "matters of the heart"] },
-  { young: ["daily routine", "health in childhood"], adult: ["workload and service", "health upkeep", "competition", "debts and problem-solving"] },
-  { young: ["friendships"], adult: ["partnership and commitment", "agreements and deals", "meeting others halfway", "business partners"] },
-  { young: ["sudden changes at home"], adult: ["sudden changes", "shared money and in-laws", "research and hidden matters", "inner change"] },
-  { young: ["elders and values", "your father's guidance"], adult: ["mentors and higher learning", "faith and values", "long trips", "father and elders"] },
-  { young: ["duties and good conduct"], adult: ["career direction", "public reputation", "responsibility at work", "recognition"] },
-  { young: ["friend circles", "wishes and rewards"], adult: ["income and gains", "networks and friends", "long-held wishes", "elder siblings"] },
-  { young: ["rest and sleep", "time away from home"], adult: ["spending and investments", "foreign links and far places", "rest and retreat", "letting go of the old"] },
-];
 const DIG_LINE = (p: P, c: Chart) => {
   const x = c.planets[p], lord = c.lords ? x.dispositor : x.dispositor;
   switch (x.dignity) {
@@ -77,7 +63,7 @@ const POS_FROM = (n: number) => n === 1 ? "sits together with" : [4, 7, 10].incl
 const posScore = (n: number) => n === 5 || n === 9 ? 1 : n === 2 || n === 11 || [4, 7, 10].includes(n) ? 0.5 : [6, 8, 12].includes(n) ? -1 : 0;
 const digScore = (c: Chart, p: P) => { const x = c.planets[p]; return ["exalted", "moolatrikona", "own"].includes(x.dignity) ? 1 : x.dignity === "debilitated" ? (x.neechaBhanga.length ? 0 : -1) : x.dignity === "enemy" ? -0.5 : x.dignity === "friendly" ? 0.25 : 0; };
 const FR_TXT: Record<string, string> = { friend: "treats it as a natural friend", enemy: "treats it as a natural rival", neutral: "is neutral towards it" };
-const NATURE_SHORT = (c: Chart, p: P) => { const f = c.planets[p].func, r = c.planets[p].funcRule; return r === "lagna" ? "your Lagna lord (the chart's own guide)" : f >= 2 ? "your Yogakaraka (the chart's best helper)" : f > 0 ? "a helper for your chart" : f < 0 ? "a demanding planet for you" : "a mixed planet for you"; };
+const NATURE_SHORT = (c: Chart, p: P) => { const f = c.planets[p].func, r = c.planets[p].funcRule; return r === "lagna" ? "your Lagna lord (the chart's own guide)" : f >= 2 ? "your Yogakaraka (the chart's best helper)" : f > 0 ? "a helper for your chart" : f < 0 ? "a tougher planet for you" : "a mixed planet for you"; };
 const toneOfScore = (s: number): Tone => s >= 1.5 ? "support" : s <= -0.5 ? "cost" : "mixed";
 const RESULT: Record<Tone, string> = { support: "so overall this flows well: help arrives and results come more easily", mixed: "so overall it is a mix: some help, some push needed", cost: "so overall it asks for effort: results come later or through hard work" };
 
@@ -159,23 +145,41 @@ export function buildGuide(c: Chart, nowMs: number) {
   const yogas = c.yogas.map((y) => ({ key: y.key, name: y.name, planets: y.planets, gloss: YOGA_GLOSS[y.key.split(":")[0]] ?? "", cond: cap(y.cond) + ".", weak: y.weak ? `Weakened: ${y.weak}.` : "" }));
   // events per card
   const evs: Sky[] = c.events.map((x) => ({ k: x.k, s: x.s, when: evWhen(x, "en"), when_te: evWhen(x, "te"), event: EV[x.k].name, meaning: EV[x.k].mean, grade: x.grade, prio: EV[x.k].prio } as Sky & { when_te: string }));
-  const usedThemes = new Set<string>();
-  const themeOf = (p: P, a: number, mdUsed: Set<string>) => {
-    const hs = [...new Set([...c.planets[p].rules, c.planets[p].house, ...((p === "Rahu" || p === "Ketu") ? c.planets[c.planets[p].dispositor].rules : [])])];
-    const pick: string[] = [];
-    for (let round = 0; round < 4 && pick.length < 2; round++) for (const h of hs) {
-      const bank = a < 15 ? THEMES[h - 1].young : THEMES[h - 1].adult, t = bank[round];
-      if (t && !mdUsed.has(t) && pick.length < 2) { pick.push(t); mdUsed.add(t); }
-    }
-    void usedThemes;
-    return pick;
+  // guide5: natal promise per area -> dasha activation -> transit timing; top areas only, plain meanings from code.
+  const prom = areaPromises(c);
+  const seedIx: Record<number, number> = {};
+  const nextSeed = (h: number, used: Set<string>) => {
+    const a = prom[h - 1];
+    for (let k = 0; k < a.seeds.length; k++) { const i = seedIx[h] ?? 0; seedIx[h] = i + 1; const t = a.seeds[i % a.seeds.length]; if (!used.has(t)) { used.add(t); return t; } }
+    return a.seeds[0];
   };
+  const youngGate = (h: number, ag: number) => ag < 16 && [7, 8, 10, 11].includes(h) ? 0.3 : ag < 18 && h === 5 ? 0.6 : 1;
+  const OUTC = (v: number) => v >= 1.25 ? "comes easily" : v <= -0.5 ? "needs work" : "mixed";
+  const rankAreas = (main: P, sub: P, n: number, ag: number) => {
+    const wS = activation(c, sub), wM = main === sub ? {} as Record<number, number> : activation(c, main);
+    const cand: { h: number; w: number }[] = [];
+    for (let h = 1; h <= 12; h++) {
+      const w = (wS[h] ?? 0) + 0.5 * (wM[h] ?? 0);
+      if (!w) continue;
+      const yb = c.yogas.some((y) => y.planets.includes(sub) && y.houses.includes(h)) ? 0.5 : 0;
+      cand.push({ h, w: (w * (1 + 0.25 * Math.abs(prom[h - 1].score)) + yb) * youngGate(h, ag) });
+    }
+    const rel = relScore(c, main, sub).score;
+    return cand.sort((a, b) => b.w - a.w || a.h - b.h).slice(0, n).map(({ h }) => ({ h, v: 0.5 * prom[h - 1].score + 0.5 * rel }));
+  };
+  const evUsed = new Set<string>();
+  const periodAreas = (main: P, sub: P, s: number, e: number, n: number, ag: number, used = new Set<string>()) => rankAreas(main, sub, n, ag).map(({ h, v }) => {
+    // a transit is named once (on the first period it touches), so the same sky event is not repeated card after card
+    const ev = c.events.find((x) => x.s < e && x.e > s && !evUsed.has(`${x.k}${x.s}`) && eventHouses(c, x).includes(h));
+    if (ev) evUsed.add(`${ev.k}${ev.s}`);
+    return { id: `h${h}`, h, area: AREA[h - 1], title: AREA_TITLE[h - 1], promise: prom[h - 1].strength, outcome: OUTC(v), meaning: nextSeed(h, used),
+      timing: ev ? `${EV[ev.k].name.split(" (")[0]} (${span(Math.max(ev.s, s), Math.min(ev.e, e))}) ${ev.grade === "soft" ? "gives this area a lift" : "puts extra pressure on this area"}` : "" };
+  });
   const curMd = c.mds.find((m) => m.s <= nowMs && nowMs < m.e)!;
   const lastAge = 85;
   const mds = c.mds.filter((m) => m.e > c.birth && age(m.s) < lastAge).map((m, i, arr) => {
     const t = tense(m.s, m.e), s0 = Math.max(m.s, c.birth);
     const section = t === "current" ? "current" : t === "future" ? (arr[i - 1] === curMd ? "next" : "later") : (m.e < nowMs - 15 * YR ? "early" : "recent");
-    const mdUsed = new Set<string>();
     const ads = m.ads.filter((a) => a.e > c.birth).map((a) => {
       const as = Math.max(a.s, c.birth), al = alongText(c, m.lord, a.lord), ta = tense(as, a.e), ag = age(as);
       const sky: Sky[] = evs.filter((x) => x.s >= as && x.s < a.e);
@@ -195,9 +199,9 @@ export function buildGuide(c: Chart, nowMs: number) {
       const pds = ta === "current" ? a.pds.map((x) => {
         const r = alongText(c, a.lord, x.lord), tp = tense(x.s, x.e);
         const sk = evs.filter((v) => v.s >= x.s && v.s < x.e);
-        return { id: `x_${x.lord.toLowerCase()}`, planet: x.lord, s: x.s, e: x.e, when: span(x.s, x.e), tense: tp, tone: r.tone, along: r.text, effect: r.effect, theme: themeOf(x.lord, age(x.s), new Set()), sky: sk, key: sk[0] ? `${sk[0].when}: ${sk[0].event}` : null };
+        return { id: `x_${x.lord.toLowerCase()}`, planet: x.lord, s: x.s, e: x.e, when: span(x.s, x.e), tense: tp, tone: r.tone, along: r.text, effect: r.effect, areas: periodAreas(a.lord, x.lord, x.s, x.e, 1, age(x.s)), sky: sk, key: sk[0] ? `${sk[0].when}: ${sk[0].event}` : null };
       }) : [];
-      return { id: `a_${m.lord.toLowerCase()}_${a.lord.toLowerCase()}`, planet: a.lord, s: as, e: a.e, when: span(as, a.e), tense: ta, age: ag, stage: stage(ag), tone: al.tone, score: al.score, along: al.text, effect: al.effect, theme: themeOf(a.lord, ag, mdUsed), sky: cardSky, key: key ? `${key.when}: ${key.event}` : null, pds };
+      return { id: `a_${m.lord.toLowerCase()}_${a.lord.toLowerCase()}`, planet: a.lord, s: as, e: a.e, when: span(as, a.e), tense: ta, age: ag, stage: stage(ag), tone: al.tone, score: al.score, along: al.text, effect: al.effect, areas: periodAreas(m.lord, a.lord, as, a.e, 2, ag), sky: cardSky, key: key ? `${key.when}: ${key.event}` : null, pds };
     });
     const sc = ads.slice();
     const best = sc.slice().sort((x, y) => y.score - x.score || x.s - y.s)[0], heavy = sc.slice().sort((x, y) => x.score - y.score || x.s - y.s)[0];
@@ -213,17 +217,29 @@ export function buildGuide(c: Chart, nowMs: number) {
     const tone = mdTone(c, m.lord);
     return {
       id: `m_${m.lord.toLowerCase()}`, planet: m.lord, s: s0, e: m.e, when: span(s0, m.e), ages: `${age(s0)}–${age(m.e)}`, age0: age(s0), stage: stage(age(s0)), tense: t, section, tone,
-      reasons: mdReasons(c, m.lord), best_heavy: bh, best: best?.planet ?? null, heavy: heavy?.planet ?? null,
-      opening: { when: monYr(s0), fact: `${PNc(ads[0].planet)} sub-phase opens the main phase (${ads[0].tone === "support" ? "an easy start" : ads[0].tone === "cost" ? "an effortful start" : "a mixed start"}); first themes: ${ads[0].theme.join("; ")}.` },
-      turning: tp ? { when: tp.when, when_te: (tp as Sky & { when_te?: string }).when_te ?? tp.when, fact: `${tp.when}: ${tp.event}, in the ${tp.ad} sub-phase. ${tp.meaning}` } : { when: monYr(heavy?.s ?? s0), when_te: monYr(heavy?.s ?? s0, "te"), fact: `The ${heavy?.planet} sub-phase (${yrsTxt(heavy?.s ?? s0, heavy?.e ?? m.e)}) is the turning point: ${heavy?.effect}.` },
+      reasons: mdReasons(c, m.lord), areas: periodAreas(m.lord, m.lord, s0, m.e, 3, age(s0)), best_heavy: bh, best: best?.planet ?? null, heavy: heavy?.planet ?? null,
+      opening: { when: monYr(s0), fact: `${PNc(ads[0].planet)} sub-phase opens the main phase (${ads[0].tone === "support" ? "an easy start" : ads[0].tone === "cost" ? "an effortful start" : "a mixed start"}); first areas: ${ads[0].areas.map((x) => x.title.toLowerCase()).join(" and ")}.` },
+      turning: tp ? { when: tp.when, when_te: (tp as Sky & { when_te?: string }).when_te ?? tp.when, fact: `${tp.when}: ${tp.event}, in the ${tp.ad} sub-phase. ${tp.meaning}` } : { when: monYr(heavy?.s ?? s0), when_te: monYr(heavy?.s ?? s0, "te"), fact: `The ${heavy?.planet} sub-phase (${yrsTxt(heavy?.s ?? s0, heavy?.e ?? m.e)}) is the turning point, centred on ${(heavy?.areas ?? []).map((x) => x.title.toLowerCase()).join(" and ")}.` },
       ending: { when: monYr(m.e), fact: `${PNc(ads[ads.length - 1].planet)} sub-phase closes the main phase${next ? `, handing over to ${PN(next)}, ${NATURE_SHORT(c, next).replace(/ \(.*\)$/, "")}` : ""}.` },
       ads,
     };
   });
   const timeline = mds.map((m) => ({ planet: m.planet, s: m.s, e: m.e, tone: m.tone, current: m.tense === "current" }));
+  // per life area: when it is switched on (top-2 of a sub-phase) and how it goes; adjacent same-outcome runs merged
+  const win: Record<number, { s: number; e: number; outcome: string; md: P; ad: P }[]> = {};
+  for (const m of c.mds) for (const a of m.ads) {
+    if (a.e <= c.birth || age(a.s) >= lastAge) continue;
+    const as = Math.max(a.s, c.birth);
+    for (const { h, v } of rankAreas(m.lord, a.lord, 2, age(as))) {
+      const o = OUTC(v), L = (win[h] ??= []), last = L[L.length - 1];
+      if (last && last.outcome === o && Math.abs(last.e - as) < DAY) last.e = a.e; else L.push({ s: as, e: a.e, outcome: o, md: m.lord, ad: a.lord });
+    }
+  }
+  const life_areas = prom.map((p) => ({ id: `h${p.h}`, h: p.h, title: AREA_TITLE[p.h - 1], area: AREA[p.h - 1], strength: p.strength, score: p.score,
+    promise: `${cap(AREA_PROMISE[p.strength][p.h - 1])}.`, why: p.why.slice(0, 3), windows: (win[p.h] ?? []).map((w) => ({ ...w, when: span(w.s, w.e), tense: tense(w.s, w.e) })) }));
   return {
     c, ageNow, nowMs, lagna: SIGN_EN[c.lagna], moon_sign: SIGN_EN[c.moonSign], star: NAK_EN[c.moonNak], pada: c.moonPada, atmakaraka: c.atmakaraka, amatyakaraka: c.amatyakaraka,
-    exact: c.exact, planets, yogas, timeline, mds, d10: d10Line(c),
+    exact: c.exact, planets, yogas, timeline, mds, d10: d10Line(c), life_areas,
   };
 }
 const stage = (a: number) => a < 5 ? "early childhood: home, care and play only" : a < 15 ? "school-age years: home, learning, friends and play" : a < 22 ? "youth: studies, first choices" : a < 40 ? "building years: work, home, family" : a < 60 ? "middle years: responsibility and harvest" : "later years: wisdom, health and legacy";
@@ -259,11 +275,11 @@ function natureLine(c: Chart, p: P) {
       const bad = x.rules.filter((h) => [3, 6, 11].includes(h)), soft = x.rules.filter((h) => [4, 7, 10].includes(h));
       return `Its rule over ${ar(bad)} (areas of effort, rivalry and desire, called trishadaya) makes it a functional malefic for ${L} rising: its gifts come through effort.${soft.length ? ` Its rule over ${ar(soft)} softens this.` : ""}`;
     }
-    case "eighth": return "Ruling the area of sudden changes makes it a demanding planet for you.";
+    case "eighth": return "Ruling the area of sudden changes makes it a tougher planet for you.";
     case "eighth_exempt": return `It rules the area of sudden changes, but ${PN(p)} carries no blame for that, so it stays neutral for you.`;
     case "kendra_benefic": return "A natural benefic that rules only pillar areas (kendra) turns neutral for you (kendradhipati dosha).";
     case "kendra_malefic": return "A natural malefic that rules a pillar area (kendra) turns helpful for you.";
-    case "node": { const d = x.dispositor, f = c.planets[d].func; return `It owns no sign, so it acts for ${PN(d)}, the lord of the sign it sits in, and carries ${PN(d)}'s nature for you (${f > 0 ? "a helper" : f < 0 ? "demanding" : "mixed"}).`; }
+    case "node": { const d = x.dispositor, f = c.planets[d].func; return `It owns no sign, so it acts for ${PN(d)}, the lord of the sign it sits in, and carries ${PN(d)}'s nature for you (${f > 0 ? "a helper" : f < 0 ? "tougher" : "mixed"}).`; }
     default: return `It rules ${ar(x.rules)}, which leaves it neutral for you; it gives the results of where it sits.`;
   }
 }
@@ -302,22 +318,30 @@ function d10Line(c: Chart) {
 }
 
 // ---------------------------------------------------------------- writer
-const BANNED = ["conversation", "talk", "discussion", "sit-down", "check-in", "steady", "steadily", "quiet focus", "with care", "extra care", "extra effort", "patience", "brings you joy", "wider horizons", "the path", "journey", "chapter", "stretch", "energy", "focus on", "a sense of", "may have", "might have", "could have", "perhaps", "comes into focus", "in the picture", "around this time", "self-care", "growth", "blessing", "universe", "realm", "navigate", "embrace", "foster", "resilience", "thrive", "tapestry", "act", "plot", "scene", "logline", "twist"];
-const TE_RULES = "LANGUAGE: Telugu script only, natural Hyderabad Telugu the way a polite friend talks. Always మీరు with polite spoken endings (-ండి, ఉంటారు, అనిపిస్తుంది); never నువ్వు, రా or రేయ్. The only English loanwords allowed are ఫోన్ and టైమ్; every other word is Telugu, written in Telugu letters. Never use Tamil, Kannada, Latin or any other script. No bookish words (కలదు, యొక్క, మరియు, తద్వారా, వ్యక్తి, ప్రణాళిక, విశ్వాసం, ఆందోళన, తెలియజేయ, కేటాయించ, శ్రద్ధగా). Vedic terms in their common Telugu forms: మహాదశ, అంతర్దశ, లగ్నం, రాశి, నక్షత్రం, యోగం, ఏలినాటి శని, అష్టమ శని, అర్ధాష్టమ శని; planets సూర్యుడు, చంద్రుడు, కుజుడు, బుధుడు, గురుడు, శుక్రుడు, శని, రాహువు, కేతువు. Month names in Telugu; years as digits.";
+const AVOID = ["effort", "support", "demanding", "helpful", "useful", "weighty", "journey", "energy", "growth", "navigate", "embrace", "foster", "thrive", "resilience", "chapter", "act", "plot", "scene", "logline", "twist", "path", "realm", "tapestry", "universe", "blessing", "a sense of", "focus on", "steady", "steadily", "snags", "intertwine", "mingle", "sharpen", "quiet", "quietly"];
+const TE_RULES = "LANGUAGE: Telugu script only, natural Hyderabad Telugu the way a polite friend talks. Always మీరు with polite spoken endings (-ండి, ఉంటారు, అనిపిస్తుంది); never నువ్వు, రా or రేయ్. The only English loanwords allowed are ఫోన్ and టైమ్; every other word is Telugu, written in Telugu letters (no ప్లాన్, రిస్క్, కెరీర్, ఫ్యామిలీ, సపోర్ట్). Never use Tamil, Kannada, Latin or any other script. No bookish words (కలదు, యొక్క, మరియు, తద్వారా, ప్రణాళిక, విశ్వాసం, ఆందోళన, తెలియజేయ, కేటాయించ, శ్రద్ధగా): say టైమ్ పెట్టండి, not సమయం కేటాయించండి; say చెప్పండి, not తెలియజేయండి; say జాగ్రత్తగా, not శ్రద్ధగా. Vedic terms in their common Telugu forms: మహాదశ, అంతర్దశ, లగ్నం, రాశి, నక్షత్రం, యోగం, ఏలినాటి శని, అష్టమ శని, అర్ధాష్టమ శని; planets సూర్యుడు, చంద్రుడు, కుజుడు, బుధుడు, గురుడు, శుక్రుడు, శని, రాహువు, కేతువు. Month names in Telugu; years as digits.";
+const STYLE: Record<"en" | "te", string> = {
+  en: "STYLE EXAMPLES (style only, never copy; each is built from one area meaning): past 'Money asked you to think before you spent. You picked up the habit of keeping a little aside.' current 'Home is where you recharge right now. Small comforts there count for more than big plans.' future 'Work starts to notice what you quietly build. Credit may come in steps rather than all at once.' tip 'Write down one goal you want seen this year.'",
+  te: "STYLE EXAMPLES (style only, never copy; each is built from one area meaning): past 'ఖర్చు పెట్టే ముందు ఆలోచించడం డబ్బు మీకు నేర్పింది. నెలనెలా కొంచెం పక్కన పెట్టే అలవాటు వచ్చింది.' current 'ఇప్పుడు ఇల్లే మీకు అసలైన విశ్రాంతి. పెద్ద ఆలోచనల కంటే చిన్న సౌకర్యాలే ఎక్కువ సంతోషం ఇస్తాయి.' future 'మీరు నిశ్శబ్దంగా చేసే పనిని పనిచోట గమనించడం మొదలవుతుంది. గుర్తింపు ఒక్కసారిగా కాకుండా మెల్లగా రావచ్చు.' tip 'ఈ ఏడాది అందరికీ కనిపించాలనుకునే ఒక లక్ష్యాన్ని రాసి పెట్టుకోండి.'",
+};
 function sys(L: ReadingLocale) {
   return [
-    "You are a seasoned Vedic astrologer writing one person's Life map for a mobile app, like a family astrologer who knows this chart well. Output JSON only, matching the schema.",
-    "The app already prints every chart fact from code (each planet's role, placement, the sub-phase relations and the sky events). Never repeat or recite those facts; say what they MEAN for this person's life.",
-    "HARD RULES:",
-    "1. Every text field is EXACTLY two complete sentences, eight to twenty words each, no semicolons, no lists. Tips are ONE short sentence.",
-    "2. Titles: two to four words in sentence case: capitalise ONLY the first word and planet or yoga names (right: 'Home and gains', 'Mercury\'s wise years'; wrong: 'Home and Gains', 'Mercury\'s Wise Years'). Never start two texts with the same three words. Never open with 'This period', 'This time', 'During' or 'These years'.",
-    "3. Tense: past = simple past, reflect only: no advice, no hedging words (may, might, could, can, perhaps, probably). current = present tense, direct, no hedging, no advice inside the story (the one gentle suggestion goes ONLY in now_suggestion). future = 'may' or 'can', plus one tip in the tip field.",
-    "4. Never invent events. Do not claim school, college, jobs, promotions, marriage, children, moves, illness, travel or any happening. Write what the period was ABOUT (its theme words) and how it felt, in general terms. Mention a sky event or month only when it is given as key or turning fact, with its month and year exactly as given.",
-    "5. Use the effect wording only: never recite friendship, rival, trine, angle, kendra, Ashtakavarga or points; never write house numbers, scores or digits other than years given to you.",
-    "6. Age-appropriate: under five = home, care, play and family warmth only; five to fourteen = home, learning, friends and play; no career, money or romance before eighteen.",
-    "7. Plain, warm, grade-seven words. Light Vedic terms only when given (Mahadasha = main phase, Antardasha = sub-phase), always with their plain meaning.",
-    `8. Never use these words or phrases: ${BANNED.join(", ")}.`,
-    L === "te" ? TE_RULES : "LANGUAGE: English, warm and clear, like a trusted family astrologer.",
+    "You write the Life map screen of a personal-insight app built on the reader's own birth chart, like a close friend who knows Vedic astrology well. Output JSON only, matching the schema.",
+    "HOW THIS WORKS: code has already applied every Vedic rule (what the birth chart promises for each life area, which areas each period switches on, how strong the period's planet is, and transits that sharpen or soften an area). Each card gives you its AREAS, each with a plain MEANING, how it goes in that period (comes easily, mixed, needs work) and sometimes a TIMING note. Your only job is to connect those into natural lines about everyday life. Never add themes that are not in the card's areas.",
+    "RULES:",
+    "1. Grounded: every story is built from its own areas' meanings; `src` lists the area ids you used. Never write a line that would fit anyone.",
+    "2. Relatable: what THIS person does or feels in everyday life. Everyday situations are fine; invented events are not (no claims about school, jobs, promotions, marriage, children, moves, illness or travel happening).",
+    "3. Every text field is exactly two full sentences, six to eighteen words each, no semicolons or lists. A tip or suggestion is one short sentence that starts with a verb.",
+    "4. Tense: past = simple past, reflection only, no advice and no may, might, could, can, perhaps or probably. current = present tense, plain statements, no advice inside the story; the single gentle suggestion goes only in now_suggestion. future = sentence one says plainly what the period is about, with no may, can, might or could; only sentence two may use may or can, and about half of the future lines in this answer should use none at all; one tip.",
+    "5. Each line adds a new idea. Never reuse a verb or word root across lines in this answer, and never start two lines with the same word.",
+    `6. Never use these words: ${AVOID.join(", ")}.`,
+    "7. Titles: two to four words in sentence case (capitalise only the first word and names), for example 'Home and gains', 'Mercury\'s wise years'.",
+    "8. No house numbers, scores, ratings or digits other than the years given. Light Vedic terms only with a plain gloss: main phase (Mahadasha), sub-phase (Antardasha).",
+    "9. Age-appropriate: under five = home, care, play and family warmth only; five to fourteen = home, learning, friends and play; no career, money or romance before eighteen.",
+    "10. Kind and practical; no fear, no guarantees; never assume gender, job or marital status.",
+    "11. Never list area names and never string three nouns together. Turn each meaning into one concrete everyday picture: something they did, noticed or felt. Mention a sky event (Sade Sati, Saturn return and so on) only in the line that has its timing note, with a short plain gloss, and not as the opening words of a sentence.",
+    L === "te" ? TE_RULES : "LANGUAGE: English, warm and casual, like a close friend over tea. Plain grade-6 words, contractions fine.",
+    STYLE[L === "te" ? "te" : "en"],
   ].join("\n");
 }
 const Sx = { type: "string" };
@@ -329,22 +353,25 @@ export function buildRequests(g: Guide, L: ReadingLocale) {
   const S = sys(L);
   reqs.push({
     name: "planets", system: S,
-    user: `${head(g)}\n\nTASK: for each planet write gist (keep the planet field exactly as given, in English, e.g. \"Sun\"): two sentences on what this planet means in this person's everyday life, from its facts. Present tense; no advice.\n\nPLANETS:\n${g.planets.map((p) => JSON.stringify({ planet: p.p, stands_for: p.one_line, job: p.job, nature: p.nature, placement: p.rows.map((r) => r.v).join(" ") })).join("\n")}`,
+    user: `${head(g)}\n\nTASK: for each planet write gist (keep the planet field exactly as given, in English, e.g. \"Sun\"): two plain, friendly sentences on what this planet means in this person's everyday life, built from its two most telling facts. Full sentences with a subject and a verb; never a word list (at most two things named per sentence). Present tense; no advice.\n\nPLANETS:\n${g.planets.map((p) => JSON.stringify({ planet: p.p, stands_for: p.one_line, job: p.job, nature: p.nature, placement: p.rows.map((r) => r.v).join(" ") })).join("\n")}`,
     schema: O({ planets: A(O({ planet: { type: "string", enum: g.planets.map((p) => p.p) }, gist: Sx })) }),
   });
+  const HOW: Record<Tone, string> = { support: "easier stretch", mixed: "mixed stretch", cost: "harder stretch" };
+  const areaLine = (x: { id: string; title: string; outcome: string; meaning: string; timing: string; promise: string }) => `- [${x.id}] ${x.title}: birth-chart promise ${x.promise}; in this period it ${x.outcome}; meaning: "${x.meaning}"${x.timing ? `; timing: ${x.timing}` : ""}`;
+  const HIDS = Array.from({ length: 12 }, (_, i) => `h${i + 1}`);
   for (const m of g.mds) {
     const cur = m.tense === "current";
     reqs.push({
       name: `md_${m.planet.toLowerCase()}`, system: S,
-      user: `${head(g)}\n\nMAIN PHASE (Mahadasha): ${m.planet}, ${m.when}, ages ${m.ages}, ${m.stage}, tense ${m.tense}, tone ${m.tone}.\nWHY THE TONE: ${m.reasons.join("; ")}.\nOPENING FACT (${m.opening.when}): ${m.opening.fact}\nTURNING FACT (${m.turning.when}): ${m.turning.fact}\nENDING FACT (${m.ending.when}): ${m.ending.fact}\n\nTASK: write title; gist (why this main phase is the way it is, from the tone reasons); opening, turning and ending (each two sentences, each anchored on its fact; past chapters reflect, the current one is present, future uses may/can). Then, for EVERY sub-phase card below in order: title, story (two sentences: sentence one = what the sub-phase is about from its theme words, coloured by its effect; sentence two = how it felt (past), what is live now (current) or what may open (future), anchored on key if given), tip (future only, one sentence; empty string for past and current).${cur ? " Also write now_suggestion: one gentle suggestion sentence for the current sub-phase." : " now_suggestion = empty string."}\n\nSUB-PHASES:\n${m.ads.map((a) => JSON.stringify({ id: a.id, planet: a.planet, when: a.when, age: a.age, stage: a.stage, tense: a.tense, tone: a.tone, effect: a.effect, theme: a.theme, key: a.key })).join("\n")}`,
-      schema: O({ title: Sx, gist: Sx, opening: Sx, turning: Sx, ending: Sx, now_suggestion: Sx, ads: A(O({ id: Sx, title: Sx, story: Sx, tip: Sx })) }),
+      user: `${head(g)}\n\nMAIN PHASE (Mahadasha): ${m.planet}, ${m.when}, ages ${m.ages}, ${m.stage}, tense ${m.tense}, overall a ${HOW[m.tone as Tone]}.\nWHAT THIS MAIN PHASE SWITCHES ON (strongest first):\n${m.areas.map(areaLine).join("\n")}\nOPENING FACT (${m.opening.when}): ${m.opening.fact}\nTURNING FACT (${m.turning.when}): ${m.turning.fact}\nENDING FACT (${m.ending.when}): ${m.ending.fact}\n\nQUESTIONS (answer each one separately):\n- title: a short name for this main phase, from its first area.\n- gist: what is this main phase mainly about in their life? Two sentences from the areas above.\n- opening, turning, ending: what the start, the turning point and the close feel like, each anchored on its fact (past reflects, current is present, future uses may or can lightly).\n- For EVERY sub-phase below, in order: title; story = sentence one says what this stretch is about in daily life from its FIRST area's meaning and how it goes; sentence two adds its second area or its timing note; tip = future only (one sentence), else empty string; src = the area ids you used.${cur ? "\n- now_suggestion: one gentle suggestion sentence for the current sub-phase, from its areas." : "\n- now_suggestion: empty string."}\n\nSUB-PHASES:\n${m.ads.map((a) => JSON.stringify({ id: a.id, planet: a.planet, when: a.when, age: a.age, stage: a.stage, tense: a.tense, how: HOW[a.tone], areas: a.areas.map((x) => ({ id: x.id, title: x.title, outcome: x.outcome, meaning: x.meaning, timing: x.timing })), key: a.key })).join("\n")}`,
+      schema: O({ title: Sx, gist: Sx, opening: Sx, turning: Sx, ending: Sx, now_suggestion: Sx, ads: A(O({ id: Sx, title: Sx, story: Sx, tip: Sx, src: A({ type: "string", enum: HIDS }) })) }),
     });
   }
   const ca = g.mds.flatMap((m) => m.ads).find((a) => a.tense === "current");
   if (ca?.pds.length) {
     reqs.push({
       name: "slices", system: S,
-      user: `${head(g)}\n\nCURRENT SUB-PHASE: ${ca.planet}, ${ca.when}.\nTASK: for each slice (Pratyantar) write title and line: two short sentences on ONE life area from its theme, coloured by its effect. Past and current slices give NO advice; a future slice may end its second sentence with a short pointer using may or can. Mention a sky event only if key is given.\n\nSLICES:\n${ca.pds.map((x) => JSON.stringify({ id: x.id, planet: x.planet, when: x.when, tense: x.tense, effect: x.effect, theme: x.theme, key: x.key })).join("\n")}`,
+      user: `${head(g)}\n\nCURRENT SUB-PHASE: ${ca.planet}, ${ca.when}.\nQUESTION: for each slice (Pratyantar), what does its one area look like in daily life during those weeks? title + line (two short sentences from that area's meaning and how it goes). Past and current slices give no advice; a future slice may end with a short pointer using may or can. Mention a sky event only if key is given.\n\nSLICES:\n${ca.pds.map((x) => JSON.stringify({ id: x.id, planet: x.planet, when: x.when, tense: x.tense, how: HOW[x.tone], areas: x.areas.map((y) => ({ id: y.id, title: y.title, outcome: y.outcome, meaning: y.meaning, timing: y.timing })), key: x.key })).join("\n")}`,
       schema: O({ slices: A(O({ id: Sx, title: Sx, line: Sx })) }),
     });
   }
@@ -356,6 +383,7 @@ function codeStrings(g: Guide) {
   g.planets.forEach((p) => { m[`p.${p.p}.one`] = p.one_line; m[`p.${p.p}.job`] = p.job; m[`p.${p.p}.nat`] = p.nature; p.rows.forEach((r, i) => { m[`p.${p.p}.r${i}`] = r.v; }); });
   g.yogas.forEach((y, i) => { m[`y.${i}.name`] = `${y.name} yoga`; m[`y.${i}.gloss`] = y.gloss; m[`y.${i}.cond`] = y.cond; if (y.weak) m[`y.${i}.weak`] = y.weak; });
   if (g.d10) m["d10"] = g.d10;
+  g.life_areas.forEach((x) => { m[`la.${x.id}`] = x.promise; });
   g.mds.forEach((md) => { if (md.best_heavy) m[`${md.id}.bh`] = md.best_heavy; md.ads.forEach((a) => { m[`${a.id}.along`] = a.along; a.pds.forEach((x) => { m[`${a.id}.${x.id}.along`] = x.along; }); }); });
   return m;
 }
@@ -387,17 +415,18 @@ export function assemble(g: Guide, L: ReadingLocale, outs: Out[], te: Record<str
     yogas: g.yogas.map((y, i) => ({ key: y.key, planets: y.planets, name: T(`y.${i}.name`, `${y.name} yoga`), gloss: T(`y.${i}.gloss`, y.gloss), cond: T(`y.${i}.cond`, y.cond), weak: y.weak ? T(`y.${i}.weak`, y.weak) : "" })),
     d10: g.d10 ? T("d10", g.d10) : null,
     timeline: g.timeline.map((x) => ({ planet: x.planet, start_iso: iso(x.s), end_iso: iso(x.e), tone: x.tone, current: x.current })),
+    life_areas: g.life_areas.map((x) => ({ id: x.id, h: x.h, strength: x.strength, promise: T(`la.${x.id}`, x.promise), windows: x.windows.map((w) => ({ start_iso: iso(w.s), end_iso: iso(w.e), outcome: w.outcome, md: w.md, ad: w.ad, tense: w.tense })) })),
     mds: g.mds.map((m) => {
       const o = (outs.find((x) => x.__name === `md_${m.planet.toLowerCase()}`) ?? {}) as { title?: string; gist?: string; opening?: string; turning?: string; ending?: string; now_suggestion?: string; ads?: { id: string; title: string; story: string; tip: string }[] };
       const at = new Map((o.ads ?? []).map((x) => [x.id, x]));
       return {
         id: m.id, planet: m.planet, start_iso: iso(m.s), end_iso: iso(m.e), ages: m.ages, age_from: m.age0, tense: m.tense, section: m.section, tone: m.tone,
-        title: o.title ?? "", gist: o.gist ?? "", best_heavy: m.best_heavy ? T(`${m.id}.bh`, m.best_heavy) : "", best: m.best, heavy: m.heavy,
+        areas: m.areas.map((x) => ({ id: x.id, h: x.h, outcome: x.outcome })), title: o.title ?? "", gist: o.gist ?? "", best_heavy: m.best_heavy ? T(`${m.id}.bh`, m.best_heavy) : "", best: m.best, heavy: m.heavy,
         beats: [{ k: "opening", when: L === "te" ? monYr(Date.parse(iso(m.s)), "te") : m.opening.when, text: o.opening ?? "" }, { k: "turning", when: L === "te" ? m.turning.when_te : m.turning.when, text: o.turning ?? "" }, { k: "ending", when: L === "te" ? monYr(m.e, "te") : m.ending.when, text: o.ending ?? "" }],
         ads: m.ads.map((a) => {
           const w = at.get(a.id);
           return {
-            id: a.id, planet: a.planet, start_iso: iso(a.s), end_iso: iso(a.e), tense: a.tense, tone: a.tone, along: T(`${a.id}.along`, a.along), sky: a.sky.map(evOut),
+            id: a.id, planet: a.planet, start_iso: iso(a.s), end_iso: iso(a.e), tense: a.tense, tone: a.tone, areas: a.areas.map((x) => ({ id: x.id, h: x.h, outcome: x.outcome })), along: T(`${a.id}.along`, a.along), sky: a.sky.map(evOut),
             title: w?.title ?? "", story: w?.story ?? "", tip: a.tense === "future" ? (w?.tip ?? "") : "", suggestion: a.tense === "current" ? (o.now_suggestion ?? "") : "",
             slices: a.pds.map((x) => ({ id: x.id, planet: x.planet, start_iso: iso(x.s), end_iso: iso(x.e), tense: x.tense, tone: x.tone, along: T(`${a.id}.${x.id}.along`, x.along), sky: x.sky.map(evOut), title: sl.get(x.id)?.title ?? "", line: sl.get(x.id)?.line ?? "" })),
           };
