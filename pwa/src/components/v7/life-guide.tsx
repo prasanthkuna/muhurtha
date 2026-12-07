@@ -27,7 +27,7 @@ const COPY: Record<"en" | "te", Record<string, string>> = {
     past: "Past", future: "Ahead", noArea: "No area of its own (a shadow planet).",
     support: "Flows well", mixed: "Mixed", cost: "Takes effort", later: "Later life",
     oneLine: "{p} in one line", job: "Its job in your chart", placed: "How it's placed for you", verdict: "So, this phase for you",
-    sky: "Big sky events in this phase", fallsIn: "Falls in: {p} sub-phase", subJob: "Its job in your chart", along: "How it gets along with {p}", subSky: "Sky event starting now",
+    sky: "Big sky events in this phase", fallsIn: "Falls in: {p} sub-phase", subJob: "Its job in your chart", along: "How it gets along with {p}", subSky: "Sky event in this sub-phase",
   },
   te: {
     eyebrow: "మీ జీవిత పటం", title: "దశల వారీగా మీ జీవితం",
@@ -44,7 +44,7 @@ const COPY: Record<"en" | "te", Record<string, string>> = {
     past: "గతం", future: "ముందు", noArea: "దీనికి సొంత భావం లేదు (ఛాయా గ్రహం).",
     support: "కలిసొస్తుంది", mixed: "మిశ్రమం", cost: "కష్టం అడుగుతుంది", later: "తర్వాతి జీవితం",
     oneLine: "{p} ఒక్క మాటలో", job: "మీ జాతకంలో దీని పని", placed: "మీకు ఎలా ఉంది", verdict: "మీకు ఈ దశ ఎలా",
-    sky: "ఈ దశలో పెద్ద గ్రహ సంచారాలు", fallsIn: "{p} అంతర్దశలో", subJob: "మీ జాతకంలో దీని పని", along: "{p}తో ఎలా కలుస్తుంది", subSky: "ఇప్పుడు మొదలయ్యే సంచారం",
+    sky: "ఈ దశలో పెద్ద గ్రహ సంచారాలు", fallsIn: "{p} అంతర్దశలో", subJob: "మీ జాతకంలో దీని పని", along: "{p}తో ఎలా కలుస్తుంది", subSky: "ఈ అంతర్దశలో గ్రహ సంచారం",
   },
 };
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ""));
@@ -138,7 +138,7 @@ function AdRow({ a, g, mdPlanet }: { a: V7GuideAd; g: V7LifeGuide; mdPlanet: str
               <p className="text-[14px] font-medium leading-relaxed text-ink">{a.suggestion}</p>
             </div>
           ) : null}
-          {a.tip && a.tense !== "past" ? <Fact label={c("tip")}>{a.tip}</Fact> : null}
+          {a.tip && a.tense === "future" ? <Fact label={c("tip")}>{a.tip}</Fact> : null}
           {a.job ? (
             <>
               <Fact label={c("subJob")}>{a.job}</Fact>
