@@ -75,7 +75,7 @@ export function screensRequests(x: ReturnType<typeof buildScreensPro>, L: Readin
   const months = [...new Set(x.days.map((d) => d.date.slice(0, 7)))];
   const reqs = [
     // Today is split into two halves of six areas: shorter outputs keep the Telugu script steady (prompt structure only, no output filtering)
-    ...[[1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12]].map((hs, k) => ({ name: k ? "today_b" : "today_a", user: `TODAY LIBRARY. The app shows one card on each day, picked by code from the area the Moon passes through that day. For EACH area below write TWO cards (variant 0 and 1, different angles and different tips): title (two to four words, sentence case), text (two sentences on how a day in that area feels for THIS person, from its promise and its state now), tip (one sentence).\nCURRENT PERIODS: main phase (Mahadasha) ${x.md.planet}, sub-phase (Antardasha) ${x.ad.planet}.\nAREAS:\n${x.areas.filter((a) => hs.includes(a.h)).map((a) => `- h${a.h} ${a.title}: birth-chart promise ${a.strength}, "${a.promise}"; ${a.now}`).join("\n")}${tail}`,
+    ...[[1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12]].map((hs, k) => ({ name: k ? "today_b" : "today_a", user: `TODAY LIBRARY. The app shows one card on each day, picked by code from the area the Moon passes through that day. For EACH area below write TWO cards (variant 0 and 1, different angles and different tips): title (two to four words in sentence case: capitalize only the first word, like 'Calm days at home', never 'Calm Days At Home'), text (two sentences on how a day in that area feels for THIS person, from its promise and its state now), tip (one sentence).\nCURRENT PERIODS: main phase (Mahadasha) ${x.md.planet}, sub-phase (Antardasha) ${x.ad.planet}.\nAREAS:\n${x.areas.filter((a) => hs.includes(a.h)).map((a) => `- h${a.h} ${a.title}: birth-chart promise ${a.strength}, "${a.promise}"; ${a.now}`).join("\n")}${tail}`,
       schema: O({ cards: A(O({ h: { type: "integer", enum: hs }, variant: { type: "integer", enum: [0, 1] }, title: S, text: S, tip: S }), 12) }) })),
     { name: "calendar", user: `MONTH GISTS. For each month write gist: two sentences on what the month is good for, from the best days and the areas switched on now (no dates in the text; the app shows the table).\nSWITCHED ON NOW: ${x.areas.filter((a) => a.on).map((a) => `${a.title} (${a.on})`).join("; ")}.\n${months.map((m) => { const ds = x.days.filter((d) => d.date.startsWith(m)); const best = ds.filter((d) => d.best); return `- ${m}: ${best.length} days with both a good star (tara bala) and a good Moon position (chandra bala); best days fall in areas: ${[...new Set(best.map((d) => AREA_EN[d.h - 1]))].slice(0, 4).join(", ")}; ${ds.filter((d) => d.best && d.on).length} of them land in a switched-on area.`; }).join("\n")}${tail}`,
       schema: O({ months: A(O({ key: { type: "string", enum: months }, gist: S })) }) },
@@ -102,7 +102,7 @@ function assemble(x: ReturnType<typeof buildScreensPro>, L: ReadingLocale, outs:
 }
 
 type Row = { id: string; profile_id: string; locale: ReadingLocale; status: string; content: Record<string, unknown> | null; birth_input_id: string | null; updated_at: string };
-export async function writeScreensPro(admin: SupabaseClient, readingIds: string[], opts: { dryRun?: boolean } = {}) {
+export async function writeScreensPro(admin: SupabaseClient, readingIds: string[], opts: { dryRun?: boolean; only?: "today" } = {}) {
   const t0 = Date.now();
   const { data } = await admin.from("readings").select("id, profile_id, locale, status, content, birth_input_id, updated_at").in("id", readingIds);
   const rows = ((data ?? []) as Row[]).filter((r) => r.status === "ready" && r.content && r.birth_input_id && askProAllowed(r.profile_id));
@@ -115,10 +115,11 @@ export async function writeScreensPro(admin: SupabaseClient, readingIds: string[
     const tot = { cost: 0, calls: 0 }, t1 = Date.now();
     const ctx: Ctx = { admin, profileId: r.profile_id, readingId: r.id, L: r.locale, tot, ids: [] };
     const outs: Record<string, Record<string, unknown>> = {};
-    await Promise.all(screensRequests(x, r.locale).map(async (q) => { const o = await call(ctx, q.system, q.user, `v7_pro1_${q.name}`, q.schema, 12000, () => [], "medium", true); if (o.out) outs[q.name] = o.out; }));
-    const ok = ["today_a", "today_b", "calendar", "bond"].every((k) => outs[k]);
+    await Promise.all(screensRequests(x, r.locale).filter((q) => !opts.only || q.name.startsWith(opts.only)).map(async (q) => { const o = await call(ctx, q.system, q.user, `v7_pro1_${q.name}`, q.schema, 12000, () => [], "medium", true); if (o.out) outs[q.name] = o.out; }));
+    const ok = (opts.only ? ["today_a", "today_b"] : ["today_a", "today_b", "calendar", "bond"]).every((k) => outs[k]);
     per.push({ locale: r.locale, ms: Date.now() - t1, calls: tot.calls, cost: Number(tot.cost.toFixed(5)), ok });
-    results.push({ r, v: ok ? assemble(x, r.locale, outs) : null });
+    const asm = ok ? assemble(x, r.locale, outs) : null;
+    results.push({ r, v: asm && opts.only ? { today_pro: asm.today_pro } as typeof asm : asm });
   }
   const summary = { total_ms: Date.now() - t0, per_locale: per, md: x.md.planet, ad: x.ad.planet, on_now: x.areas.filter((a) => a.on).map((a) => a.h) };
   if (opts.dryRun) return { ok: true, dry_run: true, ...summary, preview: results.map((y) => y.v) };
