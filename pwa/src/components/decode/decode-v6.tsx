@@ -59,7 +59,7 @@ export function DecodeV6({ d6, luck, footer }: { d6: Decode6View; luck: NatalLuc
   return (
     <div className="space-y-5" data-testid="decode-loaded" data-decode-version="v6">
       {/* Hook: who you are */}
-      <ShareUnit source="decode" line={p.one_liner || p.title} planet="Moon" sheet={{ type: "decode", build: buildFull }}>
+      <ShareUnit source="decode" title={p.title} line={p.one_liner || p.title} planet="Moon" sheet={{ type: "decode", build: buildFull }}>
       <section
         data-testid="decode6-hero"
         className="relative overflow-hidden rounded-2xl border border-gold-accent/35 bg-gradient-to-br from-paper via-paper to-gold-wash/30 px-5 py-6 shadow-[0_10px_32px_rgba(119,84,31,0.08)]"
@@ -110,7 +110,7 @@ export function DecodeV6({ d6, luck, footer }: { d6: Decode6View; luck: NatalLuc
       </section>
 
       {/* Gift and shadow */}
-      <ShareUnit source="decode" line={p.superpower} planet="Sun" sheet={{ type: "decode", build: buildFull }}>
+      <ShareUnit source="decode" title={t("d6.superpower")} line={p.superpower} planet="Sun" sheet={{ type: "decode", build: buildFull }}>
       <section className={`${tile} space-y-3`} data-testid="decode6-trio">
         <div className="pr-8"><Row title={t("d6.superpower")} body={p.superpower} /></div>
         {p.hidden_strength ? <Row title={t("d6.hidden")} body={p.hidden_strength} /> : null}

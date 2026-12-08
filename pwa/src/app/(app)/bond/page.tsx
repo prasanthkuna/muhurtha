@@ -279,7 +279,7 @@ function BondInner() {
   const m = status.match!;
   return (
     <div className="space-y-5">
-      <ShareUnit source="bond" line={t(`bond.bandLine.${m.band}`)} sheet={{ type: "match", build: (): CardData | null => ({
+      <ShareUnit source="bond" title={t(`bond.band.${m.band}`)} names={[m.a_name, m.b_name]} line={t(`bond.bandLine.${m.band}`)} sheet={{ type: "match", build: (): CardData | null => ({
               title: t(`bond.band.${m.band}`),
               value: v7 ? undefined : `${m.total} / 36`,
               body: t(`bond.bandLine.${m.band}`),

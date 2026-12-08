@@ -469,11 +469,6 @@ export default function TodayPage() {
         </div>
       ) : null}
 
-      {childChart ? null : (
-        <Link href="/decode" className="block text-center text-sm text-gold-text">
-          {t("today.whyDecode")}
-        </Link>
-      )}
     </div>
   );
 }

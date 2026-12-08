@@ -141,6 +141,7 @@ export function AskAnswerCard({
     <div data-testid="ask-answer" className="mr-1 space-y-3">
       <ShareUnit
         source="ask"
+        title={t("ask.answerLabel")}
         line={ai?.headline || result.directAnswer}
         planet={ai?.why.find((x) => x.planet !== "none")?.planet}
         sheet={{ type: "ask", build: buildFull }}

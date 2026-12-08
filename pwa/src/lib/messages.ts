@@ -163,7 +163,6 @@ const en: MessageTree = {
   today: {
     loading: "Getting today ready…",
     checkTiming: "Check timing for something",
-    whyDecode: "Why this fits you → Decode",
     outlook: "This week, month & year",
     hideOutlook: "Hide",
     week: "This week",
@@ -258,7 +257,6 @@ const en: MessageTree = {
     associationNote: "These come from old Moon-sign tables. Fun tradition, not math.",
   },
   explainer: {
-    whyThis: "Why this?",
     gotIt: "Got it",
     close: "Close",
   },
@@ -586,7 +584,6 @@ const te: MessageTree = {
   today: {
     loading: "ఈరోజు లోడ్ అవుతోంది…",
     checkTiming: "మీ పనికి టైమ్ చెక్ చేయండి",
-    whyDecode: "ఇది మీకే ఎందుకు → డీకోడ్",
     outlook: "వారం / నెల / సంవత్సరం",
     hideOutlook: "క్లోజ్",
     week: "ఈ వారం",
@@ -793,7 +790,6 @@ const hi: MessageTree = {
   today: {
     loading: "आज…",
     checkTiming: "Purpose timing देखें",
-    whyDecode: "Decode →",
     outlook: "सप्ताह / महीना / वर्ष",
     hideOutlook: "छुपाएं",
     week: "इस सप्ताह",

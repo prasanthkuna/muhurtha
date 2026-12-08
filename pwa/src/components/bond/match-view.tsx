@@ -19,7 +19,7 @@ export function MatchView({ match, text }: { match: MatchFull; text: MatchText |
   return (
     <div className="space-y-5" data-testid="match-view">
       {text ? (
-        <ShareUnit source="bond" line={withoutNames(text.summary, names) || withoutNames(text.headline, names)}>
+        <ShareUnit source="bond" title={text.headline} fallbackTitle={t(`bond.band.${match.band}`)} names={names} line={withoutNames(text.summary, names) || withoutNames(text.headline, names)}>
         <section className="rounded-3xl border border-gold-accent/25 bg-paper px-5 py-5">
           <h2 className="pr-9 font-serif text-[1.35rem] leading-snug text-ink">{text.headline}</h2>
           <p className="mt-2 text-[15px] leading-relaxed text-ink-secondary">{text.summary}</p>
@@ -55,7 +55,7 @@ export function MatchView({ match, text }: { match: MatchFull; text: MatchText |
           const pct = Math.round((k.points / k.max) * 100);
           const tone = pct >= 75 ? "bg-success-ink/70" : pct >= 40 ? "bg-gold-accent" : "bg-warning-ink/60";
           return (
-            <ShareUnit key={k.id} source="bond" line={withoutNames(plain.get(k.id), names) || t(`bond.kootaWhat.${k.id}`)}>
+            <ShareUnit key={k.id} source="bond" title={t(`bond.koota.${k.id}`)} fallbackTitle={t(`bond.band.${match.band}`)} names={names} line={withoutNames(plain.get(k.id), names) || t(`bond.kootaWhat.${k.id}`)}>
             <div className="rounded-2xl border border-line bg-paper px-4 py-3" data-testid={`koota-${k.id}`}>
               <div className="flex items-baseline justify-between gap-3 pr-9">
                 <p className="text-sm font-semibold text-ink">{t(`bond.koota.${k.id}`)}</p>
@@ -89,7 +89,7 @@ export function MatchView({ match, text }: { match: MatchFull; text: MatchText |
               ))}
             </ul>
           </section>
-          <ShareUnit source="bond" line={withoutNames(text.practise, names)}>
+          <ShareUnit source="bond" title={t("bond.practise")} fallbackTitle={t(`bond.band.${match.band}`)} names={names} line={withoutNames(text.practise, names)}>
           <section className="rounded-2xl bg-gold-wash/40 px-4 py-3">
             <h3 className="pr-9 text-sm font-semibold text-gold-text">{t("bond.practise")}</h3>
             <p className="mt-1 text-[15px] leading-relaxed text-ink">{text.practise}</p>

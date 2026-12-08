@@ -154,6 +154,7 @@ function DayDetail({ d, label, today, zone, nowMs }: { d: CalDay; label?: string
   return (
     <ShareUnit
       source="calendar"
+      title={`${shortDate(d.date, locale)} · ${t(`cal.tone.${d.tone}`)}`}
       line={[why, bestLine].filter(Boolean).join(" ") || t(`cal.tone.${d.tone}`)}
       sheet={{ type: "calendar", build: (): CardData | null => ({
               title: `${shortDate(d.date, locale)} · ${t(`cal.tone.${d.tone}`)}`,

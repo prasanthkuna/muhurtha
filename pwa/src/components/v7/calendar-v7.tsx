@@ -7,7 +7,7 @@ import { useLocale } from "@/context/locale-context";
 import { cn } from "@/components/ui/cn";
 import { v7CardFor, type V7View } from "@/lib/v7";
 import { IconMedallion } from "./icons";
-import { useV7Copy, useV7Label, v7Tile, WhyChip, WhyProvider } from "./why";
+import { useV7Copy, useV7Label, v7Tile } from "./why";
 import { Dot } from "@/components/celestial/marks";
 import { CalendarPro } from "./screens-pro";
 
@@ -38,7 +38,7 @@ export function CalendarV7({ v, today }: { v: V7View; today: string }) {
   const proDay = (date: string) => v.calendar_pro?.days.find((x) => x.date === date);
   const used = [...new Set(days.map((d) => d.house))].sort((a, b) => a - b);
   return (
-    <WhyProvider>
+    <>
       <div className="space-y-3" data-testid="v7-calendar">
         <div className="flex items-center justify-between">
           <button type="button" aria-label="previous month" disabled={mi === 0} onClick={() => setMi(mi - 1)} className="rounded-full p-2 text-ink-secondary disabled:opacity-30"><ChevronLeft className="h-5 w-5" /></button>
@@ -59,7 +59,7 @@ export function CalendarV7({ v, today }: { v: V7View; today: string }) {
           </section>
         ) : null}
         {line ? (
-          <ShareUnit source="calendar" line={line}>
+          <ShareUnit source="calendar" title={c("month")} line={line}>
           <section className={v7Tile} data-testid="v7-month-line">
             <p className={`${label} pr-9`}>{c("month")}</p>
             <p className="mt-1 text-[15px] leading-relaxed text-ink">{line}</p>
@@ -87,13 +87,13 @@ export function CalendarV7({ v, today }: { v: V7View; today: string }) {
           ))}
         </div>
         {pd && pp ? (
-          <ShareUnit source="calendar" line={entry?.text || entry?.title || ""}>
+          <ShareUnit source="calendar" title={entry?.title || pp.label} line={entry?.text || entry?.title || ""}>
           <section className={v7Tile} data-testid="v7-cal-detail">
             <p className={`${label} flex items-center gap-2 pr-9`}><IconMedallion kind="purpose" id={pd.house} size="xs" />{pp.label}</p>
             {entry ? (
               <>
                 <p className="mt-1 text-[16px] font-semibold text-ink">{entry.title}</p>
-                <p className="mt-1 text-[15px] leading-relaxed text-ink-secondary">{entry.text} <WhyChip why={entry.why} /></p>
+                <p className="mt-1 text-[15px] leading-relaxed text-ink-secondary">{entry.text}</p>
               </>
             ) : null}
           </section>
@@ -107,6 +107,6 @@ export function CalendarV7({ v, today }: { v: V7View; today: string }) {
         </details>
         <CalendarPro v={v} month={ym} />
       </div>
-    </WhyProvider>
+    </>
   );
 }

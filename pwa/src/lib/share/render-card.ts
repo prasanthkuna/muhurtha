@@ -323,6 +323,7 @@ function renderPortrait(ctx: Ctx, p: CardPayload, w: number, h: number) {
   type Layout = {
     r: number;
     gaps: number;
+    head: { size: number; lines: string[] } | null;
     title: { size: number; lines: string[] };
     value: { size: number; lines: string[] } | null;
     body: { size: number; lines: string[] } | null;
@@ -332,27 +333,30 @@ function renderPortrait(ctx: Ctx, p: CardPayload, w: number, h: number) {
   const measure = (step: number): Layout => {
     const r = Math.max(quote ? 52 : 70, (quote ? (tall ? 110 : 88) : tall ? 130 : 104) - step * 8);
     const gaps = Math.max(18, (tall ? 46 : 34) - step * 3);
+    const head = quote && p.data.value ? fitLines(ctx, p.data.value, SERIF, (tall ? 56 : 50) - step * 2, 32, contentW, 2) : null;
     const title = quote
-      ? fitLines(ctx, p.data.title, SERIF, (tall ? 96 : 84) - step * 3, 40, contentW, tall ? 9 : 7)
+      ? fitLines(ctx, p.data.title, SERIF, (tall ? 96 : 84) - step * 3 - (head ? 8 : 0), 40, contentW, tall ? 8 : 6)
       : fitLines(ctx, p.data.title, SERIF, (tall ? 78 : 66) - step * 2, 40, contentW, 3);
-    const value = p.data.value
+    const value = !quote && p.data.value
       ? fitLines(ctx, p.data.value, SERIF, (tall ? 84 : 70) - step * 2, 38, contentW, 1)
       : null;
     const bodyLines = Math.max(2, (tall ? 7 : 5) - Math.floor(step / 2));
     const body = p.data.body
       ? fitLines(ctx, p.data.body, SANS, (tall ? 40 : 34) - step, 26, contentW - 40, bodyLines)
       : null;
-    const blocks: number[] = [(r + 14) * 2, title.lines.length * title.size * 1.22];
+    const blocks: number[] = [(r + 14) * 2];
+    if (head) blocks.push(head.lines.length * head.size * 1.22);
+    blocks.push(title.lines.length * title.size * 1.22);
     if (value) blocks.push(value.lines.length * value.size * 1.18);
     if (p.data.subtitle) blocks.push(subtitleSize * 1.3);
     if (body) blocks.push(34 + body.lines.length * body.size * 1.42);
     if (p.data.chips?.length) blocks.push(56);
     const totalH = blocks.reduce((x, y) => x + y, 0) + gaps * (blocks.length - 1);
-    return { r, gaps, title, value, body, totalH };
+    return { r, gaps, head, title, value, body, totalH };
   };
   let lay = measure(0);
   for (let step = 1; step <= 8 && lay.totalH > bottom - top; step++) lay = measure(step);
-  const { r, gaps, title, value, body } = lay;
+  const { r, gaps, head, title, value, body } = lay;
   let y = top + Math.max(0, (bottom - top - lay.totalH) / 2);
 
   medallion(ctx, p, cx, y + r + 14, r);
@@ -360,6 +364,15 @@ function renderPortrait(ctx: Ctx, p: CardPayload, w: number, h: number) {
 
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
+  if (head) {
+    ctx.fillStyle = C.gold;
+    ctx.font = `${head.size}px ${SERIF}`;
+    for (const line of head.lines) {
+      ctx.fillText(line, cx, y);
+      y += head.size * 1.22;
+    }
+    y += gaps;
+  }
   ctx.fillStyle = C.ink;
   ctx.font = `${title.size}px ${SERIF}`;
   for (const line of title.lines) {
@@ -418,19 +431,31 @@ function renderLandscape(ctx: Ctx, p: CardPayload, w: number, h: number) {
   brandRow(ctx, p, x, inset + 46, right, 0.86);
 
   const quote = p.type === "quote";
-  const title = quote ? fitLines(ctx, p.data.title, SERIF, 52, 28, colW, 5) : fitLines(ctx, p.data.title, SERIF, 56, 36, colW, 2);
-  const value = p.data.value ? fitLines(ctx, p.data.value, SERIF, 58, 36, colW, 1) : null;
+  // Quote: the card's own title is a small gold heading above the line.
+  const head = quote && p.data.value ? fitLines(ctx, p.data.value, SERIF, 34, 24, colW, 2) : null;
+  const title = quote ? fitLines(ctx, p.data.title, SERIF, head ? 46 : 52, 26, colW, head ? 4 : 5) : fitLines(ctx, p.data.title, SERIF, 56, 36, colW, 2);
+  const value = !quote && p.data.value ? fitLines(ctx, p.data.value, SERIF, 58, 36, colW, 1) : null;
   const bodyText = p.data.body ?? p.data.subtitle;
   const body = bodyText ? fitLines(ctx, bodyText, SANS, 30, 24, colW, value ? 2 : 3) : null;
   const bodyColor = quote ? C.gold : C.ink2;
 
   const blockH =
+    (head ? head.lines.length * head.size * 1.22 + 16 : 0) +
     title.lines.length * title.size * 1.2 +
     (value ? 18 + value.size * 1.15 : 0) +
     (body ? 22 + body.lines.length * body.size * 1.38 : 0);
   let y = Math.max(inset + 96, (h - blockH) / 2 - 6);
   ctx.textBaseline = "top";
   ctx.textAlign = "left";
+  if (head) {
+    ctx.fillStyle = C.gold;
+    ctx.font = `${head.size}px ${SERIF}`;
+    for (const line of head.lines) {
+      ctx.fillText(line, x, y);
+      y += head.size * 1.22;
+    }
+    y += 16;
+  }
   ctx.fillStyle = C.ink;
   ctx.font = `${title.size}px ${SERIF}`;
   for (const line of title.lines) {

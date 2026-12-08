@@ -192,7 +192,6 @@ export const V5: Record<AppLocale, Record<string, string>> = {
     "today.chapter": "आपका अभी का अध्याय",
     "today.readLife": "लाइफ मैप में पढ़ें →",
     "today.checkTiming": "किसी काम का समय देखें",
-    "today.whyDecode": "डिकोड में देखें →",
     "settings.languageHint": "चुनी हुई भाषा में आपकी रीडिंग फिर से खुलेगी।",
     "install.afterBody": "मुहूर्त को होम स्क्रीन पर जोड़ें। सूचनाएँ ब्राउज़र के नाम से नहीं, मुहूर्त के नाम से आएँगी।",
     "lang.en": "अंग्रेज़ी",

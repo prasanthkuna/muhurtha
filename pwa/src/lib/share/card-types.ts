@@ -172,7 +172,7 @@ export function sanitizeCardPayload(input: unknown): CardPayload | null {
     locale,
     data: {
       title,
-      value: clean(d.value, 48),
+      value: clean(d.value, o.type === "quote" ? 90 : 48),
       subtitle: clean(d.subtitle, 70),
       body: clean(d.body, 300),
       chips: chips && chips.length ? chips : undefined,
@@ -187,7 +187,8 @@ export function sanitizeCardPayload(input: unknown): CardPayload | null {
 export function cardCaption(p: CardPayload, url: string): string {
   const L = CARD_LABELS[p.locale];
   if (p.type === "quote") {
-    return [`“${p.data.title}”`, p.data.subtitle ? `— ${p.data.subtitle}` : "", "", `${url}`].filter((x, i) => x || i === 2).join("\n");
+    // Title on its own line, then the line, then the link (same shape as the WhatsApp mark).
+    return [p.data.value ?? "", `“${p.data.title}”`, "", `${url}`].filter((x, i) => x || i === 2).join("\n");
   }
   const lines = [`${L.eyebrow[p.type]} · ${p.data.title}`];
   if (p.data.value) lines.push(p.data.value);

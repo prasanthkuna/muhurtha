@@ -10,7 +10,7 @@ import { clip } from "@/lib/share/builders";
 import { SignMedallion } from "@/components/celestial/sign-medallion";
 import { type V7View } from "@/lib/v7";
 import { IconMedallion } from "./icons";
-import { useV7Copy, useV7Label, v7Tile as tile, WhyChip, whyOf, WhyProvider } from "./why";
+import { useV7Copy, useV7Label, v7Tile as tile } from "./why";
 
 export type V7Sign = { moonSignKey?: string | null; moonSymbol?: string; moonSignLabel?: string } | null | undefined;
 
@@ -30,9 +30,9 @@ export function DecodeV7({ v, chapterTitle, footer, sign }: { v: V7View; chapter
               glyph: "decode",
             });
   return (
-    <WhyProvider>
+    <>
       <div className="space-y-5" data-testid="decode-loaded" data-decode-version="v7">
-        <ShareUnit source="decode" line={d.hook.text || d.title.text} planet="Moon" sheet={{ type: "decode", build: buildFull }}>
+        <ShareUnit source="decode" title={d.title.text} line={d.hook.text || d.title.text} planet="Moon" sheet={{ type: "decode", build: buildFull }}>
         <section data-testid="v7-hero" className="relative overflow-hidden rounded-2xl border border-gold-accent/35 bg-gradient-to-br from-paper via-paper to-gold-wash/30 px-5 py-6 shadow-[0_10px_32px_rgba(119,84,31,0.08)]">
           <OrbitBackdrop />
           <div className="relative flex items-start gap-4">
@@ -47,14 +47,13 @@ export function DecodeV7({ v, chapterTitle, footer, sign }: { v: V7View; chapter
               </div>
             ) : null}
           </div>
-          <p className="relative mt-2 text-[16px] leading-relaxed text-ink-secondary">{d.hook.text} <WhyChip why={d.hook.why} /></p>
+          <p className="relative mt-2 text-[16px] leading-relaxed text-ink-secondary">{d.hook.text}</p>
         </section>
         </ShareUnit>
 
         <section className={`${tile} space-y-4`} data-testid="v7-sides">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-serif text-xl text-ink">{c("sides")}</h2>
-            <WhyChip why={whyOf(d.sides.outer, d.sides.inner, d.sides.core)} />
           </div>
           {(["outer", "inner", "core"] as const).map((k) => {
             const s = d.sides[k];
@@ -71,17 +70,16 @@ export function DecodeV7({ v, chapterTitle, footer, sign }: { v: V7View; chapter
         <section className={tile} data-testid="v7-misread">
           <p className={label}>{c("misread")}</p>
           <p className="mt-2 text-[15px] text-ink-tertiary line-through decoration-ink-tertiary/40">{d.misread.seen_as}</p>
-          <p className="mt-1 text-[16px] font-medium leading-relaxed text-ink">{d.misread.really} <WhyChip why={d.misread.why} /></p>
+          <p className="mt-1 text-[16px] font-medium leading-relaxed text-ink">{d.misread.really}</p>
         </section>
 
         <Forces v={v} />
 
-        <ShareUnit source="decode" line={d.gift.text} planet="Sun" sheet={{ type: "decode", build: buildFull }}>
+        <ShareUnit source="decode" title={c("gift")} line={d.gift.text} planet="Sun" sheet={{ type: "decode", build: buildFull }}>
         <section className={`${tile} space-y-3`} data-testid="v7-gift-trap">
           <div>
             <div className="flex items-center justify-between gap-2 pr-9">
               <p className={label}>{c("gift")}</p>
-              <WhyChip why={whyOf(d.gift, d.trap)} />
             </div>
             <p className="mt-1 text-[15px] leading-relaxed text-ink-secondary">{d.gift.text}</p>
           </div>
@@ -108,7 +106,7 @@ export function DecodeV7({ v, chapterTitle, footer, sign }: { v: V7View; chapter
 
         {footer}
       </div>
-    </WhyProvider>
+    </>
   );
 }
 
@@ -126,7 +124,7 @@ function Topics({ v }: { v: V7View }) {
       {first.map((t) => (
         <div key={t.topic_id} className="rounded-2xl border border-gold-accent/30 bg-paper px-4 py-3" data-testid={`v7-topic-${t.topic_id}`}>
           <p className={`${label} flex items-center gap-2`}><IconMedallion kind="topic" id={t.topic_id} size="xs" />{t.name}</p>
-          <p className="mt-1 text-[15px] leading-relaxed text-ink-secondary">{t.text} <WhyChip why={t.why} /></p>
+          <p className="mt-1 text-[15px] leading-relaxed text-ink-secondary">{t.text}</p>
         </div>
       ))}
       {rest.length ? (
@@ -140,7 +138,7 @@ function Topics({ v }: { v: V7View }) {
               {rest.map((t) => (
                 <li key={t.topic_id} className="px-4 py-3" data-testid={`v7-topic-${t.topic_id}`}>
                   <p className="flex items-center gap-2 text-[13px] font-semibold text-ink"><IconMedallion kind="topic" id={t.topic_id} size="xs" />{t.name}</p>
-                  <p className="mt-0.5 text-[15px] leading-relaxed text-ink-secondary">{t.text} <WhyChip why={t.why} /></p>
+                  <p className="mt-0.5 text-[15px] leading-relaxed text-ink-secondary">{t.text}</p>
                 </li>
               ))}
             </ul>
@@ -184,7 +182,6 @@ function Forces({ v }: { v: V7View }) {
     <section className={tile} data-testid="v7-forces">
       <div className="flex items-center justify-between gap-2">
         <h2 className="font-serif text-xl text-ink">{c("forces")}</h2>
-        <WhyChip why={whyOf(...shown)} />
       </div>
       <ul className="mt-3 space-y-3">
         {shown.map((f) => (

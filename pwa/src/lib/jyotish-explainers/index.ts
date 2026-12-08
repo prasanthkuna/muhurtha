@@ -85,25 +85,6 @@ const GRAHA: Record<string, Record<AppLocale, ExplainerEntry>> = {
   },
 };
 
-const LUCKY: Record<AppLocale, ExplainerEntry> = {
-  en: {
-    title: "Traditional sign picks",
-    level0: "Lucky days, numbers and colours here come from old Moon-sign tables, not your full chart.",
-    level1:
-      "These are cultural picks for your Moon sign (Chandra Rashi). A colour or number won't change your day. For timing a task, use Today and Timing.",
-  },
-  te: {
-    title: "రాశి సంప్రదాయ అర్థాలు",
-    level0: "లక్కీ రోజులు, నంబర్స్, కలర్స్ రాశి సంప్రదాయ పట్టిక నుంచి — పూర్తి జాతకం లెక్క కాదు.",
-    level1: "ఇవి సంప్రదాయ నమ్మకాలు, గ్యారంటీ కాదు. పనికి టైమ్ కావాలంటే Today / Timing చూడండి.",
-  },
-  hi: {
-    title: "राशि के पारंपरिक लकी पिक्स",
-    level0: "यहाँ लकी दिन, नंबर और रंग पुरानी चंद्र राशि की तालिका से आते हैं, पूरी कुंडली से नहीं।",
-    level1: "ये परंपरा से चली आ रही बातें हैं; कोई रंग या नंबर आपका दिन नहीं बदलता। किसी काम का समय देखना हो तो Today और Timing खोलिए।",
-  },
-};
-
 export function explainerForGraha(lord: string, locale: AppLocale): ExplainerEntry | null {
   const key = lord.trim();
   const hit = GRAHA[key];
@@ -115,6 +96,3 @@ export function explainerForGraha(lord: string, locale: AppLocale): ExplainerEnt
   };
 }
 
-export function explainerForLucky(locale: AppLocale): ExplainerEntry {
-  return LUCKY[locale] ?? LUCKY.en;
-}

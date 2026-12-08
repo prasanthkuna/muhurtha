@@ -8,7 +8,7 @@ import { v7AddDays, v7CardFor, v7DayFor, v7LuckyDay, v7WeekLine, type V7View } f
 import type { V7Sign } from "./decode-v7";
 import { IconMedallion } from "./icons";
 import { TodayPro } from "./screens-pro";
-import { useV7Copy, useV7Label, v7Tile, WhyChip, WhyProvider } from "./why";
+import { useV7Copy, useV7Label, v7Tile } from "./why";
 
 type Win = { start: string; end: string } | null | undefined;
 
@@ -33,9 +33,9 @@ export function TodayV7({ v, date, isToday, dateLabel, sign, tone, best, slow, o
   const week = v7WeekLine(v, date);
   const lucky = v7LuckyDay(v, date);
   return (
-    <WhyProvider>
+    <>
       <TodayPro v={v} date={date} />
-      <ShareUnit source="today" line={entry.text || entry.title}>
+      <ShareUnit source="today" title={entry.title} line={entry.text || entry.title}>
       <section className="relative overflow-hidden rounded-2xl border border-gold-accent/35 bg-gradient-to-br from-paper via-paper to-gold-wash/30 px-5 py-5" data-testid="v7-today">
         <div className="flex items-center gap-3 pr-9">
           {sign?.moonSignKey || sign?.moonSymbol ? <SignMedallion signKey={sign.moonSignKey} symbol={sign.moonSymbol} size="sm" scintillate={false} /> : null}
@@ -56,7 +56,7 @@ export function TodayV7({ v, date, isToday, dateLabel, sign, tone, best, slow, o
           <p className={label}>{p?.label ?? c("today")}</p>
         </div>
         <h1 className="mt-2 font-serif text-[24px] leading-tight text-ink">{entry.title}</h1>
-        <p className="mt-2 text-[15px] leading-relaxed text-ink-secondary">{entry.text} <WhyChip why={entry.why} /></p>
+        <p className="mt-2 text-[15px] leading-relaxed text-ink-secondary">{entry.text}</p>
         <div className="mt-4 space-y-1.5">
           {entry.do.map((d, i) => (
             <p key={i} className="flex gap-2 text-[15px] text-ink"><span className="mt-[3px] w-10 shrink-0 text-[12px] font-semibold uppercase tracking-wide text-gold-text">{c("todayDo")}</span>{d}</p>
@@ -85,7 +85,6 @@ export function TodayV7({ v, date, isToday, dateLabel, sign, tone, best, slow, o
         <section className={v7Tile} data-testid="v7-today-week">
           <div className="flex items-center justify-between gap-2">
             <p className={label}>{c("thisWeek")}</p>
-            <WhyChip why={week.why} />
           </div>
           <p className="mt-1 text-[15px] leading-relaxed text-ink">{week.text}</p>
         </section>
@@ -99,6 +98,6 @@ export function TodayV7({ v, date, isToday, dateLabel, sign, tone, best, slow, o
           </span>
         </button>
       ) : null}
-    </WhyProvider>
+    </>
   );
 }

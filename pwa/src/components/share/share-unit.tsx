@@ -14,9 +14,9 @@ import { createShareCard, whatsappHref } from "@/lib/share/share-client";
 export type ShareSource = "decode" | "life" | "bond" | "today" | "calendar" | "ask";
 const LONG_PRESS_MS = 450;
 
-/** The WhatsApp message: the line, where it is from, and the card link. Pure so it can be tested. */
-export function waMessage(line: string, source: string, url: string): string {
-  return [`“${line}”`, `— ${source}`, "", url].join("\n");
+/** The WhatsApp message: the card title on its own line, then the content, then the card link. Pure so it can be tested. */
+export function waMessage(title: string, line: string, url: string): string {
+  return [title.trim(), `“${line}”`, "", url].filter((x, i) => x || i === 2).join("\n");
 }
 
 /** The line, or "" when it names anyone (a partner's name must never reach a shared card). */
@@ -38,6 +38,9 @@ export function withoutNames(text: string | null | undefined, names: Array<strin
 export function ShareUnit({
   line,
   source,
+  title,
+  names,
+  fallbackTitle,
   planet,
   sheet,
   className,
@@ -47,6 +50,12 @@ export function ShareUnit({
   /** The statement on the card (a function is read at tap time). */
   line: string | (() => string);
   source: ShareSource;
+  /** The card's visible title (localized); shared as the heading above the line. */
+  title?: string;
+  /** Names that must never be shared (partner names): a title or line naming them is dropped. */
+  names?: Array<string | null | undefined>;
+  /** Heading to use when the title is empty or names someone (Bond: the band label). */
+  fallbackTitle?: string;
   /** English planet name (Saturn, Jupiter...) for the gold glyph on the quote card. */
   planet?: string;
   /** The full sheet for this card (type + data). Defaults to the quote card. */
@@ -63,10 +72,17 @@ export function ShareUnit({
 
   const cardLocale = locale === "te" || locale === "hi" ? locale : "en";
   const quoteData = useCallback((): CardData | null => {
-    const text = clip(typeof line === "function" ? line() : line, 230);
+    const ns = names ?? [];
+    const text = clip(withoutNames(typeof line === "function" ? line() : line, ns), 230);
     if (!text) return null;
-    return { title: text, subtitle: t(`shareWa.from.${source}`), glyph: GRAHA_GLYPHS[(planet ?? "").toLowerCase()] ?? "decode" };
-  }, [line, planet, source, t]);
+    const head = (withoutNames(title, ns) || withoutNames(fallbackTitle, ns)).replace(/\s+/g, " ").trim().slice(0, 90);
+    return {
+      title: text,
+      value: head && head !== text ? head : undefined,
+      subtitle: t(`shareWa.from.${source}`),
+      glyph: GRAHA_GLYPHS[(planet ?? "").toLowerCase()] ?? "decode",
+    };
+  }, [line, title, names, fallbackTitle, planet, source, t]);
 
   const openSheet = useCallback(() => {
     if (sheet) {
@@ -107,7 +123,7 @@ export function ShareUnit({
     }
     try {
       const created = await createShareCard({ type: "quote", locale: cardLocale, data: q });
-      const text = waMessage(q.title, q.subtitle ?? "", `${created.url}?src=wa_quote`);
+      const text = waMessage(q.value ?? "", q.title, `${created.url}?src=wa_quote`);
       if (win) {
         win.location.href = whatsappHref(text);
       } else {
@@ -117,7 +133,7 @@ export function ShareUnit({
       }
     } catch {
       win?.close();
-      await fallback(waMessage(q.title, q.subtitle ?? "", "https://muhurtha-app.vercel.app"));
+      await fallback(waMessage(q.value ?? "", q.title, "https://muhurtha-app.vercel.app"));
     } finally {
       setBusy(false);
     }

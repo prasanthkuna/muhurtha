@@ -146,7 +146,7 @@ function Planets({ g }: { g: V7Guide4 }) {
         ))}
       </div>
       {p ? (
-        <ShareUnit source="life" line={p.gist || p.one_line} planet={p.planet} className="mt-3 border-t border-line/70 pt-2">
+        <ShareUnit source="life" title={pn(p.planet)} line={p.gist || p.one_line} planet={p.planet} className="mt-3 border-t border-line/70 pt-2">
         <div data-testid="guide-planet-open">
           <p className="pr-9 font-serif text-[18px] text-ink"><span aria-hidden className="mr-1">{sym(p.planet)}</span>{pn(p.planet)}</p>
           <p className="mt-1 text-[14px] leading-relaxed text-ink-secondary">{p.one_line}</p>
@@ -227,7 +227,7 @@ function LifeAreas({ g }: { g: V7Guide4 }) {
           </button>
         ))}
       </div>
-      <ShareUnit source="life" line={a.promise ?? ""} planet={curAd?.planet} className="mt-4">
+      <ShareUnit source="life" title={at(a.h)} line={a.promise ?? ""} planet={curAd?.planet} className="mt-4">
       <div className="rounded-xl border border-line/70 bg-canvas px-3 py-3" data-testid="guide-area-detail">
         <div className={cn("flex items-center justify-between gap-2", a.promise ? "pr-9" : "")}>
           <p className="font-serif text-[18px] leading-snug text-ink">{at(a.h)}</p>
@@ -285,7 +285,7 @@ function AdRow({ a, g, md }: { a: V7GAd; g: V7Guide4; md: string }) {
         </span>
       </button>
       {open ? (
-        <ShareUnit source="life" line={a.story ?? ""} planet={a.planet} className="border-t border-line/70">
+        <ShareUnit source="life" title={a.title || pn(a.planet)} line={a.story ?? ""} planet={a.planet} className="border-t border-line/70">
         <div className="space-y-1 px-4 pb-4 pt-2">
           {a.story ? <p className="pt-1 pr-9 text-[15px] leading-relaxed text-ink">{a.story}</p> : null}
           {cur && a.suggestion ? (
@@ -345,7 +345,7 @@ function MdCard({ m, g }: { m: V7GMd; g: V7Guide4 }) {
         </span>
       </button>
       {open ? (
-        <ShareUnit source="life" line={m.gist ?? ""} planet={m.planet} className="border-t border-line/70">
+        <ShareUnit source="life" title={m.title || pn(m.planet)} line={m.gist ?? ""} planet={m.planet} className="border-t border-line/70">
         <div className="px-4 pb-4 pt-2">
           {m.gist ? <p className="pt-1 pr-9 text-[15px] leading-relaxed text-ink">{m.gist}</p> : null}
           {m.best_heavy ? <p className="mt-1.5 text-[13px] leading-relaxed text-ink-secondary" data-testid="guide-best-heavy">{m.best_heavy}</p> : null}
@@ -386,7 +386,7 @@ export function LifeGuide({ g }: { g: V7Guide4 }) {
       </section>
       <Timeline g={g} />
       {curMd && curAd ? (
-        <ShareUnit source="life" line={curAd.story || curAd.title || ""} planet={curAd.planet}>
+        <ShareUnit source="life" title={curAd.title || c("nowCard")} line={curAd.story || curAd.title || ""} planet={curAd.planet}>
         <a href="#current-chapter" className="block rounded-2xl border border-gold-accent/40 bg-gradient-to-br from-paper via-paper to-gold-wash/40 px-5 py-5" data-testid="guide-now">
           <div className="flex items-center gap-3">
             <span className="flex -space-x-2"><IconMedallion kind="force" id={curMd.planet} size="md" className="bg-paper" /><IconMedallion kind="force" id={curAd.planet} size="lg" active /></span>

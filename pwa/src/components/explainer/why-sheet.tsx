@@ -59,22 +59,3 @@ export function WhySheet({ open, onClose, entry }: Props) {
     </div>
   );
 }
-
-export function WhyLink({
-  label,
-  onClick,
-}: {
-  label?: string;
-  onClick: () => void;
-}) {
-  const { t } = useLocale();
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="text-xs font-semibold text-gold-text underline-offset-2 hover:underline"
-    >
-      {label ?? t("explainer.whyThis")}
-    </button>
-  );
-}

@@ -14,7 +14,7 @@ const en: Fx = {
   match: { title: "Match", value: "27 / 36", subtitle: "A good match", body: "Strong friendship and easy temperament — a little care around money talks.", glyph: "bond" },
   bond: { title: "Strong match", body: "A day to talk things through and plan something small together.", glyph: "bond" },
   calendar: { title: "Thu 17 Dec · Good day", value: "10:24–11:58", body: "A good day for starting new work and signing papers.", chips: ["Work", "Money"], glyph: "findDate", verdict: "good" },
-  quote: { title: "Saturn rewards patient, visible work; work you start now brings recognition within two years.", subtitle: "From my Life map", glyph: "shani" },
+  quote: { title: "Saturn rewards patient, visible work; work you start now brings recognition within two years.", value: "Saturn chapter: building a name through patient work", subtitle: "From my Life map", glyph: "shani" },
 };
 
 const te: Fx = {
@@ -29,7 +29,7 @@ const te: Fx = {
   match: { title: "మంచి జోడీ", value: "27 / 36", subtitle: "మంచి పొంతన", body: "మంచి స్నేహం, తేలికైన స్వభావం — డబ్బు విషయాల్లో కొంచెం జాగ్రత్త.", glyph: "bond" },
   bond: { title: "మంచి జోడీ", body: "మనసులో మాట చెప్పుకోడానికి, చిన్న పని కలిసి ప్లాన్ చేయడానికి మంచి రోజు.", glyph: "bond" },
   calendar: { title: "గురు 17 డిసెం · మంచి రోజు", value: "10:24–11:58", body: "కొత్త పని మొదలుపెట్టడానికి, సంతకాలకి మంచి రోజు.", chips: ["పని", "డబ్బు"], glyph: "findDate", verdict: "good" },
-  quote: { title: "శని మీ క్రమశిక్షణకు ఫలితమిస్తారు. ఇప్పుడు మొదలుపెట్టే పని రాబోయే రెండేళ్లలో పేరు తెస్తుంది.", subtitle: "నా జీవిత పటం నుంచి", glyph: "shani" },
+  quote: { title: "శని మీ క్రమశిక్షణకు ఫలితమిస్తారు. ఇప్పుడు మొదలుపెట్టే పని రాబోయే రెండేళ్లలో పేరు తెస్తుంది.", value: "శని దశ: ఓపికైన పనితో పేరు తెచ్చుకునే సమయం", subtitle: "నా జీవిత పటం నుంచి", glyph: "shani" },
 };
 
 const hi: Fx = {
@@ -44,7 +44,7 @@ const hi: Fx = {
   match: { title: "अच्छा मिलान", value: "27 / 36", subtitle: "अच्छा मेल", body: "गहरी दोस्ती और सहज स्वभाव — पैसों की बातों में थोड़ी सावधानी।", glyph: "bond" },
   bond: { title: "अच्छा मिलान", body: "बात करने और साथ मिलकर छोटी तैयारी करने का अच्छा दिन।", glyph: "bond" },
   calendar: { title: "गुरु 17 दिस · शुभ दिन", value: "10:24–11:58", body: "नया काम शुरू करने और कागज़ों पर दस्तख़त के लिए अच्छा दिन।", chips: ["काम", "पैसा"], glyph: "findDate", verdict: "good" },
-  quote: { title: "शनि धैर्य से किए काम का फल देते हैं। अभी शुरू किया काम अगले दो साल में पहचान दिलाएगा।", subtitle: "मेरे जीवन-पटल से", glyph: "shani" },
+  quote: { title: "शनि धैर्य से किए काम का फल देते हैं। अभी शुरू किया काम अगले दो साल में पहचान दिलाएगा।", value: "शनि का दौर: धीरज के काम से नाम बनाने का समय", subtitle: "मेरे जीवन-पटल से", glyph: "shani" },
 };
 
 export const FIXTURES: Record<CardLocale, Fx> = { en, te, hi };

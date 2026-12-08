@@ -86,7 +86,7 @@ export function StageInsightCard({ stage, source }: { stage: Stage | null; sourc
   if (err) return null;
   if (!ins || !stage) return <div className="h-40 animate-pulse rounded-3xl bg-line/30" data-testid="stage-insight-loading" />;
   return (
-    <ShareUnit source="bond" line={`${t(`bstage.head.${ins.stage}`)} ${t(`bstage.emo.${ins.emotional}`)}`}>
+    <ShareUnit source="bond" title={t(`bstage.head.${ins.stage}`)} line={t(`bstage.emo.${ins.emotional}`)}>
     <section className="space-y-3 rounded-3xl border border-gold-accent/25 bg-paper px-5 py-5" data-testid="stage-insight">
       <h2 className="pr-9 font-serif text-xl leading-snug text-ink">{t(`bstage.head.${ins.stage}`)}</h2>
       <div>

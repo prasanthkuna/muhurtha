@@ -138,7 +138,7 @@ export default function LifeChapterPage() {
         {t("life.backIndex")}
       </Link>
 
-      <ShareUnit source="life" line={chapter.highlight || chapter.shareHook || chapter.title} planet={chapter.mahadashaLord} sheet={{ type: "chapter", build: buildFull }}>
+      <ShareUnit source="life" title={chapter.title} line={chapter.highlight || chapter.shareHook || chapter.title} planet={chapter.mahadashaLord} sheet={{ type: "chapter", build: buildFull }}>
       <header className="flex gap-4">
         <GrahaMedallion lord={chapter.mahadashaLord} size="lg" shimmer={chapter.tense === "current"} />
         <div className="min-w-0 flex-1 pr-8">

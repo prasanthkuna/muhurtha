@@ -5,16 +5,12 @@ import { LuckyStrip } from "@/components/editorial/lucky-strip";
 import { PageHeader } from "@/components/editorial/page-header";
 import { ProseBlock } from "@/components/editorial/prose-block";
 import { LoadingState } from "@/components/editorial/loading-state";
-import { WhyLink, WhySheet } from "@/components/explainer/why-sheet";
 import { useAppData } from "@/context/app-data-context";
 import { useLocale } from "@/context/locale-context";
-import { explainerForLucky } from "@/lib/jyotish-explainers";
-import { useState } from "react";
 
 export default function TraditionsPage() {
-  const { t, locale } = useLocale();
+  const { t } = useLocale();
   const { views, loading, error } = useAppData();
-  const [whyOpen, setWhyOpen] = useState(false);
 
   if (loading && !views) return <LoadingState message={t("traditions.loading")} />;
   if (error || !views) {
@@ -34,12 +30,9 @@ export default function TraditionsPage() {
       />
       {luck ? (
         <section className="rounded-2xl border border-gold-accent/25 bg-gradient-to-br from-paper to-gold-wash/20 p-4 shadow-sm">
-          <div className="flex items-start justify-between gap-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-gold-text">
-              {t("traditions.luckyTitle")}
-            </p>
-            <WhyLink onClick={() => setWhyOpen(true)} />
-          </div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-gold-text">
+            {t("traditions.luckyTitle")}
+          </p>
           <div className="mt-3">
             <LuckyStrip luck={luck} showMedallion />
           </div>
@@ -66,11 +59,6 @@ export default function TraditionsPage() {
         </ProseBlock>
       )}
 
-      <WhySheet
-        open={whyOpen}
-        onClose={() => setWhyOpen(false)}
-        entry={explainerForLucky(locale)}
-      />
     </div>
   );
 }

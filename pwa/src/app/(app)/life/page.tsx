@@ -263,7 +263,7 @@ function JumpToNow({ label }: { label: string }) {
 function StoryCard({ text, t }: { text: string; t: (key: string) => string }) {
   if (!text) return null;
   return (
-    <ShareUnit source="life" line={text}>
+    <ShareUnit source="life" title={t("life5.storyTitle")} line={text}>
     <section className="rounded-2xl border border-line bg-paper px-5 py-4" data-testid="life-story">
       <p className="pr-9 text-xs font-semibold uppercase tracking-[0.12em] text-gold-text">{t("life5.storyTitle")}</p>
       <p className="mt-2 font-serif text-[17px] leading-relaxed text-ink">{text}</p>
@@ -298,7 +298,7 @@ function NowCard({ c, locale, t, plain }: { c: ChapterView; locale: AppLocale; t
     .filter(Boolean).map((l) => (plain ? forceName(l, locale) : grahaName(l, locale))).join(" · ");
   const next = c.themeOnly ? "" : c.periodEnd ? chapterMonth(c.periodEnd, locale, c.approxDates) : "";
   return (
-    <ShareUnit source="life" line={c.highlight || c.title} planet={c.mahadashaLord}>
+    <ShareUnit source="life" title={c.title} line={c.highlight || c.title} planet={c.mahadashaLord}>
     <Link
       href={`/life/${c.id}`}
       prefetch
@@ -485,7 +485,7 @@ export default function LifeIndexPage() {
         <>
           <StoryCard text={views.lifeStory} t={t} />
           {currentChapter ? <NowCard c={currentChapter} locale={locale} t={t} plain={!!v7?.life} /> : null}
-          {v7?.life ? <LifeMovesV7 v={v7} why={currentChapter?.v7Why} /> : null}
+          {v7?.life ? <LifeMovesV7 v={v7} /> : null}
           <ArcTimeline arcs={arcs} chapters={chapters} isPro={isPro} locale={locale} t={t} onLocked={setLockedChapter} plain={!!v7?.life} />
           <GlyphLegend chapters={chapters} t={t} />
         </>
@@ -506,7 +506,7 @@ export default function LifeIndexPage() {
           />
         </Link>
       ) : null}
-      {v7?.life ? <LifeMovesV7 v={v7} why={currentChapter?.v7Why} /> : null}
+      {v7?.life ? <LifeMovesV7 v={v7} /> : null}
 
       <GlyphLegend chapters={chapters} t={t} />
 
