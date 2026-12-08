@@ -350,7 +350,7 @@ async function serveRequest(req: Request): Promise<Response> {
       }
       const adminSupabase = createClient(Deno.env.get("SUPABASE_URL") ?? "", serviceKey);
       const ids = (Array.isArray(body.reading_ids) ? body.reading_ids : [body.reading_id]).map(String).filter(Boolean).slice(0, 3);
-      const result = body.action === "v7_screens_pro_remove" ? await removeScreensPro(adminSupabase, ids[0] ?? "") : await writeScreensPro(adminSupabase, ids, { dryRun: body.dry_run !== false, only: body.only === "today" ? "today" : undefined });
+      const result = body.action === "v7_screens_pro_remove" ? await removeScreensPro(adminSupabase, ids[0] ?? "") : await writeScreensPro(adminSupabase, ids, { dryRun: body.dry_run !== false, only: body.only === "today" ? "today" : body.only === "bond" ? "bond" : undefined });
       return new Response(JSON.stringify(result), { headers: { ...cors, "Content-Type": "application/json" } });
     }
     if (body.action === "ask_pro_preview") {

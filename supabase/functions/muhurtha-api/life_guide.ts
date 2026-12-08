@@ -318,7 +318,7 @@ function d10Line(c: Chart) {
 }
 
 // ---------------------------------------------------------------- writer
-export const AVOID = ["effort", "support", "demanding", "helpful", "useful", "weighty", "journey", "energy", "growth", "navigate", "embrace", "foster", "thrive", "resilience", "chapter", "act", "plot", "scene", "logline", "twist", "path", "realm", "tapestry", "universe", "blessing", "a sense of", "focus on", "steady", "steadily", "snags", "intertwine", "mingle", "sharpen", "quiet", "quietly"];
+export const AVOID = ["effort", "support", "demanding", "helpful", "useful", "weighty", "journey", "energy", "growth", "navigate", "embrace", "foster", "thrive", "resilience", "chapter", "act", "plot", "scene", "logline", "twist", "path", "realm", "tapestry", "universe", "blessing", "a sense of", "focus on", "steady", "steadily", "snags", "intertwine", "mingle", "sharpen", "quiet", "quietly", "fuss", "familiar", "ordinary", "small wins", "selfhood", "subdued", "head-on", "settle", "settled", "without waiting", "nerve", "meaningful", "seemed"];
 export const TE_RULES = "LANGUAGE: Telugu script only (never Tamil, Malayalam, Kannada or Devanagari letters; sentences end with a full stop, never ।), natural Hyderabad Telugu the way a polite friend talks. Always మీరు with polite spoken endings (-ండి, ఉంటారు, అనిపిస్తుంది); never నువ్వు, రా or రేయ్. The only English loanwords allowed are ఫోన్ and టైమ్; every other word is Telugu, written in Telugu letters (no ప్లాన్, రిస్క్, కెరీర్, ఫ్యామిలీ, సపోర్ట్). Never use Tamil, Kannada, Latin or any other script. No bookish words (కలదు, యొక్క, మరియు, తద్వారా, ప్రణాళిక, విశ్వాసం, ఆందోళన, తెలియజేయ, కేటాయించ, శ్రద్ధగా): say టైమ్ పెట్టండి, not సమయం కేటాయించండి; say చెప్పండి, not తెలియజేయండి; say జాగ్రత్తగా, not శ్రద్ధగా. Vedic terms in their common Telugu forms: మహాదశ, అంతర్దశ, లగ్నం, రాశి, నక్షత్రం, యోగం, ఏలినాటి శని, అష్టమ శని, అర్ధాష్టమ శని; planets సూర్యుడు, చంద్రుడు, కుజుడు, బుధుడు, గురుడు, శుక్రుడు, శని, రాహువు, కేతువు. Month names in Telugu; years as digits.";
 export const TE_TAIL = "REMINDER: write every word in Telugu letters only (Unicode block U+0C00 to U+0C7F). Never switch into Tamil, Malayalam, Kannada, Devanagari or Latin letters, not even for one word, and end every sentence with a full stop (.), never the danda (।). Use simple joining words (ఇంకా, కానీ, అలాగే) instead of మరియు. In Telugu a tip or suggestion ends with its verb (…రాసి పెట్టుకోండి.); never open it with a verb followed by a comma.";
 const STYLE: Record<"en" | "te", string> = {
@@ -335,14 +335,14 @@ function sys(L: ReadingLocale) {
     "2. Relatable: what THIS person does or feels in everyday life. Everyday situations are fine; invented events are not (no claims about school, jobs, promotions, marriage, children, moves, illness or travel happening).",
     "3. Every text field is exactly two full sentences, six to eighteen words each, no semicolons or lists. A tip or suggestion is one short sentence that starts with a verb.",
     "4. Tense: past = simple past, reflection only, no advice and no may, might, could, can, perhaps or probably. current = present tense, plain statements, no advice inside the story; the single gentle suggestion goes only in now_suggestion. future = sentence one says plainly what the period is about, with no may, can, might or could; only sentence two may use may or can, and about half of the future lines in this answer should use none at all; one tip.",
-    "5. Each line adds a new idea. Never reuse a verb or word root across lines in this answer, and never start two lines with the same word.",
+    "5. Each line adds a new idea about this person; never say the same point twice in one answer and never start two lines with the same word. Plain everyday words may repeat; do not hunt for rare synonyms or stiff words (no 'selfhood', 'manner', 'durable', 'amid', 'via'). Each sub-phase story should feel different from its neighbours: a different everyday picture, not the same idea in new words.",
     `6. Never use these words: ${AVOID.join(", ")}.`,
     "7. Titles: two to four words in sentence case (capitalise only the first word and names), for example 'Home and gains', 'Mercury\'s wise years'.",
     "8. No house numbers, scores, ratings or digits other than the years given. Light Vedic terms only with a plain gloss: main phase (Mahadasha), sub-phase (Antardasha).",
     "9. Age-appropriate: under five = home, care, play and family warmth only; five to fourteen = home, learning, friends and play; no career, money or romance before eighteen.",
     "10. Kind and practical; no fear, no guarantees; never assume gender, job or marital status.",
-    "11. Never list area names and never string three nouns together. Turn each meaning into one concrete everyday picture: something they did, noticed or felt. Mention a sky event (Sade Sati, Saturn return and so on) only in the line that has its timing note, with a short plain gloss, and not as the opening words of a sentence.",
-    L === "te" ? TE_RULES : "LANGUAGE: English, warm and casual, like a close friend over tea. Plain grade-6 words, contractions fine.",
+    "11. Sound like a person, not a summary: if a sentence could be read aloud to a friend without sounding odd, it is right. Never list area names and never string three nouns together. Turn each meaning into one concrete everyday picture: something they did, noticed or felt. Mention a sky event (Sade Sati, Saturn return and so on) only in the line that has its timing note, with a short plain gloss, and not as the opening words of a sentence.",
+    L === "te" ? `${TE_RULES} Think and write directly in Telugu, the way a Hyderabad friend would say it out loud; never translate an English phrase word for word (no ఆకలి for ambition, no వాడుతున్న కొద్దీ for practice, no stiff noun chains). Short, simple spoken sentences.` : "LANGUAGE: English, warm and casual, like a close friend over tea (Indian English is fine). Plain grade-6 words, contractions fine.",
     STYLE[L === "te" ? "te" : "en"],
   ].join("\n");
 }
@@ -355,7 +355,7 @@ export function buildRequests(g: Guide, L: ReadingLocale) {
   const S = sys(L);
   reqs.push({
     name: "planets", system: S,
-    user: `${head(g)}\n\nTASK: for each planet write gist (keep the planet field exactly as given, in English, e.g. \"Sun\"): two plain, friendly sentences on what this planet means in this person's everyday life, built from its two most telling facts. Full sentences with a subject and a verb; never a word list (at most two things named per sentence). Present tense; no advice.\n\nPLANETS:\n${g.planets.map((p) => JSON.stringify({ planet: p.p, stands_for: p.one_line, job: p.job, nature: p.nature, placement: p.rows.map((r) => r.v).join(" ") })).join("\n")}`,
+    user: `${head(g)}\n\nTASK: for each planet write gist (keep the planet field exactly as given, in English, e.g. \"Sun\"): two plain, friendly sentences on how this planet shows up in this person's everyday life, built from its two most telling facts. Write about the person ('You…'), not about abstract nouns; each sentence has a clear subject and verb and names at most one life area; never a comma list like 'earnings, friendships, personal initiative'. Present tense; no advice. Example of the voice: 'You speak up when something feels unfair. At work that honesty earns you respect over time.'\n\nPLANETS:\n${g.planets.map((p) => JSON.stringify({ planet: p.p, stands_for: p.one_line, job: p.job, nature: p.nature, placement: p.rows.map((r) => r.v).join(" ") })).join("\n")}`,
     schema: O({ planets: A(O({ planet: { type: "string", enum: g.planets.map((p) => p.p) }, gist: Sx })) }),
   });
   const HOW: Record<Tone, string> = { support: "easier stretch", mixed: "mixed stretch", cost: "harder stretch" };
@@ -395,7 +395,7 @@ function translateReqs(g: Guide) {
   const all = Object.entries(codeStrings(g)), half = Math.ceil(all.length / 2);
   return [all.slice(0, half), all.slice(half)].map((part, i) => ({
     name: `te_facts_${i}`,
-    system: ["You translate fixed chart facts for a Telugu astrology app. Output JSON only.", "Translate each English line into Telugu faithfully: same meaning, nothing added or dropped, same number of sentences. Do not soften or embellish.", TE_RULES, "Keep Vedic terms in brackets as their common Telugu forms (for example కేంద్రం, త్రికోణం, నవాంశ, దృష్టి, నీచ భంగం, ఆత్మకారకుడు, యోగకారకుడు)."].join("\n"),
+    system: ["You translate fixed chart facts for a Telugu astrology app. Output JSON only.", "Translate each English line into natural spoken Telugu: same meaning and same number of sentences, nothing added or dropped, but say it the way a Telugu speaker would, not word for word (an English idiom becomes the Telugu way of saying that idea). Do not soften or embellish.", TE_RULES, "Keep Vedic terms in brackets as their common Telugu forms (for example కేంద్రం, త్రికోణం, నవాంశ, దృష్టి, నీచ భంగం, ఆత్మకారకుడు, యోగకారకుడు)."].join("\n"),
     user: `LINES (id: English):\n${part.map(([k, v]) => `${k}: ${v}`).join("\n")}`,
     schema: O({ items: A(O({ id: Sx, te: Sx })) }),
   }));
@@ -427,8 +427,8 @@ export function assemble(g: Guide, L: ReadingLocale, outs: Out[], te: Record<str
         id: m.id, planet: m.planet, start_iso: iso(m.s), end_iso: iso(m.e), ages: m.ages, age_from: m.age0, tense: m.tense, section: m.section, tone: m.tone,
         areas: m.areas.map((x) => ({ id: x.id, h: x.h, outcome: x.outcome })), title: o.title ?? "", gist: o.gist ?? "", best_heavy: m.best_heavy ? T(`${m.id}.bh`, m.best_heavy) : "", best: m.best, heavy: m.heavy,
         beats: [{ k: "opening", when: L === "te" ? monYr(Date.parse(iso(m.s)), "te") : m.opening.when, text: o.opening ?? "" }, { k: "turning", when: L === "te" ? m.turning.when_te : m.turning.when, text: o.turning ?? "" }, { k: "ending", when: L === "te" ? monYr(m.e, "te") : m.ending.when, text: o.ending ?? "" }],
-        ads: m.ads.map((a) => {
-          const w = at.get(a.id);
+        ads: m.ads.map((a, i) => {
+          const w = at.get(a.id) ?? (o.ads?.length === m.ads.length ? o.ads[i] : undefined);
           return {
             id: a.id, planet: a.planet, start_iso: iso(a.s), end_iso: iso(a.e), tense: a.tense, tone: a.tone, areas: a.areas.map((x) => ({ id: x.id, h: x.h, outcome: x.outcome })), along: T(`${a.id}.along`, a.along), sky: a.sky.map(evOut),
             title: w?.title ?? "", story: w?.story ?? "", tip: a.tense === "future" ? (w?.tip ?? "") : "", suggestion: a.tense === "current" ? (o.now_suggestion ?? "") : "",

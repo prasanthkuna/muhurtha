@@ -132,7 +132,8 @@ function factsList(c: Cards): string {
 
 // ---------------------------------------------------------------- parts
 export type Ctx = { admin: SupabaseClient | null; profileId: string; readingId: string; L: ReadingLocale; tot: { cost: number; calls: number }; ids: string[] };
-const NO_CLEAN = new Set(["basis", "topic_id", "planet", "house", "variant", "chapter_id"]);
+// "id"/"src" are code keys: the Telugu script guard must never rewrite them (it turned sub-phase ids into Telugu, so stories went unmatched).
+const NO_CLEAN = new Set(["basis", "topic_id", "planet", "house", "variant", "chapter_id", "id", "src"]);
 /** Free code-side cleanup (t148u): trim, semicolons to a sentence break, stray digits out. Never re-asks the model. */
 const TE_SWAP: [RegExp, string][] = [
   [/తెలియజేయండి/g, "చెప్పండి"],
