@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Clock, Sparkles, X } from "lucide-react";
+import { Dot } from "@/components/celestial/marks";
 import { SignMedallion } from "@/components/celestial/sign-medallion";
 import { formatWindowRange } from "@/lib/format-time";
 import { v7AddDays, v7CardFor, v7DayFor, v7LuckyDay, v7WeekLine, type V7View } from "@/lib/v7";
@@ -43,7 +43,7 @@ export function TodayV7({ v, date, isToday, dateLabel, sign, tone, best, slow, o
               {tone ? <span className="rounded-full border border-line bg-paper px-2 py-0.5 text-[12px] font-semibold text-ink-secondary" data-testid="v7-today-tone">{tone}</span> : null}
               {lucky ? (
                 <span className="inline-flex items-center gap-1 rounded-full bg-gold-accent/15 px-2 py-0.5 text-[12px] font-semibold text-gold-text" data-testid="v7-today-lucky">
-                  <Sparkles className="h-3 w-3" aria-hidden />{c("luckyDay")}
+                  <Dot tone="gold" />{c("luckyDay")}
                 </span>
               ) : null}
             </div>
@@ -57,21 +57,21 @@ export function TodayV7({ v, date, isToday, dateLabel, sign, tone, best, slow, o
         <p className="mt-2 text-[15px] leading-relaxed text-ink-secondary">{entry.text} <WhyChip why={entry.why} /></p>
         <div className="mt-4 space-y-1.5">
           {entry.do.map((d, i) => (
-            <p key={i} className="flex gap-2 text-[15px] text-ink"><Check className="mt-0.5 h-4 w-4 shrink-0 text-gold-text" aria-hidden />{d}</p>
+            <p key={i} className="flex gap-2 text-[15px] text-ink"><span className="mt-[3px] w-10 shrink-0 text-[12px] font-semibold uppercase tracking-wide text-gold-text">{c("todayDo")}</span>{d}</p>
           ))}
-          <p className="flex gap-2 text-[15px] text-ink-secondary"><X className="mt-0.5 h-4 w-4 shrink-0 text-warning-ink" aria-hidden />{entry.avoid}</p>
+          <p className="flex gap-2 text-[15px] text-ink-secondary"><span className="mt-[3px] w-10 shrink-0 text-[12px] font-semibold uppercase tracking-wide text-warning-ink">{c("todayAvoid")}</span>{entry.avoid}</p>
         </div>
         {best || slow ? (
           <div className="mt-4 grid grid-cols-2 gap-2" data-testid="v7-today-when">
             {best ? (
               <div className="rounded-xl border border-gold-accent/40 bg-paper px-3 py-2">
-                <p className="flex items-center gap-1 text-[12px] font-semibold text-gold-text"><Clock className="h-3.5 w-3.5" aria-hidden />{c("bestTime")}</p>
+                <p className="text-[12px] font-semibold text-gold-text">{c("bestTime")}</p>
                 <p className="mt-0.5 text-[14px] font-semibold text-ink">{formatWindowRange(best.start, best.end)}</p>
               </div>
             ) : <div />}
             {slow ? (
               <div className="rounded-xl border border-line bg-paper px-3 py-2">
-                <p className="flex items-center gap-1 text-[12px] font-semibold text-ink-tertiary"><Clock className="h-3.5 w-3.5" aria-hidden />{c("slowTime")}</p>
+                <p className="text-[12px] font-semibold text-ink-tertiary">{c("slowTime")}</p>
                 <p className="mt-0.5 text-[14px] font-semibold text-ink">{formatWindowRange(slow.start, slow.end)}</p>
               </div>
             ) : null}

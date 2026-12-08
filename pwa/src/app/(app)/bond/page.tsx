@@ -24,6 +24,7 @@ import { useLocale } from "@/context/locale-context";
 import { usePaywall } from "@/context/paywall-context";
 import { bondPost, cachedBondStatus, clearBondStatus, fetchBondStatus, monthLabel, type BondStatus, type MatchFull, type MatchText, type MonthFactsView, type MonthText, type Progress } from "@/lib/bond";
 import { fill } from "@/lib/messages-bond";
+import { Dot } from "@/components/celestial/marks";
 
 type Tab = "match" | "love" | "month";
 const POLL_MS = 3500;
@@ -185,7 +186,7 @@ function LockedTeaser({ status, onUnlock }: { status: BondStatus; onUnlock: () =
         <p className="mt-1 text-sm text-ink-secondary">{t("bond.unlock.sub")}</p>
         <ul className="mt-3 space-y-2 text-sm text-ink">
           {(["kootas", "kuja", "love", "month", "streak"] as const).map((k) => (
-            <li key={k} className="flex gap-2"><span className="text-gold-accent">✦</span>{t(`bond.unlock.${k}`)}</li>
+            <li key={k} className="flex items-center gap-2"><Dot tone="gold" />{t(`bond.unlock.${k}`)}</li>
           ))}
         </ul>
         <button type="button" onClick={onUnlock} className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-gold-button text-sm font-semibold text-ink" data-testid="bond-unlock">
@@ -282,7 +283,7 @@ function BondInner() {
         <p className="mx-auto mt-3 max-w-xs text-center text-sm leading-relaxed text-ink-secondary">
           {status.match_text?.share_line ?? t(`bond.bandLine.${m.band}`)}
         </p>
-        {status.link.status === "linked" ? <p className="mt-2 text-center text-xs font-medium text-success-ink">♥ {fill(t("bond.linked"), { name: status.link.partner_name })}</p> : null}
+        {status.link.status === "linked" ? <p className="mt-2 text-center text-xs font-medium text-success-ink">{fill(t("bond.linked"), { name: status.link.partner_name })}</p> : null}
         <div className="mt-3 flex justify-center">
           <ShareCardButton
             type="match"

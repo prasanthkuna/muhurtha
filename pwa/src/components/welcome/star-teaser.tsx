@@ -54,7 +54,7 @@ export function StarTeaser({
     return (
       <section className="rounded-2xl border border-gold-accent/45 bg-gradient-to-br from-paper via-paper to-gold-wash/40 px-5 py-5 shadow-[0_10px_32px_rgba(119,84,31,0.10)]" data-testid="teaser-result">
         <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-gold-text">{t("welcome.result.eyebrow")}</p>
-        <p className="mt-1 font-serif text-3xl leading-tight text-ink">✦ {res.nakshatra_label}</p>
+        <p className="mt-1 font-serif text-3xl leading-tight text-ink">{res.nakshatra_label}</p>
         <p className="mt-2 text-sm leading-relaxed text-ink">{line}</p>
         <p className="mt-3 rounded-xl bg-gold-wash/50 px-3 py-2.5 text-sm italic leading-relaxed text-ink-secondary">“{res.line}”</p>
         {res.approximate ? <p className="mt-2 text-[11px] text-ink-tertiary">{t("welcome.result.approx")}</p> : null}

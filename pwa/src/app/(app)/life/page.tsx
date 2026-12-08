@@ -223,7 +223,6 @@ function GlyphLegend({ chapters, t }: { chapters: ChapterView[]; t: (key: string
 /** Floating "Now" pill: shows when the current chapter row is scrolled off screen; tap brings it back. */
 function JumpToNow({ label }: { label: string }) {
   const [show, setShow] = useState(false);
-  const [dir, setDir] = useState<"up" | "down">("down");
   useEffect(() => {
     let frame = 0;
     const check = () => {
@@ -233,7 +232,6 @@ function JumpToNow({ label }: { label: string }) {
       const r = el.getBoundingClientRect();
       const off = r.bottom < 0 || r.top > window.innerHeight;
       setShow(off && window.scrollY > 240);
-      setDir(r.bottom < 0 ? "up" : "down");
     };
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(check);
@@ -255,7 +253,7 @@ function JumpToNow({ label }: { label: string }) {
       onClick={() => document.getElementById("current-chapter")?.scrollIntoView({ behavior: "smooth", block: "center" })}
       className="fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom))] right-4 z-40 rounded-full border border-gold-accent/50 bg-paper px-4 py-2 text-sm font-semibold text-gold-text shadow-lg active:scale-95"
     >
-      {dir === "up" ? "↑" : "↓"} {label}
+      {label}
     </button>
   );
 }

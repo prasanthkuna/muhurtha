@@ -38,7 +38,8 @@ export type V7Key = keyof typeof COPY.en;
 export function useV7Copy() {
   const { locale } = useLocale();
   const d = (locale === "te" ? COPY.te : COPY.en) as Record<V7Key, string>;
-  return (k: V7Key) => d[k];
+  const hiDoSkip: Partial<Record<V7Key, string>> = locale === "hi" ? { todayDo: "करें", todayAvoid: "न करें" } : {};
+  return (k: V7Key) => hiDoSkip[k] ?? d[k];
 }
 
 const Ctx = createContext<(lines: string[] | undefined) => void>(() => {});

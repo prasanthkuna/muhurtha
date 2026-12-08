@@ -10,9 +10,10 @@ import { v7NavLabel, v7User } from "@/lib/v7";
 import { CalendarV7 } from "@/components/v7/calendar-v7";
 import { useLocale } from "@/context/locale-context";
 import { usePaywall } from "@/context/paywall-context";
-import { clock, monthLabel, shortDate, type AreaId, type CalDay } from "@/lib/bond";
+import { clock, monthLabel, shortDate, type CalDay } from "@/lib/bond";
 import { fill, nakLabel } from "@/lib/messages-bond";
-import { AREA_ICON as AREA_GLYPH, AREA_ORDER, calWhyLine, tithiLabel } from "@/lib/cal-text";
+import { Dot, MoonPhase, NakshatraMark } from "@/components/celestial/marks";
+import { calWhyLine, tithiIndex, tithiLabel } from "@/lib/cal-text";
 import { upcomingWindows } from "@/lib/day-dedupe";
 
 import { cachedMonth, cachedPurpose, cachedYear, fetchMonth, fetchPurpose, fetchYear, PURPOSE_IDS, type MonthResp, type PurposeDay, type PurposeId, type PurposeResp, type YearResp } from "@/lib/cal-cache";
@@ -84,7 +85,7 @@ function PurposeDetail({ d, purpose, today }: { d: PurposeDay; purpose: PurposeI
       <div className="mt-1 flex flex-wrap gap-1.5 text-[11px]">
         {checks.map((k) => (
           <span key={k} className={cn("rounded-full px-2 py-0.5", d.checks[k] ? "bg-[#cfe7d7] text-success-ink" : "bg-canvas text-ink-tertiary line-through")}>
-            {d.checks[k] ? "✓" : "✕"} {t(`calp.c.${k}`)}
+            <span className="inline-flex items-center gap-1.5"><Dot tone={d.checks[k] ? "good" : "weak"} />{t(`calp.c.${k}`)}</span>
           </span>
         ))}
       </div>
@@ -132,7 +133,6 @@ const TONE: Record<CalDay["tone"], { cell: string; dot: string; chip: string }> 
     chip: "bg-[#ddd5f3] text-[#4b3f80]",
   },
 };
-const AREA_ICON = AREA_GLYPH as Record<AreaId, string>;
 
 function shiftMonth(ym: string, n: number) {
   const [y, m] = ym.split("-").map(Number);
@@ -165,7 +165,7 @@ function DayDetail({ d, label, today, zone, nowMs }: { d: CalDay; label?: string
       {d.favours.length ? (
         <p className="mt-2 text-sm text-ink">
           <span className="text-ink-tertiary">{t("cal.favours")}: </span>
-          {d.favours.map((a) => `${AREA_ICON[a]} ${t(`cal.area.${a}`)}`).join(" · ")}
+          {d.favours.map((a) => t(`cal.area.${a}`)).join(" · ")}
         </p>
       ) : null}
       {d.avoid ? (
@@ -182,12 +182,10 @@ function DayDetail({ d, label, today, zone, nowMs }: { d: CalDay; label?: string
         ) : null}
         {d.rahu && !rahuOver ? <span>{t("cal.rahu")}: {clock(d.rahu.start)}–{clock(d.rahu.end)}</span> : null}
       </div>
-      <p className="mt-2 text-xs text-ink-tertiary" data-testid="cal-panchang">
-        {[
-          d.nakshatra ? fill(t("cal.star"), { star: nakLabel(d.nakshatra, locale) }) : "",
-          d.tithi ? fill(t("cal.tithi"), { tithi: tithiLabel(d.tithi, locale) }) : "",
-          d.birth_star ? `★ ${t("cal.birthStar")}` : "",
-        ].filter(Boolean).join(" · ")}
+      <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-tertiary" data-testid="cal-panchang">
+        {d.nakshatra ? <span className="inline-flex items-center gap-1"><NakshatraMark size={14} className="text-gold-text" />{fill(t("cal.star"), { star: nakLabel(d.nakshatra, locale) })}</span> : null}
+        {d.tithi ? <span className="inline-flex items-center gap-1"><MoonPhase tithi={tithiIndex(d.tithi) ?? 1} size={14} className={tithiIndex(d.tithi) ? "text-gold-text" : "hidden"} />{fill(t("cal.tithi"), { tithi: tithiLabel(d.tithi, locale) })}</span> : null}
+        {d.birth_star ? <span className="inline-flex items-center gap-1"><Dot tone="gold" />{t("cal.birthStar")}</span> : null}
       </p>
     </div>
   );
@@ -216,7 +214,7 @@ function MonthGrid({ data, picked, onPick }: { data: MonthResp; picked: string |
             data-testid={`cal-day-${d.date}`}
           >
             {Number(d.date.slice(8))}
-            <span className="mt-0.5 h-3 text-[9px] leading-3">{d.favours[0] ? AREA_ICON[d.favours[0]] : ""}</span>
+            <span className="mt-0.5 flex h-1.5 items-center">{d.tone === "supportive" ? <Dot tone="gold" className={d.date === picked ? "bg-paper" : ""} /> : null}</span>
             {d.chandrashtama ? <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-warning-ink/70" /> : null}
           </button>
         ))}
@@ -252,13 +250,13 @@ function YearList({ data }: { data: YearResp }) {
             {m.jupiter_lift ? <span className="rounded-full bg-gold-wash px-2 py-0.5 text-gold-text">♃ {t("cal.year.jupiter")}</span> : null}
             {m.slow ? <span className="rounded-full bg-warning-wash px-2 py-0.5 text-warning-ink">♄ {t(`cal.year.slow.${m.slow}`)}</span> : null}
             {m.chandrashtama_days ? <span className="rounded-full bg-canvas px-2 py-0.5 text-ink-secondary">{fill(t("cal.year.ch8"), { n: m.chandrashtama_days })}</span> : null}
-            {m.ad_change ? <span className="rounded-full bg-canvas px-2 py-0.5 text-ink-secondary">↻ {t("cal.year.adChange")}</span> : null}
+            {m.ad_change ? <span className="rounded-full bg-canvas px-2 py-0.5 text-ink-secondary">{t("cal.year.adChange")}</span> : null}
           </div>
           {m.backdrop ? <p className="mt-1.5 text-[11px] text-ink-tertiary">{fill(t("cal.year.backdrop"), { theme: t(`cal.theme.${m.backdrop}`) })}</p> : null}
           {m.best_dates.length ? (
             <p className="mt-2 text-sm text-ink">
               <span className="text-ink-tertiary">{t("cal.year.best")}: </span>
-              {m.best_dates.map((b) => `${shortDate(b.date, locale)} ${AREA_ICON[b.area]}`).join(" · ")}
+              {m.best_dates.map((b) => `${shortDate(b.date, locale)} ${t(`cal.area.${b.area}`)}`).join(" · ")}
             </p>
           ) : null}
         </section>
@@ -462,12 +460,7 @@ export default function CalendarPage() {
             </div>
             <details className="rounded-2xl border border-line bg-paper px-4 py-2 text-xs text-ink-secondary" data-testid="cal-legend">
               <summary className="cursor-pointer py-1 font-semibold text-ink-tertiary">{t("cal.legend.title")}</summary>
-              <p className="mt-1">{t("cal.legend.icon")}</p>
-              <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
-                {AREA_ORDER.map((a) => (
-                  <span key={a}>{AREA_ICON[a as AreaId]} {t(`cal.area.${a}`)}</span>
-                ))}
-              </div>
+              <p className="mt-1 inline-flex items-center gap-1.5"><Dot tone="gold" />{t("cal.legend.icon")}</p>
               <p className="mt-1.5 inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-warning-ink/70" />{t("cal.legend.dot")}</p>
             </details>
             {pickedDay ? <DayDetail d={pickedDay} label={pickedDay.date === data.today ? t("cal.today") : undefined} today={data.today} zone={data.zone} nowMs={nowMs} /> : null}

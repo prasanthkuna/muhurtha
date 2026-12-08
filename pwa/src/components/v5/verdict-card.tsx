@@ -1,7 +1,6 @@
 "use client";
 
 import { useLocale } from "@/context/locale-context";
-import { AREA_ICON } from "@/lib/cal-text";
 import { formatWindowRange } from "@/lib/format-time";
 import type { TodayCalendar } from "@/lib/today-types";
 import { cn } from "@/components/ui/cn";
@@ -55,7 +54,7 @@ export function VerdictCard({
           {favours.length ? (
             <>
               <span className="text-ink-tertiary">{t("cal.favours")}: </span>
-              {favours.map((a) => `${AREA_ICON[a] ?? ""} ${t(`cal.area.${a}`)}`).join(" · ")}
+              {favours.map((a) => t(`cal.area.${a}`)).join(" · ")}
             </>
           ) : null}
           {avoid ? (

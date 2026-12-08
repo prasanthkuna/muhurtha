@@ -15,6 +15,7 @@ import { useAppData } from "@/context/app-data-context";
 import { useLocale } from "@/context/locale-context";
 import { chartBirthLine, initialOf } from "@/lib/chart-profiles";
 import { resolveBirthInputMode } from "@/lib/onboarding/engine-resolution";
+import { Dot } from "@/components/celestial/marks";
 
 const emptyPartner: BirthDetailsValues = {
   displayName: "",
@@ -139,7 +140,7 @@ export function ChartProfilesSection() {
         }`}
       >
         {t("common.you")}
-        {!activeChartProfileId ? <span className="text-xs text-gold-text">●</span> : null}
+        {!activeChartProfileId ? <Dot tone="gold" /> : null}
       </button>
 
       {chartProfiles.map((p) => (

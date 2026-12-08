@@ -3,6 +3,7 @@
 import { useLocale } from "@/context/locale-context";
 import type { MatchFull, MatchText } from "@/lib/bond";
 import { cn } from "@/components/ui/cn";
+import { Dot } from "@/components/celestial/marks";
 
 const ORDER = ["varna", "vashya", "tara", "yoni", "graha_maitri", "gana", "bhakoot", "nadi"];
 
@@ -35,7 +36,7 @@ export function MatchView({ match, text }: { match: MatchFull; text: MatchText |
                   <p className="text-xs text-ink-tertiary">{name}</p>
                   <p className="text-sm font-semibold text-ink">{t(`bond.kuja.status.${side.status}`)}</p>
                   {side.cancellations.slice(0, 2).map((c) => (
-                    <p key={c} className="mt-0.5 text-[11px] leading-snug text-success-ink">✓ {t(`bond.kuja.rule.${c}`)}</p>
+                    <p key={c} className="mt-0.5 flex items-center gap-1.5 text-[11px] leading-snug text-success-ink"><Dot tone="good" />{t(`bond.kuja.rule.${c}`)}</p>
                   ))}
                 </div>
               );
@@ -63,7 +64,7 @@ export function MatchView({ match, text }: { match: MatchFull; text: MatchText |
               <p className="mt-2 text-[13px] leading-relaxed text-ink-secondary">{plain.get(k.id) ?? t(`bond.kootaWhat.${k.id}`)}</p>
               {k.dosha ? (
                 <p className={cn("mt-1.5 text-[12px] font-medium", k.dosha_cancelled ? "text-success-ink" : "text-warning-ink")}>
-                  {k.dosha_cancelled ? `✓ ${t("bond.dosha.cancelled")}` : t("bond.dosha.present")}
+                  {k.dosha_cancelled ? <span className="inline-flex items-center gap-1.5"><Dot tone="good" />{t("bond.dosha.cancelled")}</span> : t("bond.dosha.present")}
                   {k.cancel_rule ? ` · ${t(`bond.cancel.${k.cancel_rule}`)}` : ""}
                 </p>
               ) : null}

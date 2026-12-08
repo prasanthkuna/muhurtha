@@ -7,6 +7,7 @@ import { cn } from "@/components/ui/cn";
 import { v7CardFor, type V7View } from "@/lib/v7";
 import { IconMedallion } from "./icons";
 import { useV7Copy, useV7Label, v7Tile, WhyChip, WhyProvider } from "./why";
+import { Dot } from "@/components/celestial/marks";
 import { CalendarPro } from "./screens-pro";
 
 const WEEK = { en: ["M", "T", "W", "T", "F", "S", "S"], te: ["సో", "మం", "బు", "గు", "శు", "శ", "ఆ"] };
@@ -33,6 +34,7 @@ export function CalendarV7({ v, today }: { v: V7View; today: string }) {
   const line = mo?.runs ? "" : mo?.text;
   const runs = mo?.runs ?? [];
   const monthName = new Date(`${ym}-01T12:00:00Z`).toLocaleDateString(locale === "te" ? "te-IN" : "en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
+  const proDay = (date: string) => v.calendar_pro?.days.find((x) => x.date === date);
   const used = [...new Set(days.map((d) => d.house))].sort((a, b) => a - b);
   return (
     <WhyProvider>
@@ -47,8 +49,7 @@ export function CalendarV7({ v, today }: { v: V7View; today: string }) {
             <p className={label}>{c("month")}</p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {runs.map((r, i) => (
-                <span key={i} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-paper py-1 pl-1 pr-2.5 text-[13px] text-ink" data-testid="v7-month-chip">
-                  <IconMedallion kind="purpose" id={r.house} size="xs" />
+                <span key={i} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-paper px-2.5 py-1 text-[13px] text-ink" data-testid="v7-month-chip">
                   <span className="font-semibold">{cal.purposes[String(r.house)]?.label}</span>
                   <span className="text-ink-tertiary">{r.to > r.from ? `${r.from}–${r.to}` : r.from}</span>
                 </span>
@@ -77,8 +78,8 @@ export function CalendarV7({ v, today }: { v: V7View; today: string }) {
                 d.date < today && d.date !== picked ? "opacity-50" : "",
               )}
             >
-              <IconMedallion kind="purpose" id={d.house} size="xs" active={d.date === picked} className={d.date === picked ? "border-paper/60" : ""} />
-              <span className="mt-0.5 leading-none">{Number(d.date.slice(8))}</span>
+              <span className="leading-none">{Number(d.date.slice(8))}</span>
+              <span className="mt-1 flex h-1.5 items-center gap-1" data-testid="v7-cal-mark">{(() => { const m = proDay(d.date); return <>{m?.best ? <Dot tone="gold" className={d.date === picked ? "bg-paper" : ""} /> : null}{m?.on ? <Dot tone="hollow" className={d.date === picked ? "border-paper" : ""} /> : null}</>; })()}</span>
             </button>
           ))}
         </div>
@@ -96,7 +97,7 @@ export function CalendarV7({ v, today }: { v: V7View; today: string }) {
         <details className="rounded-2xl border border-line bg-paper px-4 py-2 text-xs text-ink-secondary" data-testid="v7-cal-legend">
           <summary className="cursor-pointer py-1 font-semibold text-ink-tertiary">{c("legend")}</summary>
           <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1">
-            {used.map((h) => <span key={h} className="flex items-center gap-1.5"><IconMedallion kind="purpose" id={h} size="xs" />{cal.purposes[String(h)]?.label}</span>)}
+            {used.map((h) => <span key={h}>{cal.purposes[String(h)]?.label}</span>)}
           </div>
         </details>
         <CalendarPro v={v} month={ym} />

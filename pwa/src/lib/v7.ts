@@ -56,10 +56,6 @@ export type V7View = {
   bond?: { headline: V7Line; needs: V7Line; click: (V7Line & { label: string })[]; rub: V7Line & { label: string; fix: string } };
 };
 
-export const TOPIC_ICON: Record<string, string> = {
-  self: "🌿", money_family: "💰", courage_siblings: "📣", home_mother: "🏠", romance_children: "💞", daily_work: "🛠️",
-  marriage_partners: "🤝", sudden_shared: "🌀", luck_mentors: "🧭", career: "🏛️", gains_friends: "🌐", spending_letting_go: "🌙",
-};
 
 /** The Moon-house entry for a date (YYYY-MM-DD) from the precomputed calendar. */
 export function v7DayFor(v: V7View, date: string): { date: string; house: number; from_moon: number } | null {
@@ -67,12 +63,12 @@ export function v7DayFor(v: V7View, date: string): { date: string; house: number
 }
 
 /** Plain names for the life-stretch forces (no planet names on v7 screens). */
-export const FORCE_NAME: Record<string, { en: string; te: string; icon: string }> = {
-  sun: { en: "Self-respect", te: "ఆత్మగౌరవం", icon: "☀️" }, moon: { en: "Heart and mind", te: "మనసు", icon: "🌙" },
-  mars: { en: "Drive", te: "దూకుడు", icon: "🔥" }, mercury: { en: "Sharp mind", te: "బుర్ర, మాట", icon: "💬" },
-  jupiter: { en: "Wisdom and luck", te: "తెలివి, అదృష్టం", icon: "🧭" }, venus: { en: "Love and pleasures", te: "ప్రేమ, సరదాలు", icon: "💞" },
-  saturn: { en: "Patience and grit", te: "ఓర్పు, కష్టం", icon: "⛰️" }, rahu: { en: "Big hungers", te: "పెద్ద ఆశలు", icon: "🌀" },
-  ketu: { en: "Letting go", te: "వదిలేసే గుణం", icon: "🍃" },
+export const FORCE_NAME: Record<string, { en: string; te: string }> = {
+  sun: { en: "Self-respect", te: "ఆత్మగౌరవం" }, moon: { en: "Heart and mind", te: "మనసు" },
+  mars: { en: "Drive", te: "దూకుడు" }, mercury: { en: "Sharp mind", te: "బుర్ర, మాట" },
+  jupiter: { en: "Wisdom and luck", te: "తెలివి, అదృష్టం" }, venus: { en: "Love and pleasures", te: "ప్రేమ, సరదాలు" },
+  saturn: { en: "Patience and grit", te: "ఓర్పు, కష్టం" }, rahu: { en: "Big hungers", te: "పెద్ద ఆశలు" },
+  ketu: { en: "Letting go", te: "వదిలేసే గుణం" },
 };
 export const forceName = (lord: string, locale: string) => {
   const f = FORCE_NAME[(lord ?? "").toLowerCase()];

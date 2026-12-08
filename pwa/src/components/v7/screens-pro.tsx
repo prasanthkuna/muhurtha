@@ -1,5 +1,6 @@
 "use client";
 
+import { Dot, NakshatraMark } from "@/components/celestial/marks";
 import { cn } from "@/components/ui/cn";
 import { grahaName } from "@/design-system/graha";
 import type { V7ProDay, V7View } from "@/lib/v7";
@@ -21,7 +22,7 @@ const TARA_N: Record<string, [string, string]> = { Janma: ["జన్మ", "ज�
 const taraName = (t: string, l: Lg) => (l === "en" ? t : TARA_N[t]?.[l === "te" ? 0 : 1] ?? t);
 const lg = (l: string): Lg => (l === "te" || l === "hi" ? l : "en");
 const fmt = (iso: string, l: Lg, o: Intl.DateTimeFormatOptions) => new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso).toLocaleDateString(l === "te" ? "te-IN" : l === "hi" ? "hi-IN" : "en-IN", { ...o, timeZone: "Asia/Kolkata" });
-const pill = (ok: boolean) => cn("rounded-full border px-2 py-0.5 text-[11px] font-semibold", ok ? "border-emerald-700/30 bg-emerald-50 text-emerald-800" : "border-rose-700/25 bg-rose-50 text-rose-800");
+const pill = (ok: boolean) => cn("inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold", ok ? "border-emerald-700/30 bg-emerald-50 text-emerald-800" : "border-rose-700/25 bg-rose-50 text-rose-800");
 
 function variantFor(days: V7ProDay[], date: string) {
   const i = days.findIndex((d) => d.date === date);
@@ -45,9 +46,9 @@ export function TodayPro({ v, date }: { v: V7View; date: string }) {
       {card?.tip ? <p className="mt-2 text-[14px] text-ink-secondary"><span className="font-semibold text-gold-text">{t.tip}: </span>{card.tip}</p> : null}
       <table className="mt-3 w-full text-[13px]"><tbody>
         <tr className="border-t border-line/60"><td className="py-1.5 text-ink-tertiary">{t.area}</td><td className="py-1.5 text-right font-semibold text-ink">{AREA[l][d.h - 1]}{d.on ? ` · ${t.on}` : ""}</td></tr>
-        <tr className="border-t border-line/60"><td className="py-1.5 text-ink-tertiary">{t.star}</td><td className="py-1.5 text-right font-semibold text-ink">{d.star_name}</td></tr>
-        <tr className="border-t border-line/60"><td className="py-1.5 text-ink-tertiary">{t.tara}</td><td className="py-1.5 text-right"><span className={pill(d.tara_good)}>{taraName(d.tara, l)} · {d.tara_good ? t.good : t.weak}</span></td></tr>
-        <tr className="border-t border-line/60"><td className="py-1.5 text-ink-tertiary">{t.chandra}</td><td className="py-1.5 text-right"><span className={pill(d.chandra_good)}>{d.chandra_good ? t.good : t.weak}</span></td></tr>
+        <tr className="border-t border-line/60"><td className="py-1.5 text-ink-tertiary">{t.star}</td><td className="py-1.5 text-right font-semibold text-ink"><span className="inline-flex items-center gap-1.5"><NakshatraMark size={14} className="text-gold-text" />{d.star_name}</span></td></tr>
+        <tr className="border-t border-line/60"><td className="py-1.5 text-ink-tertiary">{t.tara}</td><td className="py-1.5 text-right"><span className={pill(d.tara_good)}><Dot tone={d.tara_good ? "good" : "weak"} />{taraName(d.tara, l)} · {d.tara_good ? t.good : t.weak}</span></td></tr>
+        <tr className="border-t border-line/60"><td className="py-1.5 text-ink-tertiary">{t.chandra}</td><td className="py-1.5 text-right"><span className={pill(d.chandra_good)}><Dot tone={d.chandra_good ? "good" : "weak"} />{d.chandra_good ? t.good : t.weak}</span></td></tr>
       </tbody></table>
       {tp.tara[d.tara] ? <p className="mt-2 text-[13px] leading-relaxed text-ink-secondary first-letter:uppercase">{tp.tara[d.tara]}</p> : null}
     </section>
@@ -71,7 +72,7 @@ export function CalendarPro({ v, month }: { v: V7View; month: string }) {
         <thead><tr className="text-left text-ink-tertiary"><th className="py-1 font-semibold">{t.date}</th><th className="py-1 font-semibold">{t.star}</th><th className="py-1 font-semibold">{t.tara}</th><th className="py-1 font-semibold">{t.area}</th></tr></thead>
         <tbody>{rows.map((d) => (
           <tr key={d.date} className={cn("border-t border-line/60", d.on ? "font-semibold text-ink" : "text-ink-secondary")}>
-            <td className="py-1">{fmt(d.date, l, { day: "numeric", month: "short" })}</td><td className="py-1">{d.star_name}</td><td className="py-1">{taraName(d.tara, l)}</td><td className="py-1">{AREA[l][d.h - 1]}{d.on ? " ●" : ""}</td>
+            <td className="py-1"><span className="inline-flex items-center gap-1.5"><Dot tone="gold" />{fmt(d.date, l, { day: "numeric", month: "short" })}</span></td><td className="py-1">{d.star_name}</td><td className="py-1">{taraName(d.tara, l)}</td><td className="py-1"><span className="inline-flex items-center gap-1.5">{AREA[l][d.h - 1]}{d.on ? <Dot tone="hollow" /> : null}</span></td>
           </tr>
         ))}</tbody>
       </table>

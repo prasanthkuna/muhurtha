@@ -8,6 +8,7 @@ import { nakLabel } from "@/lib/messages-bond";
 import { cn } from "@/components/ui/cn";
 import { useAppData } from "@/context/app-data-context";
 import { v7User } from "@/lib/v7";
+import { Dot } from "@/components/celestial/marks";
 
 export const STAGES = ["single", "considering", "dating", "planning_marriage", "married"] as const;
 export type Stage = (typeof STAGES)[number];
@@ -109,7 +110,7 @@ export function StageInsightCard({ stage, source }: { stage: Stage | null; sourc
             {ins.friction.map((f) => (
               <li key={f.id} className="border-l-2 border-warning-ink/30 pl-3 text-sm text-ink-secondary">
                 {t(`bstage.f.${f.id}`)}
-                {f.softened ? <span className="block text-xs text-success-ink">✓ {t("bstage.softened")}</span> : null}
+                {f.softened ? <span className="flex items-center gap-1.5 text-xs text-success-ink"><Dot tone="good" />{t("bstage.softened")}</span> : null}
               </li>
             ))}
           </ul>
@@ -176,7 +177,7 @@ export function SavePersonButton({ name, b, onSaved }: { name: string; b: Record
   const { t } = useLocale();
   const [state, setState] = useState<"idle" | "saved" | "full">("idle");
   if (!b) return null;
-  if (state !== "idle") return <p className="text-center text-xs font-semibold text-success-ink">{state === "saved" ? `✓ ${t("bstage.savedOk")}` : t("bstage.full")}</p>;
+  if (state !== "idle") return <p className="text-center text-xs font-semibold text-success-ink">{state === "saved" ? t("bstage.savedOk") : t("bstage.full")}</p>;
   return (
     <button
       type="button"

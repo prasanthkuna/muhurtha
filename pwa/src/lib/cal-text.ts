@@ -1,21 +1,21 @@
 import type { AppLocale } from "@/lib/locale";
 import { fill, nakLabel } from "@/lib/messages-bond";
 
-/** One glyph per area; shared by Calendar cells, the Calendar legend and Today's calendar line. */
-export const AREA_ICON: Record<string, string> = {
-  money: "₹",
-  travel: "✈",
-  talks: "💬",
-  love: "♥",
-  health: "✚",
-  rest: "☾",
-  new_starts: "✦",
-};
 export const AREA_ORDER = ["new_starts", "love", "talks", "money", "travel", "health", "rest"] as const;
 
 const TITHI_EN = ["Pratipada", "Dwitiya", "Tritiya", "Chaturthi", "Panchami", "Shashthi", "Saptami", "Ashtami", "Navami", "Dashami", "Ekadashi", "Dwadashi", "Trayodashi", "Chaturdashi", "Purnima", "Amavasya"];
 const TITHI_TE = ["పాడ్యమి", "విదియ", "తదియ", "చవితి", "పంచమి", "షష్ఠి", "సప్తమి", "అష్టమి", "నవమి", "దశమి", "ఏకాదశి", "ద్వాదశి", "త్రయోదశి", "చతుర్దశి", "పౌర్ణమి", "అమావాస్య"];
 const TITHI_HI = ["प्रतिपदा", "द्वितीया", "तृतीया", "चतुर्थी", "पंचमी", "षष्ठी", "सप्तमी", "अष्टमी", "नवमी", "दशमी", "एकादशी", "द्वादशी", "त्रयोदशी", "चतुर्दशी", "पूर्णिमा", "अमावस्या"];
+
+/** "Shukla Trayodashi" → tithi number 1-30 for the moon-phase mark (Purnima 15, Amavasya 30); null if unknown. */
+export function tithiIndex(name: string | null | undefined): number | null {
+  const [paksha, ...rest] = (name ?? "").trim().split(/\s+/);
+  const i = TITHI_EN.indexOf(rest.join(" ") || paksha);
+  if (i < 0) return null;
+  if (i === 14) return 15;
+  if (i === 15) return 30;
+  return /^krishna$/i.test(paksha) ? 15 + i + 1 : i + 1;
+}
 
 /** "Shukla Trayodashi" → localized; unknown strings pass through. */
 export function tithiLabel(name: string | null | undefined, locale: AppLocale): string {

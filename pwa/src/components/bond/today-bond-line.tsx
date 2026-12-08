@@ -56,7 +56,7 @@ export function TodayBondLine() {
   if (!s.link) {
     return (
       <Link href="/bond?src=today" className="block rounded-2xl border border-dashed border-line px-4 py-3 text-sm text-ink-secondary" data-testid="today-bond-add">
-        ♥ {t("today.bond.add")}
+        {t("today.bond.add")}
       </Link>
     );
   }

@@ -5,6 +5,7 @@ import { useLocale } from "@/context/locale-context";
 import { cn } from "@/components/ui/cn";
 import { DAY_STYLE, type DayType, type MonthFactsView, type MonthText, shortDate } from "@/lib/bond";
 import { fill } from "@/lib/messages-bond";
+import { Dot } from "@/components/celestial/marks";
 
 const WEEK_START = 1; // Monday-first grid
 
@@ -55,7 +56,7 @@ export function MonthView({ facts, text, today }: { facts: MonthFactsView; text:
               >
                 {Number(d.date.slice(8))}
                 <span className={cn("mt-0.5 h-1.5 w-1.5 rounded-full", d.type === "ordinary" ? "opacity-0" : s.dot)} />
-                {actions.has(d.date) ? <span className="absolute right-1 top-1 text-[8px] text-gold-accent">★</span> : null}
+                {actions.has(d.date) ? <span className="absolute right-1 top-1 h-1.5 w-1.5 rotate-45 border border-gold-accent" /> : null}
               </button>
             );
           })}
@@ -75,7 +76,7 @@ export function MonthView({ facts, text, today }: { facts: MonthFactsView; text:
               <span className={cn("rounded-full px-2.5 py-0.5 text-[11px] font-semibold", DAY_STYLE[pickedDay.type].chip)}>{t(`bond.day.${pickedDay.type}`)}</span>
             </div>
             <p className="mt-1.5 text-sm text-ink-secondary">{fill(t(`bond.dayLine.${pickedDay.type}`), nameVars)}</p>
-            {actions.get(pickedDay.date) ? <p className="mt-1.5 text-sm font-medium text-ink">★ {actions.get(pickedDay.date)}</p> : null}
+            {actions.get(pickedDay.date) ? <p className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-medium text-ink"><Dot tone="gold" />{actions.get(pickedDay.date)}</p> : null}
           </div>
         ) : (
           <p className="mt-2 text-center text-xs text-ink-tertiary">{t("bond.month.legend")}</p>

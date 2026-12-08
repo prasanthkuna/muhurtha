@@ -9,6 +9,7 @@ import { PENDING_INVITE_KEY } from "@/lib/bond";
 import { LOCALE_STORAGE_KEY, normalizeLocale } from "@/lib/locale";
 import { fill } from "@/lib/messages-bond";
 import { createClient } from "@/lib/supabase/client";
+import { Dot } from "@/components/celestial/marks";
 
 type Preview = { inviter: string; partner_name: string; expired: boolean; language: string };
 
@@ -65,7 +66,7 @@ export default function JoinPage() {
             <p className="mx-auto mt-2 max-w-xs text-sm leading-relaxed text-ink-secondary">{t("join.sub")}</p>
             <ul className="mx-auto mt-5 max-w-xs space-y-2 text-left text-sm text-ink">
               {(["join.point1", "join.point2", "join.point3"] as const).map((k) => (
-                <li key={k} className="flex gap-2"><span className="text-gold-accent">✦</span>{t(k)}</li>
+                <li key={k} className="flex items-center gap-2"><Dot tone="gold" />{t(k)}</li>
               ))}
             </ul>
             <button type="button" disabled={busy} onClick={() => void accept()} className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-gold-button text-sm font-semibold text-ink disabled:opacity-60" data-testid="join-accept">

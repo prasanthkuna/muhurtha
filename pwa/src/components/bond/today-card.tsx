@@ -5,6 +5,7 @@ import { useLocale } from "@/context/locale-context";
 import { cn } from "@/components/ui/cn";
 import { bondPost, DAY_STYLE, type BondStatus, type Streak } from "@/lib/bond";
 import { fill } from "@/lib/messages-bond";
+import { Dot } from "@/components/celestial/marks";
 
 /** "You two today": couple day type, one tiny action, and the couple streak. */
 export function TodayCard({ status, partnerName }: { status: BondStatus; partnerName: string }) {
@@ -54,7 +55,7 @@ export function TodayCard({ status, partnerName }: { status: BondStatus; partner
         <div className="mt-4 flex items-center justify-between gap-3 border-t border-line/70 pt-3">
           <div>
             <p className="text-sm font-semibold text-ink" data-testid="bond-streak">
-              🔥 {streak.mine > 0 ? fill(t("bond.streak.mine"), { n: streak.mine }) : t("bond.streak.start")}
+              <span className="inline-flex items-center gap-1.5"><Dot tone="gold" />{streak.mine > 0 ? fill(t("bond.streak.mine"), { n: streak.mine }) : t("bond.streak.start")}</span>
             </p>
             <p className="text-xs text-ink-tertiary">
               {linked ? (streak.partner_done_today ? fill(t("bond.streak.partnerDone"), { name: partnerName }) : fill(t("bond.streak.partnerPending"), { name: partnerName })) : fill(t("bond.streak.best"), { n: streak.best })}

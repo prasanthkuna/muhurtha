@@ -1,32 +1,20 @@
 "use client";
 
-import {
-  BookOpen, Briefcase, Compass, Flame, Handshake, Heart, House, Landmark, Leaf, type LucideIcon, Megaphone, MessageCircle, Moon,
-  MoonStar, Mountain, Orbit, Search, Shuffle, Sparkles, Sprout, Sun, Sunrise, Users, Wallet, Wrench,
-} from "lucide-react";
+import { AreaMark, HOUSE_PLANET, PlanetMark, TOPIC_HOUSE } from "@/components/celestial/marks";
 import { cn } from "@/components/ui/cn";
 
-/** Line icons for v7 screens (one family, like the planet glyphs), always inside a gold circle. */
-const TOPIC: Record<string, LucideIcon> = {
-  self: Sprout, money_family: Wallet, courage_siblings: Megaphone, home_mother: House, romance_children: Heart, daily_work: Wrench,
-  marriage_partners: Handshake, sudden_shared: Shuffle, luck_mentors: Compass, career: Landmark, gains_friends: Users, spending_letting_go: MoonStar,
-};
-const FORCE: Record<string, LucideIcon> = {
-  sun: Sun, moon: Moon, mars: Flame, mercury: MessageCircle, jupiter: BookOpen, venus: Sparkles, saturn: Mountain, rahu: Orbit, ketu: Leaf,
-};
-const PURPOSE: Record<number, LucideIcon> = {
-  1: Sunrise, 2: Wallet, 3: Megaphone, 4: House, 5: Heart, 6: Wrench, 7: Handshake, 8: Search, 9: Compass, 10: Briefcase, 11: Users, 12: MoonStar,
-};
-const SIZE = { xs: "h-6 w-6 [&>svg]:h-3.5 [&>svg]:w-3.5", sm: "h-8 w-8 [&>svg]:h-4 [&>svg]:w-4", md: "h-10 w-10 [&>svg]:h-5 [&>svg]:w-5", lg: "h-12 w-12 [&>svg]:h-6 [&>svg]:w-6" };
+/**
+ * MUH-16 symbols. Planets always show their real glyph (in the same gold medallion as before, no stand-in pictures).
+ * Life areas default to words; where a mark helps, an area carries the glyph of its significator planet (no ring, no picture).
+ */
+const SIZE = { xs: "h-6 w-6 text-[13px]", sm: "h-8 w-8 text-[17px]", md: "h-10 w-10 text-[21px]", lg: "h-12 w-12 text-[26px]" };
 
-export function iconFor(kind: "topic" | "force" | "purpose", id: string | number): LucideIcon {
-  if (kind === "topic") return TOPIC[String(id)] ?? Sparkles;
-  if (kind === "force") return FORCE[String(id).toLowerCase()] ?? Sparkles;
-  return PURPOSE[Number(id)] ?? Sparkles;
-}
+/** House number (1-12) for a v7 topic id or a calendar purpose id. */
+export const houseOf = (kind: "topic" | "purpose", id: string | number) => (kind === "topic" ? TOPIC_HOUSE[String(id)] ?? 1 : Number(id) || 1);
+export const areaPlanet = (house: number) => HOUSE_PLANET[(house - 1 + 12) % 12];
 
 export function IconMedallion({ kind, id, size = "sm", className, active = false }: { kind: "topic" | "force" | "purpose"; id: string | number; size?: keyof typeof SIZE; className?: string; active?: boolean }) {
-  const I = iconFor(kind, id);
+  if (kind !== "force") return <AreaMark house={houseOf(kind, id)} className={className} />;
   return (
     <span
       aria-hidden
@@ -38,7 +26,7 @@ export function IconMedallion({ kind, id, size = "sm", className, active = false
         className,
       )}
     >
-      <I strokeWidth={1.8} />
+      <PlanetMark planet={String(id)} />
     </span>
   );
 }
