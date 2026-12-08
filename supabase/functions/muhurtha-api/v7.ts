@@ -107,6 +107,7 @@ function system(L: ReadingLocale, screen: string): string {
     "2. Relatable: what THIS person does or feels in everyday life. Everyday situations are fine, invented past events are not.",
     "3. Plain: no planet names, signs, stars, houses, rulers, periods, chart words or their Telugu/Hindi words (రాశి, నక్షత్రం, లగ్నం, గ్రహం, దశ, జాతకం). No digits, numbers, ratings or scores.",
     "4. Two full sentences: every text field is exactly two complete sentences (about six to fourteen words each), never a fragment, no semicolons. Only titles, headlines, labels, do and avoid items are short phrases.",
+    "4b. Never use these overused words: fuss, familiar, small wins, head-on, nerve.",
     "5. Each line adds a new idea; do not reuse a key word or image from another line.",
     "6. Kind and practical; no fear, no guarantees; never assume gender, job, marital status or past events.",
     V7_LANG[L],
@@ -434,6 +435,7 @@ function lifeUser(c: Cards, f: V2Facts, said: string) {
     ...chs.map((x) => `- ${x.chapter_id}${x.chapter_id === f.current_chapter_id ? " (CURRENT)" : ""}: ${x.tense ?? ""}, ${x.kind === "summary" ? "long summary stretch" : stageOf(x.age_from)}; main ${x.md} / sub ${x.ad ?? x.md}. Helps: ${(x.ad_theme?.support ?? []).join(", ")}. Pinches: ${(x.ad_theme?.pressure ?? []).join(", ")}. Main: ${pcLine(c, x.md)}. Sub: ${pcLine(c, x.ad ?? x.md)}.`),
     cur ? `CURRENT ids available: ${[c.time.md_id, c.time.ad_id].filter(Boolean).join(", ")}` : "",
     `topic_ids: ${TOPIC_IDS.join(", ")}`,
+    "VOICE: warm, like a close friend talking about how this person loves; never clinical or report-like, and never describe what a partner is like (there is no partner chart). Keep to their love style; do not talk about home pressure, children, studies or timing (the screen covers those areas separately). In Telugu write as a Hyderabad friend speaks, not translated from English.",
     "", "ALREADY SAID ON OTHER SCREENS (do not repeat):", said,
   ].join("\n");
 }
