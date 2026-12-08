@@ -400,7 +400,7 @@ export function LifeGuide({ g }: { g: V7Guide4 }) {
         {earlyMds.length ? (
           <section className="rounded-2xl border border-line bg-paper" data-testid="guide-early">
             <button type="button" onClick={() => setEarly(!early)} className="flex w-full items-center gap-3 px-4 py-3 text-left" aria-expanded={early}>
-              <span className="flex -space-x-2">{earlyMds.map((m) => <IconMedallion key={m.id} kind="force" id={m.planet} size="sm" className="bg-paper" />)}</span>
+              <span className="flex -space-x-1">{earlyMds.map((m) => <IconMedallion key={m.id} kind="force" id={m.planet} size="sm" className="bg-paper" />)}</span>
               <span className="min-w-0 flex-1">
                 <span className="block font-serif text-[18px] text-ink">{c("early")}</span>
                 <span className="block text-[12px] font-semibold text-ink-tertiary">{c("earlyHint", { a: `${earlyMds[0].ages.split("–")[0]}–${earlyMds[earlyMds.length - 1].ages.split("–")[1] ?? ""}` })}</span>

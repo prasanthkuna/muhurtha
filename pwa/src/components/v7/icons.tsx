@@ -1,6 +1,6 @@
 "use client";
 
-import { AreaMark, HOUSE_PLANET, PlanetMark, TOPIC_HOUSE } from "@/components/celestial/marks";
+import { HOUSE_PLANET, PlanetMark, TOPIC_HOUSE } from "@/components/celestial/marks";
 import { cn } from "@/components/ui/cn";
 
 /**
@@ -14,7 +14,8 @@ export const houseOf = (kind: "topic" | "purpose", id: string | number) => (kind
 export const areaPlanet = (house: number) => HOUSE_PLANET[(house - 1 + 12) % 12];
 
 export function IconMedallion({ kind, id, size = "sm", className, active = false }: { kind: "topic" | "force" | "purpose"; id: string | number; size?: keyof typeof SIZE; className?: string; active?: boolean }) {
-  if (kind !== "force") return <AreaMark house={houseOf(kind, id)} className={className} />;
+  // Life areas are words only: a repeated significator glyph (Jupiter for four areas, Sun for two) read as noise on real data.
+  if (kind !== "force") return null;
   return (
     <span
       aria-hidden

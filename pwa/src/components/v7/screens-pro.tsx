@@ -1,6 +1,6 @@
 "use client";
 
-import { Dot, NakshatraMark } from "@/components/celestial/marks";
+import { Dot, NakshatraMark, PlanetMark } from "@/components/celestial/marks";
 import { cn } from "@/components/ui/cn";
 import { grahaName } from "@/design-system/graha";
 import type { V7ProDay, V7View } from "@/lib/v7";
@@ -80,6 +80,9 @@ export function CalendarPro({ v, month }: { v: V7View; month: string }) {
   );
 }
 
+/** Bond windows more than 15 years out say little for today; keep the near ones. */
+const near = <W extends { start_iso: string }>(ws: W[]) => ws.filter((w) => new Date(w.start_iso).getFullYear() <= new Date().getFullYear() + 15);
+
 export function BondPro({ v }: { v: V7View }) {
   const bp = v.bond_pro;
   const label = useV7Label();
@@ -96,8 +99,8 @@ export function BondPro({ v }: { v: V7View }) {
       <p className="mt-4 text-[12px] font-semibold text-gold-text">{t.areas}</p>
       <table className="mt-1 w-full text-[12px]"><tbody>{bp.rows.map((r) => (
         <tr key={r.h} className="border-t border-line/60 align-top">
-          <td className="py-1.5 pr-2 font-semibold text-ink">{AREA[l][r.h - 1]}<br /><span className="font-normal text-ink-tertiary">{sw(r.strength)}</span></td>
-          <td className="py-1.5 text-ink-secondary">{r.line}<br /><span className="text-ink-tertiary">{t.next}: {r.next.length ? r.next.map((w) => `${fmt(w.start_iso, l, { year: "numeric" })}–${fmt(w.end_iso, l, { year: "numeric" })} ${grahaName(w.ad, l) || w.ad} (${t[w.outcome] ?? w.outcome})`).join(" · ") : t.none}</span></td>
+          <td className="py-1.5 pr-2 font-semibold text-ink">{AREA[l][r.h - 1]}<br /><span className="inline-flex items-center gap-1.5 font-normal text-ink-tertiary"><Dot tone={r.strength === "strong" ? "good" : r.strength === "weak" ? "weak" : "gold"} />{sw(r.strength)}</span></td>
+          <td className="py-1.5 text-ink-secondary">{r.line}<br />{near(r.next).length ? <span className="text-ink-tertiary">{t.next}: {near(r.next).map((w, i) => <span key={i} className="mr-2 inline-block whitespace-nowrap">{fmt(w.start_iso, l, { year: "numeric" })}–{fmt(w.end_iso, l, { year: "numeric" })} <PlanetMark planet={w.ad} className="text-gold-text" /> {grahaName(w.ad, l) || w.ad}, {t[w.outcome] ?? w.outcome}</span>)}</span> : r.next.length ? null : <span className="text-ink-tertiary">{t.next}: {t.none}</span>}</td>
         </tr>
       ))}</tbody></table>
     </section>

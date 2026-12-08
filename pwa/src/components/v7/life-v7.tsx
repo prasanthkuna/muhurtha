@@ -80,7 +80,7 @@ function StageRow({ label, chs, locale }: { label: string; chs: V7Chapter[]; loc
   return (
     <div className="rounded-2xl border border-line bg-paper" data-testid="v7-stage-row">
       <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-center gap-3 px-4 py-3 text-left">
-        <span className="flex -space-x-2">
+        <span className="flex -space-x-1">
           {chs.slice(0, 3).map((x) => <IconMedallion key={x.chapter_id} kind="force" id={x.ad || x.md || ""} size="xs" className="bg-paper" />)}
         </span>
         <span className="min-w-0 flex-1">
@@ -199,7 +199,7 @@ export function ChapterSheetV7({ v, id, backHref = "/life" }: { v: V7View; id: n
             <p className={label}>{c("touches")}</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {ch.topics.map((t) => topicName(t) ? (
-                <span key={t} className="inline-flex items-center gap-1.5 rounded-full border border-line py-1 pl-1 pr-3 text-[13px] font-semibold text-ink"><IconMedallion kind="topic" id={t} size="xs" />{topicName(t)}</span>
+                <span key={t} className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-[13px] font-semibold text-ink">{topicName(t)}</span>
               ) : null)}
             </div>
           </section>

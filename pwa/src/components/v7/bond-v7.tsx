@@ -1,6 +1,7 @@
 "use client";
 
 import type { V7View } from "@/lib/v7";
+import { Dot } from "@/components/celestial/marks";
 import { BondPro } from "./screens-pro";
 import { useV7Copy, useV7Label, v7Tile, WhyChip, WhyProvider } from "./why";
 
@@ -25,7 +26,7 @@ export function BondV7({ v }: { v: V7View }) {
           <ul className="mt-2 space-y-2.5">
             {b.click.map((x, i) => (
               <li key={i}>
-                <p className="text-[14px] font-semibold text-ink">{x.label}</p>
+                <p className="flex items-center gap-2 text-[14px] font-semibold text-ink"><Dot tone="good" />{x.label}</p>
                 <p className="text-[15px] leading-relaxed text-ink-secondary">{x.text} <WhyChip why={x.why} /></p>
               </li>
             ))}
@@ -33,7 +34,7 @@ export function BondV7({ v }: { v: V7View }) {
         </div>
         <div className={v7Tile}>
           <p className={label}>{c("rub")}</p>
-          <p className="mt-1 text-[14px] font-semibold text-ink">{b.rub.label}</p>
+          <p className="mt-1 flex items-center gap-2 text-[14px] font-semibold text-ink"><Dot tone="weak" />{b.rub.label}</p>
           <p className="text-[15px] leading-relaxed text-ink-secondary">{b.rub.text} <WhyChip why={b.rub.why} /></p>
           <p className="mt-1 text-sm text-ink"><span className="font-semibold text-gold-text">{c("fix")}: </span>{b.rub.fix}</p>
         </div>
