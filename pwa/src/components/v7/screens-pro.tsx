@@ -49,7 +49,7 @@ export function TodayPro({ v, date }: { v: V7View; date: string }) {
         <tr className="border-t border-line/60"><td className="py-1.5 text-ink-tertiary">{t.tara}</td><td className="py-1.5 text-right"><span className={pill(d.tara_good)}>{taraName(d.tara, l)} · {d.tara_good ? t.good : t.weak}</span></td></tr>
         <tr className="border-t border-line/60"><td className="py-1.5 text-ink-tertiary">{t.chandra}</td><td className="py-1.5 text-right"><span className={pill(d.chandra_good)}>{d.chandra_good ? t.good : t.weak}</span></td></tr>
       </tbody></table>
-      {tp.tara[d.tara] ? <p className="mt-2 text-[13px] leading-relaxed text-ink-secondary">{tp.tara[d.tara]}</p> : null}
+      {tp.tara[d.tara] ? <p className="mt-2 text-[13px] leading-relaxed text-ink-secondary first-letter:uppercase">{tp.tara[d.tara]}</p> : null}
     </section>
   );
 }
