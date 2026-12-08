@@ -1,6 +1,6 @@
 import { assertEquals } from "jsr:@std/assert@1";
 import { vargaSign } from "./vedic_core.ts";
-import { HeadlineTap, humanDates, normalizeAskQuestion, safetyOf } from "./ask_ai.ts";
+import { HeadlineTap, humanDates, saturnEventsAhead, normalizeAskQuestion, safetyOf } from "./ask_ai.ts";
 
 // Parashari varga checks (sign index 0 = Aries).
 Deno.test("D2 hora: odd sign Leo then Cancer, even sign the reverse", () => {
@@ -48,4 +48,16 @@ Deno.test("ISO dates in user text become words", () => {
   assertEquals(humanDates("Sade Sati begins on 2036-08-27 and runs into 2044-03.", "en"), "Sade Sati begins on 27 Aug 2036 and runs into Mar 2044.");
   assertEquals(humanDates("2036-08 నుంచి", "te"), "ఆగస్టు 2036 నుంచి");
   assertEquals(humanDates("2027-10 से", "hi"), "अक्टूबर 2027 से");
+});
+Deno.test("Saturn events 30 years ahead, running ones kept, others dropped", () => {
+  const D = 86400000, now = Date.UTC(2026, 11, 8);
+  const ev = (k: string, who: string, s: number, e: number) => ({ k, who, s, e, breaks: [], revisit: null, signs: [], bindus: [], grade: "mixed" }) as never;
+  const out = saturnEventsAhead([
+    ev("sade_sati", "Saturn", Date.UTC(2036, 7, 27), Date.UTC(2044, 7, 30)),
+    ev("ashtama", "Saturn", Date.UTC(2025, 0, 1), Date.UTC(2027, 0, 1)),
+    ev("j_return", "Jupiter", now + D, now + 300 * D),
+    ev("sade_sati", "Saturn", Date.UTC(2064, 0, 1), Date.UTC(2071, 0, 1)),
+    ev("ardhashtama", "Saturn", Date.UTC(2010, 0, 1), Date.UTC(2012, 0, 1)),
+  ], now, 30);
+  assertEquals(out.map((o) => [o.event, o.from, o.running_now]), [["ashtama", "2025-01-01", true], ["sade_sati", "2036-08-27", false]]);
 });

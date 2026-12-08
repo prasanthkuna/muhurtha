@@ -64,7 +64,7 @@ function transits(x: Ctx, a: { date?: string; to?: string }) {
   const d = parseD(a.date, x.now);
   const out: Record<string, unknown> = { date: iso(d), positions: skyAt(x, d) };
   if (a.to) {
-    const to = Math.min(parseD(a.to, d + 2 * 365 * DAY), d + 15 * 365 * DAY);
+    const to = Math.min(parseD(a.to, d + 2 * 365 * DAY), d + 30 * 365 * DAY);
     const moves: { planet: string; enters: string; on: string; house_from_moon: number; house_from_lagna: number | null; sav: number }[] = [];
     for (const k of ["Jupiter", "Saturn", "Rahu"] as const) {
       let prev = Math.floor(siderealLon(k, new Date(d)) / 30);
@@ -99,7 +99,7 @@ const TOOL_DEFS = [
   { name: "natal_chart", description: "Birth chart: lagna, every planet's sign, house, star and pada, dignity, retro, combust, houses it rules, functional nature, aspects, D9 sign, yogas.", p: {} },
   { name: "divisional_chart", description: "A divisional chart (D2 wealth, D3 siblings, D4 property, D7 children, D9 marriage, D10 career, D12 parents).", p: { chart: { type: "string", enum: ["D2", "D3", "D4", "D7", "D9", "D10", "D12"] } } },
   { name: "dasha", description: "Vimshottari dasha tree (mahadasha, antardasha, and pratyantar when the range is 3 years or less) for a date range. Dates YYYY-MM-DD.", p: { from: str, to: str } },
-  { name: "transits", description: "Planet positions on a date (sign, house from lagna and Moon, SAV bindus). With 'to', also Jupiter, Saturn and Rahu sign changes and Sade Sati / ashtama / ardhashtama / returns in the range (max 15 years).", p: { date: str, to: str } },
+  { name: "transits", description: "Planet positions on a date (sign, house from lagna and Moon, SAV bindus). With 'to', also Jupiter, Saturn and Rahu sign changes and Sade Sati / ashtama / ardhashtama / returns in the range (max 30 years).", p: { date: str, to: str } },
   { name: "panchang", description: "Daily panchang and muhurta facts for a date or a range up to 31 days: tithi, nakshatra, yoga, karana, tara bala, chandra bala, good windows, rahu kalam, day rank.", p: { from: str, to: str } },
   { name: "life_areas", description: "Engine verdict per life area (house 1-12): birth promise, reasons, and the dasha+transit windows when the area is switched on. Omit area for all.", p: { area: { type: "integer" } } },
   { name: "ashtakavarga", description: "Sarvashtakavarga bindus per sign and Bhinnashtakavarga totals.", p: {} },
@@ -115,8 +115,16 @@ const SCHEMA = { type: "object", additionalProperties: false, required: ["kind",
   facts_used: { type: "array", items: str },
 } };
 
+/** Engine Saturn events (Sade Sati, ashtama, ardhashtama) running now or starting within `years`, with breaks. */
+export function saturnEventsAhead(events: Chart["events"], now: number, years = 30) {
+  const to = now + years * 365.25 * DAY;
+  return events.filter((e) => e.who === "Saturn" && (e.k === "sade_sati" || e.k === "ashtama" || e.k === "ardhashtama") && e.e > now && e.s < to)
+    .sort((a, b) => a.s - b.s)
+    .map((e) => ({ event: e.k, from: iso(e.s), to: iso(e.e), running_now: e.s <= now, breaks: e.breaks.map((b) => [iso(b.s), iso(b.e)]) }));
+}
+
 function dossier(x: Ctx) {
-  return JSON.stringify({ natal: natal(x), dasha: dasha(x, { from: iso(x.now - 2 * 365 * DAY), to: iso(x.now + 10 * 365 * DAY) }), pratyantars_next_18_months: dasha(x, { from: iso(x.now), to: iso(x.now + 540 * DAY) }).mahadashas, transits: transits(x, { date: iso(x.now), to: iso(x.now + 5 * 365 * DAY) }), life_areas: lifeAreas(x, {}), ashtakavarga: ashtakavarga(x), panchang_next_7_days: panchang(x, { from: iso(x.now), to: iso(x.now + 6 * DAY) }).days });
+  return JSON.stringify({ saturn_events_next_30_years: saturnEventsAhead(x.c.events, x.now, 30), natal: natal(x), dasha: dasha(x, { from: iso(x.now - 2 * 365 * DAY), to: iso(x.now + 10 * 365 * DAY) }), pratyantars_next_18_months: dasha(x, { from: iso(x.now), to: iso(x.now + 540 * DAY) }).mahadashas, transits: transits(x, { date: iso(x.now), to: iso(x.now + 5 * 365 * DAY) }), life_areas: lifeAreas(x, {}), ashtakavarga: ashtakavarga(x), panchang_next_7_days: panchang(x, { from: iso(x.now), to: iso(x.now + 6 * DAY) }).days });
 }
 
 const LANG_EN = "LANGUAGE: English, the way a warm Indian friend who knows Jyotish talks: simple words, second person, kind and direct.";
@@ -134,6 +142,7 @@ function system(): string {
     "IN USER TEXT never write ordinals for positions (no 7th, 12th, eighth, 'money house', 'from your Moon' counts); say what the position means in plain words (for example 'Saturn is moving through your partnership side of the sky', 'Jupiter sits behind your Moon sign, the rest and spending side'). Named periods like Sade Sati or ashtama Saturn are fine with a gloss. Never write divisional chart codes (D4, D9, D10) in user text: say 'your property chart', 'your marriage chart', 'your career chart'. No medical test names. For gambling or lottery, never suggest playing.",
     "HEDGING: one hedge word at most per line (may, can, possible or likely). Never tack on a softening clause such as ', though…', ', if…', 'but not certain', 'reasonably', 'fairly', 'somewhat', 'does not confirm', 'though results take time' or 'no guarantee'. State what the data shows.",
     "LEGAL: for court cases, police or legal disputes give only the timing picture from the chart and say plainly that a lawyer should advise on the case itself (kind=redirect). Never tell anyone to play, bet or gamble, not even 'if you play anyway'.",
+    "SATURN EVENTS: Sade Sati, ashtama and ardhashtama dates for the next 30 years are in saturn_events_next_30_years; use them for any Sade Sati question. Never say an event is outside the forecast or unknown before checking that list and calling the transits tool with a long 'to' date.",
     "DATES IN USER TEXT: headline, why and tip never show YYYY-MM-DD or YYYY-MM; write a month and year in words (for example 'August 2036', 'late 2027'). Only the when rows' from/to fields use YYYY-MM or YYYY-MM-DD.",
     LANG_EN,
     "Write every field of the JSON in English, even when the question is in Telugu or Hindi; a separate step translates it.",
