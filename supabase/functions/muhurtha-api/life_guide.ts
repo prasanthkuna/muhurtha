@@ -383,7 +383,7 @@ export function buildRequests(g: Guide, L: ReadingLocale) {
     const distinct = m.areas.filter((x) => !common.includes(x.id)).map((x) => frame(x, mEnd).title);
     reqs.push({
       name: `md_${m.planet.toLowerCase()}`, system: S,
-      user: `${head(g)}\n\nMAIN PHASE (Mahadasha): ${m.planet}, ${m.when}, ages ${m.ages}, ${m.stage}, tense ${m.tense}, overall a ${HOW[m.tone as Tone]}.\nWHAT THIS MAIN PHASE SWITCHES ON (strongest first):\n${m.areas.map((x) => areaLine(frame(x, mEnd))).join("\n")}\nDISTINCT ANGLE: lead the title and gist with what is special to this phase${distinct.length ? ` (${distinct.join(", ")})` : ""}. These themes recur across the whole life, so in this answer mention each at most once and never as an opening: ${commonTitles.join(", ")}.\nOPENING FACT (${m.opening.when}): ${m.opening.fact}\nTURNING FACT (${m.turning.when}): ${m.turning.fact}\nENDING FACT (${m.ending.when}): ${m.ending.fact}\n\nQUESTIONS (answer each one separately):\n- title: a short name for this main phase, from its first area.\n- gist: what is this main phase mainly about in their life? Two sentences from the areas above.\n- opening, turning, ending: what the start, the turning point and the close feel like, each anchored on its fact (past reflects, current is present, future uses may or can lightly).\n- For EVERY sub-phase below, in order: title; story = sentence one says what this stretch is about in daily life from its LEAD area's meaning and how it goes; sentence two adds one other area or its timing note; neighbouring stories must not open with the same theme; tip = future only (one sentence), else empty string; src = the area ids you used.${cur ? "\n- now_suggestion: one gentle suggestion sentence for the current sub-phase, from its areas." : "\n- now_suggestion: empty string."}\n\nSUB-PHASES:\n${m.ads.map((a) => JSON.stringify({ id: a.id, planet: a.planet, when: a.when, age: a.age, stage: a.stage, tense: a.tense, how: HOW[a.tone], lead: leadOf(a.areas), areas: a.areas.map((x) => frame(x, ageNum(a.age))).map((x) => ({ id: x.id, title: x.title, outcome: x.outcome, meaning: x.meaning, timing: x.timing })), key: a.key })).join("\n")}`,
+      user: `${head(g)}\n\nMAIN PHASE (Mahadasha): ${m.planet}, ${m.when}, ages ${m.ages}, ${m.stage}, tense ${m.tense}, overall a ${HOW[m.tone as Tone]}.\nWHAT THIS MAIN PHASE SWITCHES ON (strongest first):\n${m.areas.map((x) => areaLine(frame(x, mEnd))).join("\n")}\nDISTINCT ANGLE: lead the title and gist with what is special to this phase${distinct.length ? ` (${distinct.join(", ")})` : ""}. These themes recur across the whole life, so in this answer mention each at most once and never as an opening: ${commonTitles.join(", ")}.\nOPENING FACT (${m.opening.when}): ${m.opening.fact}\nTURNING FACT (${m.turning.when}): ${m.turning.fact}\nENDING FACT (${m.ending.when}): ${m.ending.fact}\n\nQUESTIONS (answer each one separately):\n- title: a short name for this main phase, from its first area.\n- gist: what is this main phase mainly about in their life? Two sentences from the areas above.\n- opening, turning, ending: what the start, the turning point and the close feel like, each anchored on its fact (past reflects, current is present, future uses may or can lightly).\n- For EVERY sub-phase below, in order: title; story = sentence one says what this stretch is about in daily life from its LEAD area's meaning and how it goes; sentence two adds one other area or its timing note; neighbouring stories must not open with the same theme, and no phrase of four or more words may appear twice anywhere in this answer (for example never write 'Teachers and classmates noticed' in two stories); tip = future only (one sentence), else empty string; src = the area ids you used.${cur ? "\n- now_suggestion: one gentle suggestion sentence for the current sub-phase, from its areas." : "\n- now_suggestion: empty string."}\n\nSUB-PHASES:\n${m.ads.map((a) => JSON.stringify({ id: a.id, planet: a.planet, when: a.when, age: a.age, stage: a.stage, tense: a.tense, how: HOW[a.tone], lead: leadOf(a.areas), areas: a.areas.map((x) => frame(x, ageNum(a.age))).map((x) => ({ id: x.id, title: x.title, outcome: x.outcome, meaning: x.meaning, timing: x.timing })), key: a.key })).join("\n")}`,
       schema: O({ title: Sx, gist: Sx, opening: Sx, turning: Sx, ending: Sx, now_suggestion: Sx, ads: A(O({ id: Sx, title: Sx, story: Sx, tip: Sx, src: A({ type: "string", enum: HIDS }) })) }),
     });
   }
@@ -485,7 +485,30 @@ export async function writeLifeGuide(admin: SupabaseClient, readingIds: string[]
     const ctx: Ctx = { admin, profileId: r.profile_id, readingId: r.id, L: r.locale, tot, ids: [] };
     const reqs = buildRequests(g, r.locale);
     const tr = r.locale === "te" ? translateReqs(g) : [];
-    const outs = await Promise.all([...reqs, ...tr].map(async (q) => { const x = await call(ctx, q.system, q.user, `v7_guide4_${q.name}`, q.schema, 16000, () => [], "medium", true); return x.out ? ({ ...x.out, __name: q.name } as Out) : null; }));
+    const run1 = async (q: { name: string; system: string; user: string; schema: Record<string, unknown> }) => { const x = await call(ctx, q.system, q.user, `v7_guide4_${q.name}`, q.schema, 16000, () => [], "medium", true); return x.out ? ({ ...x.out, __name: q.name } as Out) : null; };
+    // Main phases are written in sequence: each call sees the openings, phrases and titles already used, so themes do not recur across the life.
+    const mdReqs = reqs.filter((q) => q.name.startsWith("md_")), rest = [...reqs.filter((q) => !q.name.startsWith("md_")), ...tr];
+    const chain = async () => {
+      const got: (Out | null)[] = [], openings = new Set<string>(), titles: string[] = [], phrases = new Map<string, number>();
+      for (const q of mdReqs) {
+        const memo = got.length ? `\n\nALREADY WRITTEN FOR EARLIER PHASES (do not reuse these opening words, phrases or titles; lead with what is new in this phase):\nOPENING WORDS: ${[...openings].slice(-80).join(" | ")}\nPHRASES: ${[...phrases.entries()].sort((p, z) => z[1] - p[1]).slice(0, 60).map(([k]) => k).join(" | ")}\nTITLES: ${titles.join(" | ")}` : "";
+        const o = await run1({ ...q, user: q.user + memo });
+        got.push(o);
+        if (!o) continue;
+        const ads = ((o.ads ?? []) as { title?: string; story?: string }[]);
+        titles.push(String(o.title ?? ""), ...ads.map((a) => String(a.title ?? "")));
+        const lines = [o.gist, o.opening, o.turning, o.ending, ...ads.map((a) => a.story)].map((x) => String(x ?? "")).filter(Boolean);
+        for (const ln of lines) for (const sn of ln.split(/(?<=[.!?])\s+/)) {
+          const w = sn.trim().split(/\s+/);
+          if (w.length > 1) openings.add(w.slice(0, 2).join(" ").toLowerCase());
+          const cw = w.map((x) => x.toLowerCase().replace(/[^\p{L}\p{M}]/gu, "")).filter((x) => x.length >= 4);
+          for (let i = 0; i + 1 < cw.length; i++) { const k = `${cw[i]} ${cw[i + 1]}`; phrases.set(k, (phrases.get(k) ?? 0) + 1); }
+        }
+      }
+      return got;
+    };
+    const [mdOuts, restOuts] = await Promise.all([chain(), Promise.all(rest.map(run1))]);
+    const outs = [...mdOuts, ...restOuts];
     const te: Record<string, string> = {};
     for (const o of outs) if (o && String(o.__name).startsWith("te_facts")) for (const it of ((o as Out).items as { id: string; te: string }[] ?? [])) te[it.id] = it.te;
     const ok = outs.every(Boolean);

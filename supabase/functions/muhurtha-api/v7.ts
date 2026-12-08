@@ -435,7 +435,7 @@ function lifeUser(c: Cards, f: V2Facts, said: string) {
     ...chs.map((x) => `- ${x.chapter_id}${x.chapter_id === f.current_chapter_id ? " (CURRENT)" : ""}: ${x.tense ?? ""}, ${x.kind === "summary" ? "long summary stretch" : stageOf(x.age_from)}; main ${x.md} / sub ${x.ad ?? x.md}. Helps: ${(x.ad_theme?.support ?? []).join(", ")}. Pinches: ${(x.ad_theme?.pressure ?? []).join(", ")}. Main: ${pcLine(c, x.md)}. Sub: ${pcLine(c, x.ad ?? x.md)}.`),
     cur ? `CURRENT ids available: ${[c.time.md_id, c.time.ad_id].filter(Boolean).join(", ")}` : "",
     `topic_ids: ${TOPIC_IDS.join(", ")}`,
-    "VOICE: warm, like a close friend talking about how this person loves; never clinical or report-like, and never describe what a partner is like (there is no partner chart). Keep to their love style; do not talk about home pressure, children, studies or timing (the screen covers those areas separately). In Telugu write as a Hyderabad friend speaks, not translated from English.",
+    "LABELS in sentence case: capitalise only the first word ('Practical backup', never 'Practical Backup'). Never use the words support or useful (say what the person actually does). VOICE: warm, like a close friend talking about how this person loves; never clinical or report-like, and never describe what a partner is like (there is no partner chart). Keep to their love style; do not talk about home pressure, children, studies or timing (the screen covers those areas separately). In Telugu write as a Hyderabad friend speaks, not translated from English.",
     "", "ALREADY SAID ON OTHER SCREENS (do not repeat):", said,
   ].join("\n");
 }
