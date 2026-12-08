@@ -485,14 +485,18 @@ export async function writeLifeGuide(admin: SupabaseClient, readingIds: string[]
     const ctx: Ctx = { admin, profileId: r.profile_id, readingId: r.id, L: r.locale, tot, ids: [] };
     const reqs = buildRequests(g, r.locale);
     const tr = r.locale === "te" ? translateReqs(g) : [];
-    const run1 = async (q: { name: string; system: string; user: string; schema: Record<string, unknown> }) => { const x = await call(ctx, q.system, q.user, `v7_guide4_${q.name}`, q.schema, 16000, () => [], "medium", true); return x.out ? ({ ...x.out, __name: q.name } as Out) : null; };
+    const run1 = async (q: { name: string; system: string; user: string; schema: Record<string, unknown> }, effort: "low" | "medium" = "medium") => { const x = await call(ctx, q.system, q.user, `v7_guide4_${q.name}`, q.schema, 16000, () => [], effort, true); return x.out ? ({ ...x.out, __name: q.name } as Out) : null; };
     // Main phases are written in sequence: each call sees the openings, phrases and titles already used, so themes do not recur across the life.
     const mdReqs = reqs.filter((q) => q.name.startsWith("md_")), rest = [...reqs.filter((q) => !q.name.startsWith("md_")), ...tr];
     const chain = async () => {
       const got: (Out | null)[] = [], openings = new Set<string>(), titles: string[] = [], phrases = new Map<string, number>();
-      for (const q of mdReqs) {
-        const memo = got.length ? `\n\nALREADY WRITTEN FOR EARLIER PHASES (do not reuse these opening words, phrases or titles; lead with what is new in this phase):\nOPENING WORDS: ${[...openings].slice(-80).join(" | ")}\nPHRASES: ${[...phrases.entries()].sort((p, z) => z[1] - p[1]).slice(0, 60).map(([k]) => k).join(" | ")}\nTITLES: ${titles.join(" | ")}` : "";
-        const o = await run1({ ...q, user: q.user + memo });
+      // The edge worker has a ~150s wall clock: phases are low-effort and, past the deadline, the remaining ones go out together with the memo so far.
+      const deadline = t1 + 95_000;
+      const memoOf = () => got.length ? `\n\nALREADY WRITTEN FOR EARLIER PHASES (do not reuse these opening words, phrases or titles; lead with what is new in this phase):\nOPENING WORDS: ${[...openings].slice(-80).join(" | ")}\nPHRASES: ${[...phrases.entries()].sort((p, z) => z[1] - p[1]).slice(0, 60).map(([k]) => k).join(" | ")}\nTITLES: ${titles.join(" | ")}` : "";
+      for (let qi = 0; qi < mdReqs.length; qi++) {
+        if (Date.now() > deadline) { const m = memoOf(); got.push(...await Promise.all(mdReqs.slice(qi).map((q) => run1({ ...q, user: q.user + m }, "low")))); break; }
+        const q = mdReqs[qi];
+        const o = await run1({ ...q, user: q.user + memoOf() }, "low");
         got.push(o);
         if (!o) continue;
         const ads = ((o.ads ?? []) as { title?: string; story?: string }[]);
@@ -507,7 +511,7 @@ export async function writeLifeGuide(admin: SupabaseClient, readingIds: string[]
       }
       return got;
     };
-    const [mdOuts, restOuts] = await Promise.all([chain(), Promise.all(rest.map(run1))]);
+    const [mdOuts, restOuts] = await Promise.all([chain(), Promise.all(rest.map((q) => run1(q)))]);
     const outs = [...mdOuts, ...restOuts];
     const te: Record<string, string> = {};
     for (const o of outs) if (o && String(o.__name).startsWith("te_facts")) for (const it of ((o as Out).items as { id: string; te: string }[] ?? [])) te[it.id] = it.te;
