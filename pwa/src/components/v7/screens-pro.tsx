@@ -17,6 +17,8 @@ const T: Record<Lg, Record<string, string>> = {
   te: { today: "మీ జాతకం ప్రకారం ఈరోజు", area: "చంద్రుడు ఉన్న రంగం", on: "ఇప్పుడు నడుస్తున్న రంగం", star: "నక్షత్రం", tara: "తారాబలం", chandra: "చంద్రబలం", good: "బాగుంది", weak: "బలహీనం", tip: "సూచన", cal: "మీకు సరిపోయే రోజులు", date: "తేదీ", best: "మంచి రోజులు", bestOn: "ఇప్పుడు నడుస్తున్న రంగంలో మంచి రోజులు", bond: "మీ జాతకంలో బంధాలు", needs: "మీకు కావాల్సింది", click: "ఎక్కడ కలుస్తారు", rub: "ఎక్కడ రాపిడి", fix: "సూచన", areas: "మీ జాతకంలో బంధ రంగాలు", strong: "బలంగా", mixed: "మిశ్రమం", weakS: "జాగ్రత్త కావాలి", next: "తర్వాతి కాలాలు", none: "ముందు లేదు", "comes easily": "బాగా కలిసొస్తుంది", mixedO: "మిశ్రమం", "needs work": "జాగ్రత్త కావాలి" },
   hi: { today: "आपकी कुंडली से आज", area: "चंद्रमा का क्षेत्र", on: "अभी सक्रिय", star: "नक्षत्र", tara: "तारा बल", chandra: "चंद्र बल", good: "अच्छा", weak: "कमज़ोर", tip: "सुझाव", cal: "आपके लिए अच्छे दिन", date: "तारीख", best: "अच्छे दिन", bestOn: "अभी सक्रिय क्षेत्र में अच्छे दिन", bond: "आपकी कुंडली में रिश्ते", needs: "आपको क्या चाहिए", click: "कहाँ जमता है", rub: "कहाँ खटकता है", fix: "सुझाव", areas: "रिश्तों के क्षेत्र", strong: "मज़बूत", mixed: "मिला-जुला", weakS: "ध्यान चाहिए", next: "अगले समय", none: "आगे नहीं", "comes easily": "अच्छा चलेगा", "needs work": "ध्यान चाहिए" },
 };
+const TARA_N: Record<string, [string, string]> = { Janma: ["జన్మ", "जन्म"], Sampat: ["సంపత్", "संपत"], Vipat: ["విపత్", "विपत"], Kshema: ["క్షేమ", "क्षेम"], Pratyak: ["ప్రత్యక్", "प्रत्यक"], Sadhana: ["సాధన", "साधक"], Naidhana: ["నైధన", "नैधन"], Mitra: ["మిత్ర", "मित्र"], "Parama Mitra": ["పరమ మిత్ర", "परम मित्र"] };
+const taraName = (t: string, l: Lg) => (l === "en" ? t : TARA_N[t]?.[l === "te" ? 0 : 1] ?? t);
 const lg = (l: string): Lg => (l === "te" || l === "hi" ? l : "en");
 const fmt = (iso: string, l: Lg, o: Intl.DateTimeFormatOptions) => new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso).toLocaleDateString(l === "te" ? "te-IN" : l === "hi" ? "hi-IN" : "en-IN", { ...o, timeZone: "Asia/Kolkata" });
 const pill = (ok: boolean) => cn("rounded-full border px-2 py-0.5 text-[11px] font-semibold", ok ? "border-emerald-700/30 bg-emerald-50 text-emerald-800" : "border-rose-700/25 bg-rose-50 text-rose-800");
@@ -44,7 +46,7 @@ export function TodayPro({ v, date }: { v: V7View; date: string }) {
       <table className="mt-3 w-full text-[13px]"><tbody>
         <tr className="border-t border-line/60"><td className="py-1.5 text-ink-tertiary">{t.area}</td><td className="py-1.5 text-right font-semibold text-ink">{AREA[l][d.h - 1]}{d.on ? ` · ${t.on}` : ""}</td></tr>
         <tr className="border-t border-line/60"><td className="py-1.5 text-ink-tertiary">{t.star}</td><td className="py-1.5 text-right font-semibold text-ink">{d.star_name}</td></tr>
-        <tr className="border-t border-line/60"><td className="py-1.5 text-ink-tertiary">{t.tara}</td><td className="py-1.5 text-right"><span className={pill(d.tara_good)}>{d.tara} · {d.tara_good ? t.good : t.weak}</span></td></tr>
+        <tr className="border-t border-line/60"><td className="py-1.5 text-ink-tertiary">{t.tara}</td><td className="py-1.5 text-right"><span className={pill(d.tara_good)}>{taraName(d.tara, l)} · {d.tara_good ? t.good : t.weak}</span></td></tr>
         <tr className="border-t border-line/60"><td className="py-1.5 text-ink-tertiary">{t.chandra}</td><td className="py-1.5 text-right"><span className={pill(d.chandra_good)}>{d.chandra_good ? t.good : t.weak}</span></td></tr>
       </tbody></table>
       {tp.tara[d.tara] ? <p className="mt-2 text-[13px] leading-relaxed text-ink-secondary">{tp.tara[d.tara]}</p> : null}
@@ -69,7 +71,7 @@ export function CalendarPro({ v, month }: { v: V7View; month: string }) {
         <thead><tr className="text-left text-ink-tertiary"><th className="py-1 font-semibold">{t.date}</th><th className="py-1 font-semibold">{t.star}</th><th className="py-1 font-semibold">{t.tara}</th><th className="py-1 font-semibold">{t.area}</th></tr></thead>
         <tbody>{rows.map((d) => (
           <tr key={d.date} className={cn("border-t border-line/60", d.on ? "font-semibold text-ink" : "text-ink-secondary")}>
-            <td className="py-1">{fmt(d.date, l, { day: "numeric", month: "short" })}</td><td className="py-1">{d.star_name}</td><td className="py-1">{d.tara}</td><td className="py-1">{AREA[l][d.h - 1]}{d.on ? " ●" : ""}</td>
+            <td className="py-1">{fmt(d.date, l, { day: "numeric", month: "short" })}</td><td className="py-1">{d.star_name}</td><td className="py-1">{taraName(d.tara, l)}</td><td className="py-1">{AREA[l][d.h - 1]}{d.on ? " ●" : ""}</td>
           </tr>
         ))}</tbody>
       </table>
