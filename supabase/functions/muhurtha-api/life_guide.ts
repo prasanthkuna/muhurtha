@@ -490,13 +490,13 @@ export async function writeLifeGuide(admin: SupabaseClient, readingIds: string[]
     const mdReqs = reqs.filter((q) => q.name.startsWith("md_")), rest = [...reqs.filter((q) => !q.name.startsWith("md_")), ...tr];
     const chain = async () => {
       const got: (Out | null)[] = [], openings = new Set<string>(), titles: string[] = [], phrases = new Map<string, number>();
-      // The edge worker has a ~150s wall clock: phases are low-effort and, past the deadline, the remaining ones go out together with the memo so far.
-      const deadline = t1 + 95_000;
+      // The edge worker has a ~150s wall clock: phases go one by one until a 40s mark (Telugu took 138s with 50s) (medium effort keeps the Telugu clean; low effort leaked Tamil script), then the remaining ones go out together with the memo so far.
+      const deadline = t1 + 40_000;
       const memoOf = () => got.length ? `\n\nALREADY WRITTEN FOR EARLIER PHASES (do not reuse these opening words, phrases or titles; lead with what is new in this phase):\nOPENING WORDS: ${[...openings].slice(-80).join(" | ")}\nPHRASES: ${[...phrases.entries()].sort((p, z) => z[1] - p[1]).slice(0, 60).map(([k]) => k).join(" | ")}\nTITLES: ${titles.join(" | ")}` : "";
       for (let qi = 0; qi < mdReqs.length; qi++) {
-        if (Date.now() > deadline) { const m = memoOf(); got.push(...await Promise.all(mdReqs.slice(qi).map((q) => run1({ ...q, user: q.user + m }, "low")))); break; }
+        if (Date.now() > deadline) { const m = memoOf(); got.push(...await Promise.all(mdReqs.slice(qi).map((q) => run1({ ...q, user: q.user + m })))); break; }
         const q = mdReqs[qi];
-        const o = await run1({ ...q, user: q.user + memoOf() }, "low");
+        const o = await run1({ ...q, user: q.user + memoOf() });
         got.push(o);
         if (!o) continue;
         const ads = ((o.ads ?? []) as { title?: string; story?: string }[]);
