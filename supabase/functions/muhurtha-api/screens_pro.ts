@@ -116,7 +116,7 @@ export async function writeScreensPro(admin: SupabaseClient, readingIds: string[
     const ctx: Ctx = { admin, profileId: r.profile_id, readingId: r.id, L: r.locale, tot, ids: [] };
     const outs: Record<string, Record<string, unknown>> = {};
     await Promise.all(screensRequests(x, r.locale).map(async (q) => { const o = await call(ctx, q.system, q.user, `v7_pro1_${q.name}`, q.schema, 12000, () => [], "medium", true); if (o.out) outs[q.name] = o.out; }));
-    const ok = ["today", "calendar", "bond"].every((k) => outs[k]);
+    const ok = ["today_a", "today_b", "calendar", "bond"].every((k) => outs[k]);
     per.push({ locale: r.locale, ms: Date.now() - t1, calls: tot.calls, cost: Number(tot.cost.toFixed(5)), ok });
     results.push({ r, v: ok ? assemble(x, r.locale, outs) : null });
   }
