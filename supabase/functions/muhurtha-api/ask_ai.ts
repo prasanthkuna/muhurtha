@@ -321,6 +321,18 @@ async function voicePass(key: string, locale: "te" | "hi", en: AiAnswer, usage: 
   throw new Error("voice_script_failed");
 }
 
+/** Fast first step for Telugu/Hindi: one-sentence headline rewrite, no reasoning, script-checked. */
+async function quickHeadline(key: string, locale: "te" | "hi", en: string, usage: AiUsage, signal: AbortSignal): Promise<string | null> {
+  const sys = locale === "te"
+    ? "Rewrite this one English sentence as one short spoken Telugu sentence for a Hyderabad user: మీరు form, plain everyday words, only ఫోన్ and టైమ్ may stay English, no house numbers, no emoji. Reply with the Telugu sentence only."
+    : "Rewrite this one English sentence as one short spoken Hindi sentence (Devanagari), आप form, everyday words, no English except फ़ोन and टाइम, no emoji. Reply with the Hindi sentence only.";
+  const raw = await callStream(key, { model: MODEL, store: false, reasoning: { effort: "none" }, max_output_tokens: 160, prompt_cache_key: `askai-quick-${locale}`, input: [{ role: "system", content: sys }, { role: "user", content: en }], text: { verbosity: "low" } }, null, signal);
+  addUsage(usage, raw);
+  const t = textOf(raw).replace(/\s+/g, " ").trim().replace(/^["“]|["”]$/g, "");
+  const own = locale === "te" ? /[\u0C00-\u0C7F]/ : /[\u0900-\u097F]/;
+  return t && own.test(t) && !FOREIGN[locale].test(t) && t.length < 220 ? t : null;
+}
+
 export type AskAiInput = {
   bi: BioRow; question: string; locale: string; now: number;
   lat?: number | null; lng?: number | null; zone?: string | null;
@@ -362,8 +374,12 @@ export async function runAskAi(inp: AskAiInput): Promise<AiResult> {
       { role: "user", content: inp.question.slice(0, 600) },
     ];
     const base = { model: MODEL, store: true, reasoning: { effort: "low" }, max_output_tokens: 4000, prompt_cache_key: inp.promptKey, text: { format: { type: "json_schema", name: "ask_answer", strict: true, schema: SCHEMA }, verbosity: "low" } };
-    // English: stream the headline straight to the screen. Telugu/Hindi: the voice pass streams it.
-    const tap = new HeadlineTap(locale === "en" ? onHeadline : () => {});
+    // English: stream the headline straight to the screen. Telugu/Hindi: translate the English headline in a fast
+    // first step as soon as it streams, so the screen does not wait for the full voice pass.
+    let quick: Promise<void> | null = null;
+    const tap = new HeadlineTap(locale === "en" ? onHeadline : (h) => {
+      quick = quickHeadline(key, locale, h, usage, ctl.signal).then((t) => { if (t) onHeadline(t); }).catch(() => {});
+    });
     let raw: Raw | null = null, prevId: string | null = null, next: unknown[] = input, rounds = 0;
     for (; rounds < 4; rounds++) {
       const late = Date.now() - t0 > 9_000 || rounds >= 3;
@@ -390,6 +406,7 @@ export async function runAskAi(inp: AskAiInput): Promise<AiResult> {
       if (headlineMs == null) onHeadline(en.ans.headline);
       return { answer: en.ans, answer_en: null, usage, ms_think: msThink, ms_total: Date.now() - t0, headline_ms: headlineMs, rounds: rounds + 1, calls, voice_retries: 0, safety, dropped_when: en.dropped };
     }
+    if (quick) await Promise.race([quick, new Promise((r) => setTimeout(r, 1500))]);
     const v = await voicePass(key, locale, en.ans, usage, onHeadline, ctl.signal);
     return { answer: v.out, answer_en: en.ans, usage, ms_think: msThink, ms_total: Date.now() - t0, headline_ms: headlineMs, rounds: rounds + 1, calls, voice_retries: v.retries, safety, dropped_when: en.dropped };
   } finally {
