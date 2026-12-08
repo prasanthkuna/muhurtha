@@ -1,6 +1,7 @@
 "use client";
 
 import type { V7View } from "@/lib/v7";
+import { BondPro } from "./screens-pro";
 import { useV7Copy, useV7Label, v7Tile, WhyChip, WhyProvider } from "./why";
 
 /** MUH-16 v7 Bond (owner only): his love blueprint from his own chart; no scores, no other person's data. */
@@ -12,6 +13,7 @@ export function BondV7({ v }: { v: V7View }) {
   return (
     <WhyProvider>
       <section className="space-y-4" data-testid="v7-bond">
+        <BondPro v={v} />
         <div className="rounded-3xl border border-gold-accent/35 bg-gradient-to-br from-paper via-paper to-gold-wash/30 px-5 py-5">
           <p className={label}>{c("bondTitle")}</p>
           <h2 className="mt-1 font-serif text-[22px] leading-snug text-ink">{b.headline.text} <WhyChip why={b.headline.why} /></h2>

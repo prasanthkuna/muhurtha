@@ -6,6 +6,7 @@ import { formatWindowRange } from "@/lib/format-time";
 import { v7AddDays, v7CardFor, v7DayFor, v7LuckyDay, v7WeekLine, type V7View } from "@/lib/v7";
 import type { V7Sign } from "./decode-v7";
 import { IconMedallion } from "./icons";
+import { TodayPro } from "./screens-pro";
 import { useV7Copy, useV7Label, v7Tile, WhyChip, WhyProvider } from "./why";
 
 type Win = { start: string; end: string } | null | undefined;
@@ -32,6 +33,7 @@ export function TodayV7({ v, date, isToday, dateLabel, sign, tone, best, slow, o
   const lucky = v7LuckyDay(v, date);
   return (
     <WhyProvider>
+      <TodayPro v={v} date={date} />
       <section className="relative overflow-hidden rounded-2xl border border-gold-accent/35 bg-gradient-to-br from-paper via-paper to-gold-wash/30 px-5 py-5" data-testid="v7-today">
         <div className="flex items-center gap-3">
           {sign?.moonSignKey || sign?.moonSymbol ? <SignMedallion signKey={sign.moonSignKey} symbol={sign.moonSymbol} size="sm" scintillate={false} /> : null}

@@ -7,6 +7,7 @@ import { cn } from "@/components/ui/cn";
 import { v7CardFor, type V7View } from "@/lib/v7";
 import { IconMedallion } from "./icons";
 import { useV7Copy, useV7Label, v7Tile, WhyChip, WhyProvider } from "./why";
+import { CalendarPro } from "./screens-pro";
 
 const WEEK = { en: ["M", "T", "W", "T", "F", "S", "S"], te: ["సో", "మం", "బు", "గు", "శు", "శ", "ఆ"] };
 
@@ -98,6 +99,7 @@ export function CalendarV7({ v, today }: { v: V7View; today: string }) {
             {used.map((h) => <span key={h} className="flex items-center gap-1.5"><IconMedallion kind="purpose" id={h} size="xs" />{cal.purposes[String(h)]?.label}</span>)}
           </div>
         </details>
+        <CalendarPro v={v} month={ym} />
       </div>
     </WhyProvider>
   );

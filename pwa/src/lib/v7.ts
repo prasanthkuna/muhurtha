@@ -34,6 +34,11 @@ export type V7Guide4 = {
   planets: V7GPlanet[]; yogas: { key: string; planets: string[]; name: string; gloss: string; cond: string; weak: string }[]; d10: string | null;
   timeline: { planet: string; start_iso: string; end_iso: string; tone: V7ProTone; current: boolean }[]; mds: V7GMd[]; life_areas?: V7GLifeArea[];
 };
+/** MUH-16 pro1 (owner-only keys; screens render them only when present). */
+export type V7ProDay = { date: string; star: string; star_name: string; tara: string; tara_good: boolean; from_moon: number; chandra_good: boolean; h: number; on: boolean; best: boolean; low: boolean };
+export type V7TodayPro = { version: string; locale: string; md: string; ad: string; areas: { h: number; strength: string; on: string | null; cards: { h: number; variant: number; title: string; text: string; tip: string }[] }[]; tara: Record<string, string> };
+export type V7CalendarPro = { version: string; locale: string; days: V7ProDay[]; months: { key: string; gist: string; best: string[]; best_on: string[] }[] };
+export type V7BondPro = { version: string; locale: string; headline: string; needs: string; click: { label: string; text: string }[]; rub: { label: string; text: string; fix: string } | null; rows: { h: number; strength: string; on: string | null; line: string; next: { start_iso: string; end_iso: string; outcome: string; md: string; ad: string }[] }[] };
 export type V7View = {
   version: string;
   locale: "en" | "te" | "hi";
@@ -46,6 +51,7 @@ export type V7View = {
   };
   life?: { guide?: V7Guide4 | { version?: string }; chapters: V7Chapter[]; moves: V7Topic[]; current_chapter_id: number | null; stages?: { key: string; label: string; age_from: number; age_to: number; chapter_ids: number[] }[] };
   today?: { days: V7Day[]; period: V7Line; weeks?: V7Line[] };
+  today_pro?: V7TodayPro; calendar_pro?: V7CalendarPro; bond_pro?: V7BondPro;
   calendar?: { days: { date: string; house: number; from_moon: number }[]; purposes: Record<string, { icon: string; label: string }>; months: { key: string; text: string; runs?: { house: number; from: number; to: number }[] }[] };
   bond?: { headline: V7Line; needs: V7Line; click: (V7Line & { label: string })[]; rub: V7Line & { label: string; fix: string } };
 };

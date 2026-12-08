@@ -21,6 +21,7 @@ import { removeDecode6, writeDecode6 } from "./decode_v6.ts";
 import { removeV7, writeV7, type V7Screen } from "./v7.ts";
 import { removeLifeGuide, writeLifeGuide } from "./life_guide.ts";
 import { askProPreview } from "./ask_pro.ts";
+import { removeScreensPro, writeScreensPro } from "./screens_pro.ts";
 import { lunaProbe, primaryProvider, readingModel } from "./openai_responses.ts";
 import { maxAttempts, openAiAllowed } from "./llm_policy.ts";
 import { readingEffort } from "./reading_shards.ts";
@@ -340,6 +341,18 @@ async function serveRequest(req: Request): Promise<Response> {
       return new Response(JSON.stringify(result), { headers: { ...cors, "Content-Type": "application/json" } });
     }
 
+    if (body.action === "v7_screens_pro" || body.action === "v7_screens_pro_remove") {
+      // MUH-16 pro1 Today/Calendar/Bond: admin-only; owner allowlist inside (askProAllowed). New keys only.
+      const cronSecret = Deno.env.get("PUSH_CRON_SECRET") ?? "";
+      const given = req.headers.get("x-push-cron-secret") ?? "";
+      if (!(cronSecret && given === cronSecret) && !isServiceRoleRequest(req, serviceKey)) {
+        return new Response(JSON.stringify({ error: "forbidden" }), { status: 403, headers: { ...cors, "Content-Type": "application/json" } });
+      }
+      const adminSupabase = createClient(Deno.env.get("SUPABASE_URL") ?? "", serviceKey);
+      const ids = (Array.isArray(body.reading_ids) ? body.reading_ids : [body.reading_id]).map(String).filter(Boolean).slice(0, 3);
+      const result = body.action === "v7_screens_pro_remove" ? await removeScreensPro(adminSupabase, ids[0] ?? "") : await writeScreensPro(adminSupabase, ids, { dryRun: body.dry_run !== false });
+      return new Response(JSON.stringify(result), { headers: { ...cors, "Content-Type": "application/json" } });
+    }
     if (body.action === "ask_pro_preview") {
       // MUH-16 askpro1 dry preview: admin-only, owner allowlist inside; returns the code fact sheet and one answer, stores nothing.
       const cronSecret = Deno.env.get("PUSH_CRON_SECRET") ?? "";
