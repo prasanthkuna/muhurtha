@@ -4,7 +4,7 @@ import { ProseBlock } from "@/components/editorial/prose-block";
 import { WindowPillRow } from "@/components/editorial/window-time-pill";
 import { useLocale } from "@/context/locale-context";
 import type { AskAi, AskAnswerResult } from "@/lib/engine-parsers";
-import { PlanetMark } from "@/components/celestial/marks";
+import { Glyph } from "@/components/ui/glyph";
 import { GRAHA_GLYPHS } from "@/lib/glyphs";
 import { formatTimesInString, formatWindowRange } from "@/lib/format-time";
 import { ShareCardButton } from "@/components/share/share-button";
@@ -28,18 +28,21 @@ const AI_LABELS = {
   hi: { why: "क्यों", when: "कब", tip: "एक काम कीजिए", good: "अच्छा समय", caution: "सावधानी" },
 } as const;
 
-/** "2027-03" or "2027-03-15" as a short month and year in the user's language. */
-function monthLabel(v: string, locale: string): string {
-  const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?/.exec(v);
-  if (!m) return v;
-  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3] ?? 15)));
-  const tag = locale === "te" ? "te-IN" : locale === "hi" ? "hi-IN" : "en-IN";
-  return new Intl.DateTimeFormat(tag, { month: "short", year: "numeric", ...(m[3] ? { day: "numeric" } : {}), timeZone: "UTC" }).format(d);
-}
+/** Engine dates ("2027-03" or "2027-03-15") as a short month-year range in the user's language. */
 function rangeLabel(from: string, to: string, locale: string): string {
-  const a = monthLabel(from, locale);
-  const b = to ? monthLabel(to, locale) : "";
-  return b && b !== a ? `${a} – ${b}` : a;
+  const tag = locale === "te" ? "te-IN" : locale === "hi" ? "hi-IN" : "en-IN";
+  const parse = (v: string) => {
+    const m = /^(\d{4})-(\d{2})/.exec(v);
+    return m ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, 15)) : null;
+  };
+  const a = parse(from);
+  const b = to ? parse(to) : null;
+  if (!a) return from;
+  const my = new Intl.DateTimeFormat(tag, { month: "short", year: "numeric", timeZone: "UTC" });
+  const mo = new Intl.DateTimeFormat(tag, { month: "short", timeZone: "UTC" });
+  if (!b || (a.getUTCFullYear() === b.getUTCFullYear() && a.getUTCMonth() === b.getUTCMonth())) return my.format(a);
+  if (a.getUTCFullYear() === b.getUTCFullYear()) return `${mo.format(a)} – ${my.format(b)}`;
+  return `${my.format(a)} – ${my.format(b)}`;
 }
 
 /** MUH-18 answer card: one-line headline, why (planet glyph + reason), when (engine dates), one tip. */
@@ -55,7 +58,7 @@ function AiAnswer({ ai, locale }: { ai: AskAi; locale: string }) {
             {ai.why.map((w) => (
               <li key={w.text} className="flex gap-2.5 text-[15px] leading-relaxed text-ink-secondary">
                 {w.planet !== "none" ? (
-                  <PlanetMark planet={w.planet} className="mt-0.5 w-5 shrink-0 text-center text-[17px] leading-none text-gold-text" />
+                  <Glyph name={GRAHA_GLYPHS[w.planet.toLowerCase()] ?? "ask"} size={18} className="mt-1 shrink-0 text-gold-text" aria-label={w.planet} />
                 ) : (
                   <span aria-hidden className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-gold-accent" />
                 )}
@@ -70,12 +73,12 @@ function AiAnswer({ ai, locale }: { ai: AskAi; locale: string }) {
           <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-tertiary">{L.when}</p>
           <ul className="mt-2 divide-y divide-line/70 rounded-xl border border-line/80">
             {ai.when.map((w) => (
-              <li key={`${w.from}-${w.to}`} className="flex items-baseline justify-between gap-3 px-3 py-2.5">
-                <span className="min-w-0 text-sm text-ink">
-                  <span className={`mr-2 inline-block h-2 w-2 rounded-full align-middle ${w.good ? "bg-success-ink" : "bg-warning-ink"}`} aria-label={w.good ? L.good : L.caution} />
-                  {w.label}
+              <li key={`${w.from}-${w.to}`} className="flex gap-2.5 px-3 py-2.5">
+                <span className={`mt-[7px] h-2 w-2 shrink-0 rounded-full ${w.good ? "bg-success-ink" : "bg-warning-ink"}`} aria-label={w.good ? L.good : L.caution} />
+                <span className="min-w-0">
+                  <span className="block text-xs font-semibold tabular-nums text-gold-text">{rangeLabel(w.from, w.to, locale)}</span>
+                  <span className="mt-0.5 block text-sm leading-snug text-ink">{w.label}</span>
                 </span>
-                <span className="shrink-0 text-xs font-semibold tabular-nums text-gold-text">{rangeLabel(w.from, w.to, locale)}</span>
               </li>
             ))}
           </ul>

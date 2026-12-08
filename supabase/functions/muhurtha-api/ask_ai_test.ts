@@ -1,6 +1,6 @@
 import { assertEquals } from "jsr:@std/assert@1";
 import { vargaSign } from "./vedic_core.ts";
-import { HeadlineTap, normalizeAskQuestion, safetyOf } from "./ask_ai.ts";
+import { HeadlineTap, humanDates, normalizeAskQuestion, safetyOf } from "./ask_ai.ts";
 
 // Parashari varga checks (sign index 0 = Aries).
 Deno.test("D2 hora: odd sign Leo then Cancer, even sign the reverse", () => {
@@ -43,4 +43,9 @@ Deno.test("headline tap and normalisation", () => {
   t.push('{"kind":"answer","head'); t.push('line":"Yes, mid-2027 \\"looks\\" good"'); t.push(',"why":[]}');
   assertEquals(h, 'Yes, mid-2027 "looks" good');
   assertEquals(normalizeAskQuestion("  When will I MARRY?? "), "when will i marry");
+});
+Deno.test("ISO dates in user text become words", () => {
+  assertEquals(humanDates("Sade Sati begins on 2036-08-27 and runs into 2044-03.", "en"), "Sade Sati begins on 27 Aug 2036 and runs into Mar 2044.");
+  assertEquals(humanDates("2036-08 నుంచి", "te"), "ఆగస్టు 2036 నుంచి");
+  assertEquals(humanDates("2027-10 से", "hi"), "अक्टूबर 2027 से");
 });

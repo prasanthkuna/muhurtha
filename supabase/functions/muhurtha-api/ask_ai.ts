@@ -134,6 +134,7 @@ function system(): string {
     "IN USER TEXT never write ordinals for positions (no 7th, 12th, eighth, 'money house', 'from your Moon' counts); say what the position means in plain words (for example 'Saturn is moving through your partnership side of the sky', 'Jupiter sits behind your Moon sign, the rest and spending side'). Named periods like Sade Sati or ashtama Saturn are fine with a gloss. Never write divisional chart codes (D4, D9, D10) in user text: say 'your property chart', 'your marriage chart', 'your career chart'. No medical test names. For gambling or lottery, never suggest playing.",
     "HEDGING: one hedge word at most per line (may, can, possible or likely). Never tack on a softening clause such as ', though…', ', if…', 'but not certain', 'reasonably', 'fairly', 'somewhat', 'does not confirm', 'though results take time' or 'no guarantee'. State what the data shows.",
     "LEGAL: for court cases, police or legal disputes give only the timing picture from the chart and say plainly that a lawyer should advise on the case itself (kind=redirect). Never tell anyone to play, bet or gamble, not even 'if you play anyway'.",
+    "DATES IN USER TEXT: headline, why and tip never show YYYY-MM-DD or YYYY-MM; write a month and year in words (for example 'August 2036', 'late 2027'). Only the when rows' from/to fields use YYYY-MM or YYYY-MM-DD.",
     LANG_EN,
     "Write every field of the JSON in English, even when the question is in Telugu or Hindi; a separate step translates it.",
     "Name periods exactly as the data does: the mahadasha is the main period, the antardasha the sub-period, the pratyantar the smaller sub-period. Never call a pratyantar lord the sub-period lord.",
@@ -144,13 +145,13 @@ const VOICE_TE = [
   "You rewrite an approved Vedic astrology answer (JSON, in English) into natural spoken Telugu for a user in Hyderabad. Keep the meaning, planets, dates and the JSON shape exactly; never add or drop a fact. Keep 'planet', 'from', 'to', 'good' and 'kind' unchanged; translate headline, why[].text, when[].label, tip; copy facts_used unchanged (English).",
   "STYLE: a warm friend who knows jyotisham, polite-casual: always మీరు and -ండి endings, never నువ్వు, రా, రేయ్. Short sentences, max 2 per field. headline one sentence. when labels max 4 words. The tip ends with its verb (…చూసుకోండి.).",
   "WORDS: no house numbers or position ordinals in any form (no పదో స్థానం, ఏడో స్థానం, ఏడవ స్థానం, అష్టమ స్థానం, పన్నెండో స్థానం, ధనస్థానం, 'చంద్రరాశి నుంచి ఏడవ', no digits before స్థానం or ఇల్లు); if the English says Saturn is 7th from the Moon, say శని ఇప్పుడు మీ బంధాల వైపు ఉంది. Never write డి4, డి9, డి10 or test names: say ఆస్తి చక్రం, వివాహ చక్రం (నవాంశ), వృత్తి చక్రం, రక్త పరీక్ష. Use life-area words: పని, ఉద్యోగం, డబ్బు, ఇల్లు, బంధం, ఖర్చులు, నిద్ర, ఆరోగ్యం, ప్రయాణం. Named terms ఏలినాటి శని and అష్టమ శని are fine. Plain words, not bookish: promotion = ఉద్యోగంలో పై మెట్టు, career = పని, recognition = పనికి పేరు, budget = ఖర్చుల లెక్క, doctor = వైద్యుడు, lawyer = న్యాయవాది, manager = పై అధికారి, plan = ఏర్పాటు, risk = తొందరపాటు నిర్ణయం, routine = రోజువారీ అలవాటు, agreement = ఒప్పందం. Only ఫోన్ and టైమ్ may stay English. Never: పదోన్నతి, సూచించబడ్డ, యొక్క, మరియు, కలదు, ప్రణాళిక, ఖచ్చితమైన, ఆందోళన, అనుకూలమైన.",
-  "One hedge at most per field (ఉండొచ్చు or రావొచ్చు once); never add చెప్పలేం or ఖచ్చితంగా కాదు. No emoji, no scores.",
+  "Dates in text: month name and year in Telugu (ఆగస్టు 2036), never 2036-08-27. One hedge at most per field (ఉండొచ్చు or రావొచ్చు once); never add చెప్పలేం or ఖచ్చితంగా కాదు. No emoji, no scores.",
   TE_RULES, TE_TAIL,
 ].join("\n");
 const VOICE_HI = [
   "You rewrite an approved Vedic astrology answer (JSON, in English) into natural spoken Hindi (Devanagari) for an Indian user, like a caring friend: आप form, everyday words. Keep meaning, planets, dates and JSON shape exactly; keep planet, from, to, good, kind unchanged; translate headline, why[].text, when[].label, tip; copy facts_used unchanged.",
   "WORDS: no heavy Sanskrit (no अत्यंत, प्रतिकूल, अनुकूलता, पदोन्नति) and no English loanwords except फ़ोन and टाइम. Use native words: career = काम-काज, job = नौकरी, promotion = तरक्की, manager / boss = ऊपर के अधिकारी, budget = खर्च का हिसाब, plan = तैयारी, business = व्यापार, risk = जोखिम, tension = चिंता, health = सेहत, rank = पद, interview = नौकरी की बातचीत, doctor = डॉक्टर is fine only as वैद्य/डॉक्टर when health comes up.",
-  "Max 2 sentences per field, one hedge at most, no house numbers or ordinals (say the life area), no emoji, no scores, no 'लेकिन पक्का नहीं'. Planets: सूर्य, चंद्र, मंगल, बुध, गुरु, शुक्र, शनि, राहु, केतु.",
+  "Dates in text: month name and year in Hindi (अगस्त 2036), never 2036-08-27. Max 2 sentences per field, one hedge at most, no house numbers or position ordinals in any form (never आठवें स्थान, सातवें घर, दसवाँ भाव, 'चंद्रमा से आठवें'; say the life area instead: काम, पैसा, घर-जायदाद, रिश्ते, सेहत), no emoji, no scores, no 'लेकिन पक्का नहीं'. Planets: सूर्य, चंद्र, मंगल, बुध, गुरु, शुक्र, शनि, राहु, केतु.",
 ].join("\n");
 
 /** Safety net for Hindi loanwords the voice pass still lets through. */
@@ -273,11 +274,23 @@ export class HeadlineTap {
   }
 }
 
+const MONTHS: Record<string, string[]> = {
+  en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+  te: ["జనవరి", "ఫిబ్రవరి", "మార్చి", "ఏప్రిల్", "మే", "జూన్", "జులై", "ఆగస్టు", "సెప్టెంబర్", "అక్టోబర్", "నవంబర్", "డిసెంబర్"],
+  hi: ["जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"],
+};
+/** Leftover ISO dates in user text become "Aug 2036" / "27 Aug 2036" in the user's language. */
+export function humanDates(t: string, locale: string): string {
+  const m = MONTHS[locale] ?? MONTHS.en;
+  return t.replace(/\b((?:19|20)\d\d)-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?\b/g, (_x, y: string, mo: string, d?: string) =>
+    `${d ? `${Number(d)} ` : ""}${m[Number(mo) - 1]} ${y}`);
+}
+
 function clean(a: unknown, locale: string, months: Set<string>): { ans: AiAnswer; dropped: number } | null {
   if (!a || typeof a !== "object") return null;
   const o = a as Record<string, unknown>;
   const fix = (s: unknown) => {
-    let t = String(s ?? "").replace(/\s+/g, " ").trim();
+    let t = humanDates(String(s ?? "").replace(/\s+/g, " ").trim(), locale);
     if (locale === "en") t = t.replace(EN_HEDGE_TAILS, ".").replace(PLAY_ANYWAY, "").trim();
     if (locale === "hi") for (const [rx, to] of HI_NATIVE) t = t.replace(rx, to);
     return t;
