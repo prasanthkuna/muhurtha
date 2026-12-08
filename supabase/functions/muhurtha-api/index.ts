@@ -20,7 +20,7 @@ import { restoreDecodePrev, rewriteDecodeV51, writeChaptersV4 } from "./reading_
 import { removeDecode6, writeDecode6 } from "./decode_v6.ts";
 import { removeV7, writeV7, type V7Screen } from "./v7.ts";
 import { removeLifeGuide, writeLifeGuide } from "./life_guide.ts";
-import { askProPreview } from "./ask_pro.ts";
+import { askAiPreview } from "./ask_ai.ts";
 import { removeScreensPro, writeScreensPro } from "./screens_pro.ts";
 import { lunaProbe, primaryProvider, readingModel } from "./openai_responses.ts";
 import { maxAttempts, openAiAllowed } from "./llm_policy.ts";
@@ -353,8 +353,8 @@ async function serveRequest(req: Request): Promise<Response> {
       const result = body.action === "v7_screens_pro_remove" ? await removeScreensPro(adminSupabase, ids[0] ?? "") : await writeScreensPro(adminSupabase, ids, { dryRun: body.dry_run !== false, only: body.only === "today" ? "today" : body.only === "bond" ? "bond" : undefined });
       return new Response(JSON.stringify(result), { headers: { ...cors, "Content-Type": "application/json" } });
     }
-    if (body.action === "ask_pro_preview") {
-      // MUH-16 askpro1 dry preview: admin-only, owner allowlist inside; returns the code fact sheet and one answer, stores nothing.
+    if (body.action === "ask_ai_preview") {
+      // MUH-18 AI Ask preview: admin-only, owner allowlist inside (ASK_AI switch); shares the app's answer cache.
       const cronSecret = Deno.env.get("PUSH_CRON_SECRET") ?? "";
       const given = req.headers.get("x-push-cron-secret") ?? "";
       if (!(cronSecret && given === cronSecret) && !isServiceRoleRequest(req, serviceKey)) {
@@ -362,7 +362,8 @@ async function serveRequest(req: Request): Promise<Response> {
       }
       const adminSupabase = createClient(Deno.env.get("SUPABASE_URL") ?? "", serviceKey);
       const loc = body.locale === "te" || body.locale === "hi" ? body.locale : "en";
-      const result = await askProPreview(adminSupabase, String(body.reading_id ?? ""), String(body.question ?? "").slice(0, 400), loc);
+      const hist = (Array.isArray(body.history) ? body.history : []).slice(-6).map((h: { role?: string; text?: string }) => ({ role: String(h?.role ?? "user"), content: String(h?.text ?? "").slice(0, 1500) }));
+      const result = await askAiPreview(adminSupabase, String(body.reading_id ?? ""), String(body.question ?? "").slice(0, 600), loc, hist, body.use_cache !== false);
       return new Response(JSON.stringify(result), { headers: { ...cors, "Content-Type": "application/json" } });
     }
     if (body.action === "v7_life_guide" || body.action === "v7_life_guide_remove") {

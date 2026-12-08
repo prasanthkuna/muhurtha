@@ -4,6 +4,8 @@ export type AskStreamChip = { label: string; kind: "ask" | "save_event" | "expla
 export type AskStreamHandlers = {
   onMeta?: (m: Record<string, unknown>) => void;
   onDelta: (text: string) => void;
+  /** The server dropped what it streamed (AI Ask fell back to the classic answer). */
+  onReset?: () => void;
   onDone: (d: Record<string, unknown>) => void;
   onError: (e: { error: string; error_code: string; status?: number; shown?: boolean }) => void;
 };
@@ -54,6 +56,7 @@ export async function askStream(body: Record<string, unknown>, h: AskStreamHandl
       }
       if (event === "meta") h.onMeta?.(payload);
       else if (event === "delta") h.onDelta(String(payload.t ?? ""));
+      else if (event === "reset") h.onReset?.();
       else if (event === "done") {
         finished = true;
         h.onDone(payload);

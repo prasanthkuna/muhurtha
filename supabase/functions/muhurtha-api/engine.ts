@@ -1,5 +1,6 @@
 import { sweepDecode6 } from "./decode_v6.ts";
 import { ASK_PRO_RULES, askProAllowed, askProSheet, chartForBio } from "./ask_pro.ts";
+import { type AiAnswer, ASK_AI_VERSION, askAiCacheKey, askAiEnabled, normalizeAskQuestion, readAskAiCache, runAskAi, writeAskAiCache } from "./ask_ai.ts";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { birthCertainty } from "./birth_certainty.ts";
 import { estimateTimeline, type TimelineEstimate } from "./timeline_estimate.ts";
@@ -7741,8 +7742,60 @@ export async function askStreamResponse(
       let suggestedDate: string | null = null;
       let guardHits: GuardHit[] = [];
       let cacheKey: string | null = null;
+      let aiAnswer: AiAnswer | null = null;
+      let aiMeta: Record<string, unknown> | null = null;
       try {
-        if (askLlmEnabled()) {
+        // MUH-18 AI Ask (owner only, ASK_AI switch). Any failure falls back to the classic live Ask (askpro1) below.
+        if (bi && !scope.isFriend && askAiEnabled(profile.id)) {
+          const lastTurn = history.length ? String(history[history.length - 1]?.content ?? "").slice(0, 300) : "";
+          const aiKey = await askAiCacheKey([ASK_AI_VERSION, bi.id, locale, targetDate, normalizeAskQuestion(question), lastTurn]);
+          try {
+            const hit = await readAskAiCache(admin, profile.id, aiKey);
+            if (hit) {
+              emit(hit.answer.headline);
+              aiAnswer = hit.answer;
+              aiMeta = { ...hit.meta, cached: true, cache_hit: true, latency_ms: Date.now() - t0, first_shown_ms: firstShownMs };
+              await releaseQuota(admin, profile.id, "ask", askQuotaResult.key);
+            } else {
+              const r = await runAskAi({
+                bi, question, locale, now: Date.now(), lat: profile.current_lat ?? null, lng: profile.current_lng ?? null, zone: tz,
+                history, promptKey: `askai:${bi.id}:${targetDate}`, onHeadline: (h) => emit(h),
+              });
+              aiAnswer = r.answer;
+              const usage = { input_tokens: r.usage.input_tokens, cached_tokens: r.usage.cached_tokens, cache_write_tokens: 0, output_tokens: r.usage.output_tokens, reasoning_tokens: r.usage.reasoning_tokens, total_tokens: r.usage.input_tokens + r.usage.output_tokens };
+              aiMeta = {
+                model: "gpt-6-luna", prompt_version: ASK_AI_VERSION, cost_usd: Math.round(r.usage.cost * 1e5) / 1e5, latency_ms: Date.now() - t0,
+                headline_ms: r.headline_ms, first_shown_ms: firstShownMs, think_ms: r.ms_think, rounds: r.rounds, tools: r.calls, voice_retries: r.voice_retries,
+                safety: r.safety, dropped_when: r.dropped_when, cached: false, cache_hit: false, intent: cls.intent,
+              };
+              await logLlmCall(admin, {
+                job_id: null, profile_id: profile.id, purpose: "ask", model: "gpt-6-luna", locale, status: "completed",
+                usage: usage as never, latency_ms: Date.now() - t0, meta: { ...aiMeta, ai: true },
+              }).catch(() => 0);
+              await writeAskAiCache(admin, { profile_id: profile.id, cache_key: aiKey, day: targetDate, locale, answer: r.answer, meta: { ...aiMeta, answer_en: r.answer_en } }).catch(() => {});
+            }
+          } catch (e) {
+            const em = errorMessage(e).slice(0, 160);
+            console.log("[askai] fallback", em);
+            aiAnswer = null;
+            aiMeta = null;
+            await logLlmCall(admin, { job_id: null, profile_id: profile.id, purpose: "ask", model: "gpt-6-luna", locale, status: "error", error: em, latency_ms: Date.now() - t0, meta: { ai: true, fallback: "askpro1" } }).catch(() => 0);
+            if (shown) {
+              shown = "";
+              firstShownMs = null;
+              send("reset", {});
+            }
+          }
+        }
+        if (aiAnswer && aiMeta) {
+          copy = {
+            direct_answer: [aiAnswer.headline, ...aiAnswer.why.map((w) => w.text)].join(" ").trim(),
+            best_time: "", caution_time: "", better_option: "", simple_why: aiAnswer.why.map((w) => w.text).join(" "),
+            action_line: aiAnswer.tip, share_hook: aiAnswer.headline,
+          };
+          llm = { ...aiMeta, ai: true };
+          cacheKey = null;
+        } else if (askLlmEnabled()) {
           cacheKey = await sha256Hex([bi?.id ?? "none", locale, targetDate, normalizeQuestion(question)].join("|"));
           const cached = await findCachedAsk(admin, profile.id, cacheKey);
           if (cached) {
@@ -7850,7 +7903,7 @@ export async function askStreamResponse(
         } else {
           emit(template.direct_answer);
         }
-        if (cls.sensitive && llm && !llm.cached) {
+        if (cls.sensitive && llm && !llm.cached && !aiAnswer) {
           const note = ASK_STREAM_NOTE[locale] ?? ASK_STREAM_NOTE.en;
           if (!shown.includes(note)) {
             emit(" " + note);
@@ -7858,13 +7911,14 @@ export async function askStreamResponse(
           }
         }
         const provenance = llm
-          ? buildProvenance({ promptVersion: LIVE_PROMPT_VERSION, provider: providerOf(String(llm.model ?? readingModel())), model: String(llm.model ?? readingModel()), source: "llm", factSignature: cacheKey ?? "" })
+          ? buildProvenance({ promptVersion: aiAnswer ? ASK_AI_VERSION : LIVE_PROMPT_VERSION, provider: providerOf(String(llm.model ?? readingModel())), model: String(llm.model ?? readingModel()), source: "llm", factSignature: cacheKey ?? "" })
           : buildProvenance({ promptVersion: ASK_PROMPT_VERSION, provider: "cached_pack", model: "none", source: "deterministic", factSignature: buildFactSignature([profile.id, bi?.id, sessionId, locale, question, currentLord, currentSubLord]) });
         const chips = followupChips(cls.intent, screen, locale, { suggestedDate });
         const { data: saved, error: saveErr } = await supabase.from("chat_messages").insert({
           session_id: sessionId, profile_id: profile.id, role: "assistant", content: copy.direct_answer,
           payload: {
             answer: copy, provenance, ...(cacheKey && llm && !partial ? { cache_key: cacheKey } : {}), ...(llm ? { llm } : {}),
+            ...(aiAnswer ? { ai: aiAnswer } : {}),
             chips, remember, sources, stream: true,
             context: { goodWindows, cautionWindows, currentLord, currentSubLord, screen, engineMode: bi ? resolveEngineMode(bi) : "general_panchanga" },
           },
@@ -7878,6 +7932,7 @@ export async function askStreamResponse(
           betterOption: copy.better_option, simpleWhy: copy.simple_why, actionLine: copy.action_line, shareHook: copy.share_hook,
           goodWindows, cautionWindows, provenance, suggestedDate, aiAnswer: Boolean(llm), chips, remember, sources,
           intent: cls.intent, partial, ...(busy ? { llmBusy: true, retryAfterS: 30 } : {}),
+          ai: aiAnswer ? { kind: aiAnswer.kind, headline: aiAnswer.headline, why: aiAnswer.why, when: aiAnswer.when, tip: aiAnswer.tip } : null,
           timing: { first_shown_ms: firstShownMs, total_ms: Date.now() - t0, first_token_ms: llm?.first_token_ms ?? null },
           locale,
           askAccess: { planCode: askQuota.planCode, freeRemainingToday: askQuota.remaining, isPlus: access.isPlus, isPro: access.isPro },

@@ -10,6 +10,8 @@ export const CARD_TYPES = [
   "ask",
   "milestone",
   "match",
+  "bond",
+  "calendar",
 ] as const;
 export type CardType = (typeof CARD_TYPES)[number];
 export type CardLocale = "en" | "te" | "hi";
@@ -31,10 +33,8 @@ export type CardData = {
   chips?: string[];
   glyph?: GlyphName;
   verdict?: CardVerdict;
-  /** First name only. */
+  /** Sharer's first name only; never on Bond/match cards. Birth details never go on a card. */
   name?: string;
-  /** Present only when the sharer opts in (privacy toggles default off). */
-  birth?: { date?: string; time?: string; place?: string };
 };
 
 export type CardPayload = {
@@ -44,16 +44,12 @@ export type CardPayload = {
   data: CardData;
 };
 
-/** Types whose cards can carry birth details (behind the privacy toggles). */
-export const CARD_TYPES_WITH_BIRTH: CardType[] = ["decode", "chapter", "milestone"];
-
 export const CARD_LABELS: Record<
   CardLocale,
   {
     eyebrow: Record<CardType, string>;
     cta: string;
     forName: (name: string) => string;
-    born: string;
     brand: string;
   }
 > = {
@@ -68,10 +64,11 @@ export const CARD_LABELS: Record<
       ask: "Asked Muhūrta",
       milestone: "Child milestone",
       match: "Guna Milan",
+      bond: "Our bond today",
+      calendar: "Good days ahead",
     },
     cta: "See your own day · free",
     forName: (n) => `For ${n}`,
-    born: "Born",
     brand: "Muhūrta",
   },
   te: {
@@ -85,10 +82,11 @@ export const CARD_LABELS: Record<
       ask: "Muhūrta ని అడిగాను",
       milestone: "పిల్లల మంచి రోజు",
       match: "గుణ మేళనం",
+      bond: "ఈరోజు మా బంధం",
+      calendar: "రాబోయే మంచి రోజులు",
     },
     cta: "మీ రోజు కూడా చూడండి · ఫ్రీ",
     forName: (n) => `${n} కోసం`,
-    born: "పుట్టింది",
     brand: "Muhūrta",
   },
   hi: {
@@ -102,10 +100,11 @@ export const CARD_LABELS: Record<
       ask: "मुहूर्त से पूछा",
       milestone: "शिशु संस्कार",
       match: "गुण मिलान",
+      bond: "आज हमारा रिश्ता",
+      calendar: "आने वाले शुभ दिन",
     },
     cta: "अपना दिन भी देखें · मुफ़्त",
     forName: (n) => `${n} के लिए`,
-    born: "जन्म",
     brand: "Muhūrta",
   },
 };
@@ -120,6 +119,8 @@ export const DEFAULT_GLYPH: Record<CardType, GlyphName> = {
   ask: "ask",
   milestone: "child",
   match: "bond",
+  bond: "bond",
+  calendar: "findDate",
 };
 
 /** Per-type call to action on the card and the share landing page (falls back to `cta`). */
@@ -159,14 +160,7 @@ export function sanitizeCardPayload(input: unknown): CardPayload | null {
   const chips = Array.isArray(d.chips)
     ? d.chips.map((c) => clean(c, 40)).filter((c): c is string => Boolean(c)).slice(0, 3)
     : undefined;
-  let birth: CardData["birth"];
-  if (CARD_TYPES_WITH_BIRTH.includes(o.type) && d.birth && typeof d.birth === "object") {
-    const b = d.birth as Record<string, unknown>;
-    const date = clean(b.date, 32);
-    const time = clean(b.time, 16);
-    const place = clean(b.place, 48);
-    if (date || time || place) birth = { date, time, place };
-  }
+  const noNames = o.type === "match" || o.type === "bond";
   return {
     v: 1,
     type: o.type,
@@ -179,8 +173,7 @@ export function sanitizeCardPayload(input: unknown): CardPayload | null {
       chips: chips && chips.length ? chips : undefined,
       glyph,
       verdict,
-      name: clean(d.name, 24)?.split(" ")[0],
-      birth,
+      name: noNames ? undefined : clean(d.name, 24)?.split(" ")[0],
     },
   };
 }

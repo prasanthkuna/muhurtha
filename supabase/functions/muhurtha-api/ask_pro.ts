@@ -7,9 +7,6 @@
 import { buildChart, type Chart } from "./vedic_core.ts";
 import { buildGuide } from "./life_guide.ts";
 import { type BioRow, natalChartFor } from "./engine.ts";
-import type { SupabaseClient } from "@supabase/supabase-js";
-import { createResponse, readingModel } from "./openai_responses.ts";
-import { classifyQuestion, type LiveContextInput, liveAskSchema, liveSystem, liveUserMessage } from "./live_ai.ts";
 
 export const ASK_PRO_VERSION = "askpro1";
 export const ASK_PRO_PROFILES = new Set(["d03368e2-0e1a-4587-a540-0bc26c697893"]);
@@ -79,18 +76,3 @@ export const ASK_PRO_RULES = [
   "Never double-hedge: one may or can at most, and never pair it with 'though', 'no guarantee' or 'cannot promise'. Open with the area itself (for example 'Work recognition is…'), not with 'Your chart', 'మీ జాతకంలో' or 'आपकी कुंडली'.",
 ].join("\n");
 
-/** Owner-only dry preview (admin route ask_pro_preview): the sheet plus one non-streamed answer. Nothing is stored. */
-export async function askProPreview(admin: SupabaseClient, readingId: string, question: string, locale: "en" | "te" | "hi") {
-  const { data: r } = await admin.from("readings").select("profile_id, birth_input_id").eq("id", readingId).maybeSingle();
-  if (!r || !askProAllowed((r as { profile_id: string }).profile_id)) return { ok: false, error: "not_allowlisted" };
-  const { data: bi } = await admin.from("birth_inputs").select("*").eq("id", (r as { birth_input_id: string }).birth_input_id).maybeSingle();
-  if (!bi) return { ok: false, error: "no_birth_input" };
-  const sh = askProSheet(chartForBio(bi as BioRow), question, Date.now());
-  const today = new Date().toISOString().slice(0, 10);
-  const ctx = { locale, facts: null, reading: null, subject: { name: null, isOwner: true, isChild: false }, date: today, nowIst: today, windows: [], screen: "ask",
-    dailySummary: null, memory: [], history: [], upcomingDates: [], proSheet: sh.text, proRules: ASK_PRO_RULES } as unknown as LiveContextInput;
-  const t0 = Date.now();
-  const resp = await createResponse({ model: readingModel(), system: liveSystem(locale), user: liveUserMessage(ctx, question, classifyQuestion(question)),
-    schemaName: "live_ask", schema: liveAskSchema({ windows: [], upcomingDates: [] }), background: false, reasoningEffort: "none", maxOutputTokens: 900, timeoutMs: 30_000 });
-  return { ok: true, version: ASK_PRO_VERSION, areas: sh.areas, sheet: sh.text, answer: JSON.parse(resp.output_text ?? "{}"), ms: Date.now() - t0 };
-}

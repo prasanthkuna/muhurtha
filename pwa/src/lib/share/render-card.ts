@@ -275,13 +275,9 @@ function chipsRow(ctx: Ctx, chips: string[], cx: number, y: number, maxW: number
   return h;
 }
 
-function footerLines(p: CardPayload): { who?: string; birth?: string } {
+function footerLines(p: CardPayload): { who?: string } {
   const L = CARD_LABELS[p.locale];
-  const b = p.data.birth;
-  return {
-    who: p.data.name ? L.forName(p.data.name) : undefined,
-    birth: b ? `${L.born} ${[b.date, b.time, b.place].filter(Boolean).join(" · ")}` : undefined,
-  };
+  return { who: p.data.name ? L.forName(p.data.name) : undefined };
 }
 
 function renderPortrait(ctx: Ctx, p: CardPayload, w: number, h: number) {
@@ -296,7 +292,7 @@ function renderPortrait(ctx: Ctx, p: CardPayload, w: number, h: number) {
   // Footer block (bottom-up)
   const L = CARD_LABELS[p.locale];
   const foot = footerLines(p);
-  const footerTop = h - inset - (foot.birth ? 190 : 150);
+  const footerTop = h - inset - 150;
   ctx.strokeStyle = C.line;
   ctx.lineWidth = 1.5;
   ctx.beginPath();
@@ -315,12 +311,6 @@ function renderPortrait(ctx: Ctx, p: CardPayload, w: number, h: number) {
   ctx.font = `28px ${SANS_BOLD}`;
   ctx.fillText(CARD_CTA[p.type]?.[p.locale] ?? L.cta, w - pad, fy);
   ctx.textAlign = "left";
-  if (foot.birth) {
-    fy += 42;
-    ctx.fillStyle = C.ink2;
-    ctx.font = `26px ${SANS}`;
-    ctx.fillText(wrap(ctx, foot.birth, contentW, 1)[0] ?? "", pad, fy);
-  }
   fy += 44;
   ctx.fillStyle = C.ink3;
   ctx.font = `24px ${SANS}`;

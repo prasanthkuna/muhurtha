@@ -1,5 +1,6 @@
 "use client";
 
+import { shareLink } from "@/lib/share/share-client";
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { AttributionCapture } from "@/components/share/attribution-capture";
@@ -9,7 +10,6 @@ import { emptyPerson, PersonPicker, personPayload, type PersonInput } from "@/co
 import { MuhField, MuhInput } from "@/components/ui/form-fields";
 import { useLocale } from "@/context/locale-context";
 import type { Band } from "@/lib/bond";
-import { fill } from "@/lib/messages-bond";
 import { logProduct } from "@/lib/product-events";
 import { readTeaser } from "@/lib/teaser";
 
@@ -53,7 +53,7 @@ function MatchInner() {
     }
   }
 
-  const shareText = res ? `${fill(t("bond.share.title"), { a: nm[0], b: nm[1] })}: ${res.total}/36 — ${t(`bond.band.${res.band}`)}. ${t("match.title")}` : "";
+  const shareText = res ? `${t(`bond.band.${res.band}`)}. ${t("match.title")}` : "";
   const shareUrl = typeof window !== "undefined" ? `${window.location.origin}/match?src=match_share` : "/match";
 
   return (
@@ -68,7 +68,7 @@ function MatchInner() {
             <a href={`https://wa.me/?text=${encodeURIComponent(`${shareText} ${shareUrl}`)}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#25D366] text-sm font-semibold text-white" data-testid="public-share-wa">
               {t("bond.invite.whatsapp")}
             </a>
-            <button type="button" onClick={() => void (navigator.share ? navigator.share({ text: shareText, url: shareUrl }).catch(() => undefined) : navigator.clipboard?.writeText(`${shareText} ${shareUrl}`))} className="inline-flex min-h-11 items-center justify-center rounded-full border border-line text-sm font-semibold text-ink">
+            <button type="button" onClick={() => void shareLink(shareText, shareUrl)} className="inline-flex min-h-11 items-center justify-center rounded-full border border-line text-sm font-semibold text-ink">
               {t("bond.shareMatch")}
             </button>
           </div>

@@ -33,8 +33,18 @@ export type PurposeCheckResult = {
   method?: string;
 };
 
+/** MUH-18 AI Ask answer (owner only for now): headline, chart reasons with a planet, engine dates, one tip. */
+export type AskAi = {
+  kind: "answer" | "redirect";
+  headline: string;
+  why: { planet: string; text: string }[];
+  when: { from: string; to: string; label: string; good: boolean }[];
+  tip: string;
+};
+
 export type AskAnswerResult = {
   sessionId: string;
+  ai?: AskAi | null;
   directAnswer: string;
   bestTime: string;
   cautionTime: string;
@@ -127,6 +137,21 @@ export function parsePurposeCheck(json: Record<string, unknown>): PurposeCheckRe
   };
 }
 
+function parseAskAi(raw: unknown): AskAi | null {
+  if (!raw || typeof raw !== "object") return null;
+  const o = raw as Record<string, unknown>;
+  const headline = typeof o.headline === "string" ? o.headline.trim() : "";
+  if (!headline) return null;
+  const arr = (v: unknown) => (Array.isArray(v) ? (v as Record<string, unknown>[]).filter((x) => x && typeof x === "object") : []);
+  return {
+    kind: o.kind === "redirect" ? "redirect" : "answer",
+    headline,
+    why: arr(o.why).map((w) => ({ planet: String(w.planet ?? "none"), text: String(w.text ?? "") })).filter((w) => w.text).slice(0, 2),
+    when: arr(o.when).map((w) => ({ from: String(w.from ?? ""), to: String(w.to ?? ""), label: String(w.label ?? ""), good: w.good === true })).filter((w) => w.from).slice(0, 3),
+    tip: typeof o.tip === "string" ? o.tip : "",
+  };
+}
+
 export function parseAskAnswer(json: Record<string, unknown>): AskAnswerResult {
   const access =
     json.askAccess && typeof json.askAccess === "object"
@@ -134,6 +159,7 @@ export function parseAskAnswer(json: Record<string, unknown>): AskAnswerResult {
       : {};
   return {
     sessionId: json.sessionId?.toString() ?? "",
+    ai: parseAskAi(json.ai),
     directAnswer: json.directAnswer?.toString() ?? "",
     bestTime: json.bestTime?.toString() ?? "",
     cautionTime: json.cautionTime?.toString() ?? "",

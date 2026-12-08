@@ -176,6 +176,7 @@ function AskInner() {
             if (sid) updateThread(key, (t) => ({ ...t, sessionId: sid }));
           },
           onDelta: (txt) => patchStream((m) => ({ ...m, text: m.text + txt })),
+          onReset: () => patchStream((m) => ({ ...m, text: "" })),
           onDone: (json) => {
             if (json.llmBusy === true) setRetryQ({ q, s: Number(json.retryAfterS ?? 30) || 30 });
             const parsed = parseAskAnswer(json);

@@ -3,7 +3,9 @@
 import { ProseBlock } from "@/components/editorial/prose-block";
 import { WindowPillRow } from "@/components/editorial/window-time-pill";
 import { useLocale } from "@/context/locale-context";
-import type { AskAnswerResult } from "@/lib/engine-parsers";
+import type { AskAi, AskAnswerResult } from "@/lib/engine-parsers";
+import { PlanetMark } from "@/components/celestial/marks";
+import { GRAHA_GLYPHS } from "@/lib/glyphs";
 import { formatTimesInString, formatWindowRange } from "@/lib/format-time";
 import { ShareCardButton } from "@/components/share/share-button";
 import { clip } from "@/lib/share/builders";
@@ -20,6 +22,75 @@ async function enginePost(action: string, body: Record<string, unknown>): Promis
   }
 }
 
+const AI_LABELS = {
+  en: { why: "Why", when: "When", tip: "One thing to do", good: "Good", caution: "Careful" },
+  te: { why: "ఎందుకంటే", when: "ఎప్పుడు", tip: "ఒక్క పని చేయండి", good: "మంచి టైమ్", caution: "జాగ్రత్త" },
+  hi: { why: "क्यों", when: "कब", tip: "एक काम कीजिए", good: "अच्छा समय", caution: "सावधानी" },
+} as const;
+
+/** "2027-03" or "2027-03-15" as a short month and year in the user's language. */
+function monthLabel(v: string, locale: string): string {
+  const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?/.exec(v);
+  if (!m) return v;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3] ?? 15)));
+  const tag = locale === "te" ? "te-IN" : locale === "hi" ? "hi-IN" : "en-IN";
+  return new Intl.DateTimeFormat(tag, { month: "short", year: "numeric", ...(m[3] ? { day: "numeric" } : {}), timeZone: "UTC" }).format(d);
+}
+function rangeLabel(from: string, to: string, locale: string): string {
+  const a = monthLabel(from, locale);
+  const b = to ? monthLabel(to, locale) : "";
+  return b && b !== a ? `${a} – ${b}` : a;
+}
+
+/** MUH-18 answer card: one-line headline, why (planet glyph + reason), when (engine dates), one tip. */
+function AiAnswer({ ai, locale }: { ai: AskAi; locale: string }) {
+  const L = AI_LABELS[(locale === "te" || locale === "hi" ? locale : "en") as keyof typeof AI_LABELS];
+  return (
+    <div data-testid="ask-ai">
+      <p className="mt-2 font-serif text-[19px] font-semibold leading-snug text-ink">{ai.headline}</p>
+      {ai.why.length ? (
+        <div className="mt-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-tertiary">{L.why}</p>
+          <ul className="mt-2 space-y-2.5">
+            {ai.why.map((w) => (
+              <li key={w.text} className="flex gap-2.5 text-[15px] leading-relaxed text-ink-secondary">
+                {w.planet !== "none" ? (
+                  <PlanetMark planet={w.planet} className="mt-0.5 w-5 shrink-0 text-center text-[17px] leading-none text-gold-text" />
+                ) : (
+                  <span aria-hidden className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-gold-accent" />
+                )}
+                <span>{w.text}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {ai.when.length ? (
+        <div className="mt-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-tertiary">{L.when}</p>
+          <ul className="mt-2 divide-y divide-line/70 rounded-xl border border-line/80">
+            {ai.when.map((w) => (
+              <li key={`${w.from}-${w.to}`} className="flex items-baseline justify-between gap-3 px-3 py-2.5">
+                <span className="min-w-0 text-sm text-ink">
+                  <span className={`mr-2 inline-block h-2 w-2 rounded-full align-middle ${w.good ? "bg-success-ink" : "bg-warning-ink"}`} aria-label={w.good ? L.good : L.caution} />
+                  {w.label}
+                </span>
+                <span className="shrink-0 text-xs font-semibold tabular-nums text-gold-text">{rangeLabel(w.from, w.to, locale)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {ai.tip ? (
+        <div className="mt-4 border-l-2 border-gold-accent/70 pl-3">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-gold-text">{L.tip}</p>
+          <p className="mt-1 text-[15px] leading-relaxed text-ink">{ai.tip}</p>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function AskAnswerCard({
   result,
   question,
@@ -29,7 +100,8 @@ export function AskAnswerCard({
   question?: string;
   onAsk?: (q: string) => void;
 }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const ai = result.ai ?? null;
   const [saved, setSaved] = useState<Record<string, boolean>>({});
   const [reminded, setReminded] = useState(false);
 
@@ -47,6 +119,16 @@ export function AskAnswerCard({
             type="ask"
             className="-mt-1 shrink-0"
             build={() => {
+              if (ai) {
+                const w = ai.when.find((x) => x.good) ?? ai.when[0];
+                const lead = ai.why.find((x) => x.planet !== "none")?.planet.toLowerCase();
+                return {
+                  title: clip(ai.headline, 88) ?? t("ask.answerLabel"),
+                  value: w ? rangeLabel(w.from, w.to, locale) : undefined,
+                  body: clip(ai.why.map((x) => x.text).join(" "), 280),
+                  glyph: GRAHA_GLYPHS[lead ?? ""] ?? "ask",
+                };
+              }
               const w = result.goodWindows[0];
               return {
                 title: clip(question || result.directAnswer, 88) ?? t("ask.answerLabel"),
@@ -62,10 +144,12 @@ export function AskAnswerCard({
             }}
           />
         </div>
+        {ai ? <AiAnswer ai={ai} locale={locale} /> : (
         <p className="mt-2 text-[17px] font-semibold leading-snug text-ink">
           {result.directAnswer}
         </p>
-        {result.simpleWhy ? (
+        )}
+        {!ai && result.simpleWhy ? (
           <p className="mt-3 text-sm leading-relaxed text-ink-secondary">
             {formatTimesInString(result.simpleWhy)}
           </p>
@@ -86,7 +170,7 @@ export function AskAnswerCard({
         ) : null}
       </ProseBlock>
 
-      {(result.goodWindows.length > 0 || best) && (
+      {!ai && (result.goodWindows.length > 0 || best) && (
         <div className="rounded-2xl border border-success-ink/15 bg-success-wash/40 px-4 py-3">
           <p className="text-xs font-semibold uppercase text-success-ink">{t("ask.bestTime")}</p>
           {result.goodWindows.length > 0 ? (
@@ -99,7 +183,7 @@ export function AskAnswerCard({
         </div>
       )}
 
-      {(result.cautionWindows.length > 0 || caution) && (
+      {!ai && (result.cautionWindows.length > 0 || caution) && (
         <div className="rounded-2xl border border-warning-ink/20 bg-warning-wash/50 px-4 py-3">
           <p className="text-xs font-semibold uppercase text-warning-ink">{t("ask.cautionTime")}</p>
           {result.cautionWindows.length > 0 ? (
@@ -112,14 +196,14 @@ export function AskAnswerCard({
         </div>
       )}
 
-      {result.betterOption ? (
+      {!ai && result.betterOption ? (
         <p className="px-1 text-sm text-ink-secondary">
           <span className="font-medium text-gold-text">{t("ask.betterOption")}: </span>
           {formatTimesInString(result.betterOption)}
         </p>
       ) : null}
 
-      {result.actionLine ? (
+      {!ai && result.actionLine ? (
         <div className="rounded-2xl border border-line bg-paper px-4 py-3">
           <p className="text-xs font-semibold uppercase text-gold-text">{t("ask.actionNow")}</p>
           <p className="mt-2 text-sm leading-relaxed text-ink-secondary">{result.actionLine}</p>

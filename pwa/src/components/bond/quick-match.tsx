@@ -70,9 +70,8 @@ export function QuickMatch({ myName, onSave, renderExtra, hideSave = false }: { 
             type="match"
             label={t("bond.shareMatch")}
             build={() => ({
-              title: fill(t("bond.share.title"), { a: myName, b: result.partnerName }),
+              title: t(`bond.band.${result.band}`),
               value: plainV7 ? undefined : `${result.total} / 36`,
-              subtitle: t(`bond.band.${result.band}`),
               body: t(`bond.bandLine.${result.band}`),
               glyph: "bond",
             })}

@@ -64,3 +64,13 @@ export function downloadFile(file: File) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
+
+/** Plain link share (no card image): system share sheet, else copy. Used where the viewer may be signed out. */
+export async function shareLink(text: string, url: string): Promise<void> {
+  if (typeof navigator === "undefined") return;
+  if (navigator.share) {
+    await navigator.share({ title: "Muhūrta", text, url }).catch(() => undefined);
+    return;
+  }
+  await navigator.clipboard?.writeText(`${text} ${url}`).catch(() => undefined);
+}

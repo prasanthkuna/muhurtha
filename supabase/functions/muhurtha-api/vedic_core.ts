@@ -80,6 +80,30 @@ export function dasamsa(lon: number) {
   const s = Math.floor(norm(lon) / 30), part = Math.floor((norm(lon) % 30) / 3);
   return (s % 2 === 0 ? s + part : s + 8 + part) % 12;
 }
+export type Varga = "D1" | "D2" | "D3" | "D4" | "D7" | "D9" | "D10" | "D12";
+/**
+ * Divisional sign (0 = Aries) by the standard Parashari rules (BPHS):
+ * D2 hora: odd signs Sun's Leo then Moon's Cancer, even signs the reverse (15 degrees each).
+ * D3 drekkana: 10-degree parts go to the sign itself, the 5th and the 9th from it.
+ * D4 chaturthamsa: 7.5-degree parts go to the sign, the 4th, the 7th and the 10th.
+ * D7 saptamsa: odd signs count from the sign, even signs from the 7th.
+ * D9 navamsa: fire signs from Aries, earth from Capricorn, air from Libra, water from Cancer.
+ * D10 dasamsa: odd signs count from the sign, even signs from the 9th.
+ * D12 dwadasamsa: 2.5-degree parts counted from the sign itself.
+ */
+export function vargaSign(lon: number, v: Varga): number {
+  const l = norm(lon), s = Math.floor(l / 30), d = l % 30, odd = s % 2 === 0;
+  switch (v) {
+    case "D1": return s;
+    case "D2": return odd === (d < 15) ? 4 : 3;
+    case "D3": return (s + Math.floor(d / 10) * 4) % 12;
+    case "D4": return (s + Math.floor(d / 7.5) * 3) % 12;
+    case "D7": return ((odd ? s : s + 6) + Math.floor(d / (30 / 7))) % 12;
+    case "D9": return navamsa(l);
+    case "D10": return dasamsa(l);
+    case "D12": return (s + Math.floor(d / 2.5)) % 12;
+  }
+}
 /** Houses (counted from the planet) it aspects by graha drishti. */
 export const ASPECT_N: Record<P, number[]> = { Sun: [7], Moon: [7], Mercury: [7], Venus: [7], Mars: [4, 7, 8], Jupiter: [5, 7, 9], Saturn: [3, 7, 10], Rahu: [5, 7, 9], Ketu: [5, 7, 9] };
 const aspectsSign = (p: P, from: number, sign: number) => ASPECT_N[p].includes(nth(from, sign));

@@ -289,10 +289,9 @@ function BondInner() {
             type="match"
             label={t("bond.shareMatch")}
             build={() => ({
-              title: fill(t("bond.share.title"), { a: m.a_name, b: m.b_name }),
+              title: t(`bond.band.${m.band}`),
               value: v7 ? undefined : `${m.total} / 36`,
-              subtitle: t(`bond.band.${m.band}`),
-              body: status.match_text?.share_line ?? t(`bond.bandLine.${m.band}`),
+              body: t(`bond.bandLine.${m.band}`),
               glyph: "bond",
             })}
           />

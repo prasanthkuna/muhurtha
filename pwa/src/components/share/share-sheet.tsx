@@ -1,12 +1,10 @@
 "use client";
 
-import { fixSept } from "@/lib/format-date";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Glyph } from "@/components/ui/glyph";
 import { useAppData } from "@/context/app-data-context";
 import { useLocale } from "@/context/locale-context";
-import { loadBirthProfileResult } from "@/lib/profile-bundle";
-import { CARD_TYPES_WITH_BIRTH, type CardData, type CardSize, type CardType } from "@/lib/share/card-types";
+import { type CardData, type CardSize, type CardType } from "@/lib/share/card-types";
 import {
   canShareFiles,
   cardFile,
@@ -18,53 +16,9 @@ import {
   type CreatedShare,
 } from "@/lib/share/share-client";
 
-type Birth = { date?: string; time?: string; place?: string };
-
-function useBirthDetails(enabled: boolean): Birth | null {
-  const { activeChartProfileId, chartProfiles } = useAppData();
-  const [own, setOwn] = useState<Birth | null>(null);
-  const friend = activeChartProfileId ? chartProfiles.find((p) => p.id === activeChartProfileId) : null;
-  useEffect(() => {
-    if (!enabled || activeChartProfileId) return;
-    let cancelled = false;
-    void loadBirthProfileResult().then((r) => {
-      if (cancelled || r.status !== "ok") return;
-      setOwn({
-        date: r.summary.dateOfBirth ?? undefined,
-        time: r.summary.timeLabel ?? undefined,
-        place: r.summary.birthPlace ?? undefined,
-      });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [enabled, activeChartProfileId]);
-  if (!enabled) return null;
-  if (friend) {
-    return {
-      date: friend.dateOfBirth,
-      time: friend.exactBirthTime?.slice(0, 5) ?? undefined,
-      place: friend.birthPlace,
-    };
-  }
-  return own;
-}
-
-function prettyDate(iso: string | undefined, locale: string): string | undefined {
-  if (!iso) return undefined;
-  const d = new Date(`${iso.slice(0, 10)}T12:00:00Z`);
-  if (Number.isNaN(d.getTime())) return iso;
-  return fixSept(new Intl.DateTimeFormat(locale === "te" ? "te-IN" : locale === "hi" ? "hi-IN" : "en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(d));
-}
-
 /**
  * Bottom sheet: themed card preview + WhatsApp first, then the system share sheet with the
- * PNG, save image and copy link. Birth details are off by default (two explicit toggles).
+ * PNG, save image and copy link. Birth details never go on a card; Bond cards carry no names.
  */
 export function ShareSheet({
   open,
@@ -79,18 +33,14 @@ export function ShareSheet({
 }) {
   const { t, locale } = useLocale();
   const { pack, activeChartLabel, activeChartProfileId } = useAppData();
-  const allowsBirth = CARD_TYPES_WITH_BIRTH.includes(type);
-  const [withDob, setWithDob] = useState(false);
-  const [withTimePlace, setWithTimePlace] = useState(false);
   const [size, setSize] = useState<CardSize>("feed");
   const [share, setShare] = useState<CreatedShare | null>(null);
   const [busy, setBusy] = useState<null | "build" | "share" | "save">(null);
   const [note, setNote] = useState<{ text: string; tone: "ok" | "warn" } | null>(null);
   const [imgLoaded, setImgLoaded] = useState(false);
-  const birth = useBirthDetails(open && allowsBirth && (withDob || withTimePlace));
   const reqId = useRef(0);
 
-  const name =
+  const name = type === "match" || type === "bond" ? undefined :
     data.name ??
     (activeChartProfileId ? activeChartLabel : pack?.displayName)?.trim().split(/\s+/)[0] ??
     undefined;
@@ -101,18 +51,10 @@ export function ShareSheet({
     setNote(null);
     setImgLoaded(false);
     try {
-      const b: Birth | undefined =
-        allowsBirth && birth && (withDob || withTimePlace)
-          ? {
-              date: withDob ? prettyDate(birth.date, locale) : undefined,
-              time: withTimePlace ? birth.time : undefined,
-              place: withTimePlace ? birth.place : undefined,
-            }
-          : undefined;
       const created = await createShareCard({
         type,
         locale: locale === "te" || locale === "hi" ? locale : "en",
-        data: { ...data, name: name || undefined, birth: b },
+        data: { ...data, name: name || undefined },
       });
       if (id === reqId.current) setShare(created);
     } catch (e) {
@@ -122,23 +64,19 @@ export function ShareSheet({
     } finally {
       if (id === reqId.current) setBusy(null);
     }
-  }, [allowsBirth, birth, withDob, withTimePlace, type, locale, data, name, t]);
+  }, [type, locale, data, name, t]);
 
-  // (Re)build when opened or when privacy choices change.
-  const birthKey = birth ? `${birth.date}|${birth.time}|${birth.place}` : "";
+  // Build when opened.
   useEffect(() => {
     if (!open) return;
-    if ((withDob || withTimePlace) && !birth) return; // wait for birth details
     void build();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, withDob, withTimePlace, birthKey]);
+  }, [open]);
 
   useEffect(() => {
     if (!open) {
       setShare(null);
       setNote(null);
-      setWithDob(false);
-      setWithTimePlace(false);
       setSize("feed");
     }
   }, [open]);
@@ -225,7 +163,7 @@ export function ShareSheet({
             {t("shareCard.title")}
           </h2>
           <div className="flex rounded-full border border-line bg-paper p-0.5 text-xs font-semibold">
-            {(["feed", "story"] as const).map((s) => (
+            {(["feed", "story", "og"] as const).map((s) => (
               <button
                 key={s}
                 type="button"
@@ -236,7 +174,7 @@ export function ShareSheet({
                 className={`rounded-full px-3 py-1.5 ${size === s ? "bg-gold-wash text-gold-text" : "text-ink-tertiary"}`}
                 aria-pressed={size === s}
               >
-                {s === "feed" ? t("shareCard.feed") : t("shareCard.story")}
+                {s === "feed" ? t("shareCard.feed") : s === "story" ? t("shareCard.story") : t("shareCard.wide")}
               </button>
             ))}
           </div>
@@ -244,7 +182,7 @@ export function ShareSheet({
 
         <div
           className={`relative mx-auto mt-4 overflow-hidden rounded-2xl border border-gold-accent/30 bg-paper shadow-[0_10px_30px_rgba(119,84,31,0.10)] ${
-            size === "story" ? "aspect-[9/16] w-[62%]" : "aspect-[4/5] w-[78%]"
+            size === "story" ? "aspect-[9/16] w-[62%]" : size === "og" ? "aspect-[1200/630] w-full" : "aspect-[4/5] w-[78%]"
           }`}
         >
           {share ? (
@@ -265,29 +203,7 @@ export function ShareSheet({
           ) : null}
         </div>
 
-        {allowsBirth ? (
-          <div className="mt-4 rounded-2xl border border-line bg-paper px-4 py-2">
-            <p className="py-1 text-xs text-ink-tertiary">{t("shareCard.privacyNote")}</p>
-            {(
-              [
-                ["dob", t("shareCard.includeDob"), withDob, setWithDob],
-                ["tp", t("shareCard.includeTimePlace"), withTimePlace, setWithTimePlace],
-              ] as const
-            ).map(([k, label, value, set]) => (
-              <label key={k} className="flex min-h-11 items-center justify-between gap-3 text-sm text-ink">
-                <span>{label}</span>
-                <input
-                  type="checkbox"
-                  className="h-5 w-5 accent-[var(--color-gold-text,#8a6a2f)]"
-                  checked={value}
-                  onChange={(e) => set(e.target.checked)}
-                />
-              </label>
-            ))}
-          </div>
-        ) : (
-          <p className="mt-3 text-center text-xs text-ink-tertiary">{t("shareCard.privacyNote")}</p>
-        )}
+        <p className="mt-3 text-center text-xs text-ink-tertiary">{t("shareCard.privacyNote")}</p>
 
         <a
           href={share ? whatsappHref(share.caption) : undefined}
