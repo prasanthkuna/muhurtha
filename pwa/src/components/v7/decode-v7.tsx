@@ -4,7 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { ChevronRight } from "@/components/celestial/muh-icon";
 import { OrbitBackdrop } from "@/components/celestial/orbit-backdrop";
-import { ShareCardButton } from "@/components/share/share-button";
+import { ShareUnit } from "@/components/share/share-unit";
+import type { CardData } from "@/lib/share/card-types";
 import { clip } from "@/lib/share/builders";
 import { SignMedallion } from "@/components/celestial/sign-medallion";
 import { type V7View } from "@/lib/v7";
@@ -22,14 +23,21 @@ export function DecodeV7({ v, chapterTitle, footer, sign }: { v: V7View; chapter
   const c = useV7Copy();
   const label = useV7Label();
   const d = v.decode!;
+  const buildFull = (): CardData | null => ({
+              title: clip(d.title.text, 88) ?? "",
+              subtitle: clip(d.share.text, 68),
+              body: clip([d.sides.outer.headline, d.sides.inner.headline, d.sides.core.headline].join("\n"), 290),
+              glyph: "decode",
+            });
   return (
     <WhyProvider>
       <div className="space-y-5" data-testid="decode-loaded" data-decode-version="v7">
+        <ShareUnit source="decode" line={d.hook.text || d.title.text} planet="Moon" sheet={{ type: "decode", build: buildFull }}>
         <section data-testid="v7-hero" className="relative overflow-hidden rounded-2xl border border-gold-accent/35 bg-gradient-to-br from-paper via-paper to-gold-wash/30 px-5 py-6 shadow-[0_10px_32px_rgba(119,84,31,0.08)]">
           <OrbitBackdrop />
           <div className="relative flex items-start gap-4">
             <div className="min-w-0 flex-1 space-y-2">
-              <p className="text-xs font-semibold text-ink-tertiary">{c("eyebrow")}</p>
+              <p className="pr-8 text-xs font-semibold text-ink-tertiary">{c("eyebrow")}</p>
               <h1 className="font-serif text-[28px] leading-tight text-ink">{d.title.text}</h1>
             </div>
             {sign?.moonSignKey || sign?.moonSymbol ? (
@@ -41,6 +49,7 @@ export function DecodeV7({ v, chapterTitle, footer, sign }: { v: V7View; chapter
           </div>
           <p className="relative mt-2 text-[16px] leading-relaxed text-ink-secondary">{d.hook.text} <WhyChip why={d.hook.why} /></p>
         </section>
+        </ShareUnit>
 
         <section className={`${tile} space-y-4`} data-testid="v7-sides">
           <div className="flex items-center justify-between gap-2">
@@ -67,9 +76,10 @@ export function DecodeV7({ v, chapterTitle, footer, sign }: { v: V7View; chapter
 
         <Forces v={v} />
 
+        <ShareUnit source="decode" line={d.gift.text} planet="Sun" sheet={{ type: "decode", build: buildFull }}>
         <section className={`${tile} space-y-3`} data-testid="v7-gift-trap">
           <div>
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 pr-9">
               <p className={label}>{c("gift")}</p>
               <WhyChip why={whyOf(d.gift, d.trap)} />
             </div>
@@ -81,6 +91,7 @@ export function DecodeV7({ v, chapterTitle, footer, sign }: { v: V7View; chapter
             <p className="mt-1 text-sm leading-relaxed text-ink"><span className="font-semibold text-gold-text">{c("fix")}: </span>{d.trap.fix}</p>
           </div>
         </section>
+        </ShareUnit>
 
         <Topics v={v} />
 
@@ -95,18 +106,6 @@ export function DecodeV7({ v, chapterTitle, footer, sign }: { v: V7View; chapter
           <ChevronRight className="h-5 w-5 shrink-0 text-gold-text" aria-hidden />
         </Link>
 
-        <div className="flex items-center justify-between gap-3 border-t border-line pt-4" data-testid="decode-share-row">
-          <p className="min-w-0 text-sm italic leading-relaxed text-ink-secondary">“{d.share.text}”</p>
-          <ShareCardButton
-            type="decode"
-            build={() => ({
-              title: clip(d.title.text, 88) ?? "",
-              subtitle: clip(d.share.text, 68),
-              body: clip([d.sides.outer.headline, d.sides.inner.headline, d.sides.core.headline].join("\n"), 290),
-              glyph: "decode",
-            })}
-          />
-        </div>
         {footer}
       </div>
     </WhyProvider>

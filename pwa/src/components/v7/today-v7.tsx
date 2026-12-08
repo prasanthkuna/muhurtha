@@ -1,5 +1,6 @@
 "use client";
 
+import { ShareUnit } from "@/components/share/share-unit";
 import { Dot } from "@/components/celestial/marks";
 import { SignMedallion } from "@/components/celestial/sign-medallion";
 import { formatWindowRange } from "@/lib/format-time";
@@ -34,8 +35,9 @@ export function TodayV7({ v, date, isToday, dateLabel, sign, tone, best, slow, o
   return (
     <WhyProvider>
       <TodayPro v={v} date={date} />
+      <ShareUnit source="today" line={entry.text || entry.title}>
       <section className="relative overflow-hidden rounded-2xl border border-gold-accent/35 bg-gradient-to-br from-paper via-paper to-gold-wash/30 px-5 py-5" data-testid="v7-today">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 pr-9">
           {sign?.moonSignKey || sign?.moonSymbol ? <SignMedallion signKey={sign.moonSignKey} symbol={sign.moonSymbol} size="sm" scintillate={false} /> : null}
           <div className="min-w-0 flex-1">
             {dateLabel ? <p className="text-[13px] font-semibold text-ink">{dateLabel}</p> : null}
@@ -78,6 +80,7 @@ export function TodayV7({ v, date, isToday, dateLabel, sign, tone, best, slow, o
           </div>
         ) : null}
       </section>
+      </ShareUnit>
       {isToday && week ? (
         <section className={v7Tile} data-testid="v7-today-week">
           <div className="flex items-center justify-between gap-2">

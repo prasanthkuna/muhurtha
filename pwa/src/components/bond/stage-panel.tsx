@@ -1,5 +1,6 @@
 "use client";
 
+import { ShareUnit } from "@/components/share/share-unit";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useLocale } from "@/context/locale-context";
@@ -85,8 +86,9 @@ export function StageInsightCard({ stage, source }: { stage: Stage | null; sourc
   if (err) return null;
   if (!ins || !stage) return <div className="h-40 animate-pulse rounded-3xl bg-line/30" data-testid="stage-insight-loading" />;
   return (
+    <ShareUnit source="bond" line={`${t(`bstage.head.${ins.stage}`)} ${t(`bstage.emo.${ins.emotional}`)}`}>
     <section className="space-y-3 rounded-3xl border border-gold-accent/25 bg-paper px-5 py-5" data-testid="stage-insight">
-      <h2 className="font-serif text-xl leading-snug text-ink">{t(`bstage.head.${ins.stage}`)}</h2>
+      <h2 className="pr-9 font-serif text-xl leading-snug text-ink">{t(`bstage.head.${ins.stage}`)}</h2>
       <div>
         <p className="text-xs font-semibold uppercase tracking-wide text-gold-text">{t("bstage.sec.emotional")}</p>
         <p className="mt-0.5 text-sm leading-relaxed text-ink-secondary">{t(`bstage.emo.${ins.emotional}`)}</p>
@@ -128,6 +130,7 @@ export function StageInsightCard({ stage, source }: { stage: Stage | null; sourc
       ) : null}
       <p className="text-[11px] text-ink-tertiary">{t("bstage.noTime")}{ins.approximate ? ` ${t("bond.approx")}` : ""}</p>
     </section>
+    </ShareUnit>
   );
 }
 

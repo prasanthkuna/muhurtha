@@ -37,7 +37,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       description,
       url: `${SITE_URL}/s/${id}`,
       locale: card.locale === "te" ? "te_IN" : card.locale === "hi" ? "hi_IN" : "en_IN",
-      images: [{ url: image, width: 1200, height: 630, alt: card.data.title }],
+      images: [{ url: image, width: 1200, height: 630, type: "image/png", alt: card.data.title }],
     },
     twitter: { card: "summary_large_image", title, description, images: [image] },
   };

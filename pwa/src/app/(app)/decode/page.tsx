@@ -11,7 +11,8 @@ import { LuckyStrip } from "@/components/editorial/lucky-strip";
 import { useAppData } from "@/context/app-data-context";
 import { useLocale } from "@/context/locale-context";
 import { isChildStage } from "@/lib/life-stage";
-import { ShareCardButton } from "@/components/share/share-button";
+import { ShareUnit } from "@/components/share/share-unit";
+import type { CardData } from "@/lib/share/card-types";
 import { AfterReadingInstall } from "@/components/pwa/after-reading-install";
 import { PushDefaultCard } from "@/components/engagement/push-default-card";
 import { clip, rashiGlyph } from "@/lib/share/builders";
@@ -50,8 +51,18 @@ export default function DecodePage() {
     ? [t(`verdict.${vcal.tone}`), vcal.best ? `${t(vcal.bestKind === "calm" ? "verdict.calm" : "verdict.best")} ${formatWindowRange(vcal.best.start, vcal.best.end)}` : ""].filter(Boolean).join(" · ")
     : "";
 
+  const buildFull = (): CardData | null => ({
+            title: clip(views.displayHook, 88) ?? t("nav.decode"),
+            value: luck?.moonSignLabel || undefined,
+            subtitle: t("decode.janmaLabel"),
+            body: clip(views.identitySummary, 230),
+            chips: views.strengths.filter((x) => x.length <= 28).slice(0, 2),
+            glyph: rashiGlyph(luck?.moonSignKey || luck?.moonSymbol) ?? "decode",
+          });
+
   return (
     <div className="space-y-6" data-testid="decode-loaded">
+      <ShareUnit source="decode" line={views.identitySummary || views.displayHook} planet="Moon" sheet={{ type: "decode", build: buildFull }}>
       <div data-testid="decode-hero" className="space-y-3">
         {luck?.moonSignLabel || luck?.moonSymbol ? (
           <CelestialHeaderCard
@@ -83,6 +94,9 @@ export default function DecodePage() {
           </p>
         ) : null}
 
+      </div>
+      </ShareUnit>
+      <div className="space-y-3">
         {/* Lucky tile second, right after the hero card. */}
         {luck ? <LuckyStrip luck={luck} compact showMedallion={false} /> : null}
 
@@ -163,19 +177,6 @@ export default function DecodePage() {
         </Link>
       </div>
 
-      <div className="flex justify-end border-t border-line pt-4" data-testid="decode-share-row">
-        <ShareCardButton
-          type="decode"
-          build={() => ({
-            title: clip(views.displayHook, 88) ?? t("nav.decode"),
-            value: luck?.moonSignLabel || undefined,
-            subtitle: t("decode.janmaLabel"),
-            body: clip(views.identitySummary, 230),
-            chips: views.strengths.filter((x) => x.length <= 28).slice(0, 2),
-            glyph: rashiGlyph(luck?.moonSignKey || luck?.moonSymbol) ?? "decode",
-          })}
-        />
-      </div>
       <AfterReadingInstall userId={userId} />
     </div>
   );

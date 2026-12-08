@@ -23,6 +23,7 @@ import type { AppLocale } from "@/lib/locale";
 import type { ChapterView } from "@/lib/types";
 import { cn } from "@/components/ui/cn";
 import { fill } from "@/lib/messages-bond";
+import { ShareUnit } from "@/components/share/share-unit";
 import { grahaName } from "@/design-system/graha";
 
 /** An early-years row ending after this age covers adult years too ("Earlier years"). */
@@ -262,10 +263,12 @@ function JumpToNow({ label }: { label: string }) {
 function StoryCard({ text, t }: { text: string; t: (key: string) => string }) {
   if (!text) return null;
   return (
+    <ShareUnit source="life" line={text}>
     <section className="rounded-2xl border border-line bg-paper px-5 py-4" data-testid="life-story">
-      <p className="text-xs font-semibold uppercase tracking-[0.12em] text-gold-text">{t("life5.storyTitle")}</p>
+      <p className="pr-9 text-xs font-semibold uppercase tracking-[0.12em] text-gold-text">{t("life5.storyTitle")}</p>
       <p className="mt-2 font-serif text-[17px] leading-relaxed text-ink">{text}</p>
     </section>
+    </ShareUnit>
   );
 }
 
@@ -295,6 +298,7 @@ function NowCard({ c, locale, t, plain }: { c: ChapterView; locale: AppLocale; t
     .filter(Boolean).map((l) => (plain ? forceName(l, locale) : grahaName(l, locale))).join(" · ");
   const next = c.themeOnly ? "" : c.periodEnd ? chapterMonth(c.periodEnd, locale, c.approxDates) : "";
   return (
+    <ShareUnit source="life" line={c.highlight || c.title} planet={c.mahadashaLord}>
     <Link
       href={`/life/${c.id}`}
       prefetch
@@ -304,7 +308,7 @@ function NowCard({ c, locale, t, plain }: { c: ChapterView; locale: AppLocale; t
     >
       <div className="flex items-start gap-4">
         <GrahaMedallion lord={c.mahadashaLord} size="lg" shimmer />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 pr-8">
           <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-tertiary">
             {t("life5.nowTitle")}
             {c.lifeStage ? ` · ${t(`stage.${c.lifeStage}`)}` : ages ? ` · ${ages}` : ""}
@@ -326,6 +330,7 @@ function NowCard({ c, locale, t, plain }: { c: ChapterView; locale: AppLocale; t
         </span>
       </div>
     </Link>
+    </ShareUnit>
   );
 }
 

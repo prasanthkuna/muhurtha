@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight } from "@/components/celestial/muh-icon";
 import { useLocale } from "@/context/locale-context";
 import { cn } from "@/components/ui/cn";
 import { v7MonthYear, type V7Chapter, type V7View } from "@/lib/v7";
+import { ShareUnit } from "@/components/share/share-unit";
 import { IconMedallion } from "./icons";
 import { useV7Copy, useV7Label, v7Tile, WhyChip, WhyProvider } from "./why";
 
@@ -112,10 +113,11 @@ export function LifeV7({ v, header }: { v: V7View; header?: React.ReactNode }) {
     <div className="space-y-5" data-testid="life-loaded" data-life-version="v7">
       {header}
       {cur ? (
+        <ShareUnit source="life" line={cur.text || cur.title || ""} planet={cur.ad || cur.md}>
         <Link href={v7ChapterHref(cur.chapter_id)} className="relative block overflow-hidden rounded-2xl border border-gold-accent/40 bg-gradient-to-br from-paper via-paper to-gold-wash/40 px-5 py-5" data-testid="v7-now">
           <div className="flex items-center gap-3">
             <IconMedallion kind="force" id={cur.ad || cur.md || ""} size="lg" active />
-            <div className="min-w-0">
+            <div className="min-w-0 pr-8">
               <p className={label}>{c("chapter")}</p>
               <p className="text-[12px] font-semibold text-ink-tertiary">{ages(cur) ? `${c("age")} ${ages(cur)} · ` : ""}{span(cur, locale)}</p>
             </div>
@@ -130,6 +132,7 @@ export function LifeV7({ v, header }: { v: V7View; header?: React.ReactNode }) {
             </div>
           </div>
         </Link>
+        </ShareUnit>
       ) : null}
       <LifeMovesV7 v={v} />
       <section className="space-y-2" data-testid="v7-life-list">
@@ -167,10 +170,11 @@ export function ChapterSheetV7({ v, id, backHref = "/life" }: { v: V7View; id: n
     <WhyProvider>
       <div className="space-y-4" data-testid="v7-chapter-sheet">
         <Link href={backHref} className="inline-flex items-center gap-1 text-sm font-semibold text-gold-text"><ChevronLeft className="h-4 w-4" aria-hidden />{c("lifeBack")}</Link>
+        <ShareUnit source="life" line={ch.text || ch.title || ""} planet={ch.ad || ch.md}>
         <section className={cn("rounded-2xl border px-5 py-5", cur ? "border-gold-accent/50 bg-gradient-to-br from-paper via-paper to-gold-wash/40" : "border-line bg-paper")}>
           <div className="flex items-center gap-3">
             <IconMedallion kind="force" id={ch.ad || ch.md || ""} size="lg" active={cur} />
-            <div className="min-w-0">
+            <div className="min-w-0 pr-8">
               <p className={label}>{cur ? c("chapter") : past ? c("past") : c("future")}</p>
               <p className="text-[12px] font-semibold text-ink-tertiary">{ages(ch) ? `${c("age")} ${ages(ch)} · ` : ""}{span(ch, locale)}</p>
             </div>
@@ -184,15 +188,18 @@ export function ChapterSheetV7({ v, id, backHref = "/life" }: { v: V7View; id: n
             </div>
           ) : null}
         </section>
+        </ShareUnit>
         {sh ? (
+          <ShareUnit source="life" line={paras[0] ?? ""} planet={ch.ad || ch.md}>
           <section className={v7Tile} data-testid="v7-sheet-story">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 pr-9">
               <p className={label}>{c("story")}</p>
               <WhyChip why={[...new Set([...(sh.why ?? []), ...(ch.why ?? [])])].slice(0, 4)} />
             </div>
             <p className="mt-2 text-[15px] leading-relaxed text-ink-secondary">{paras.slice(0, half).join(" ")}</p>
             {paras.length > 2 ? <p className="mt-2 text-[15px] leading-relaxed text-ink-secondary">{paras.slice(half).join(" ")}</p> : null}
           </section>
+          </ShareUnit>
         ) : null}
         {ch.topics?.length ? (
           <section className={v7Tile} data-testid="v7-sheet-topics">

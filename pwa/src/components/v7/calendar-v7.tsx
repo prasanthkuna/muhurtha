@@ -1,5 +1,6 @@
 "use client";
 
+import { ShareUnit } from "@/components/share/share-unit";
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "@/components/celestial/muh-icon";
 import { useLocale } from "@/context/locale-context";
@@ -58,10 +59,12 @@ export function CalendarV7({ v, today }: { v: V7View; today: string }) {
           </section>
         ) : null}
         {line ? (
+          <ShareUnit source="calendar" line={line}>
           <section className={v7Tile} data-testid="v7-month-line">
-            <p className={label}>{c("month")}</p>
+            <p className={`${label} pr-9`}>{c("month")}</p>
             <p className="mt-1 text-[15px] leading-relaxed text-ink">{line}</p>
           </section>
+          </ShareUnit>
         ) : null}
         <div className="grid grid-cols-7 gap-1 text-center">
           {WEEK[locale === "te" ? "te" : "en"].map((w, i) => <span key={i} className="text-[11px] font-semibold text-ink-tertiary">{w}</span>)}
@@ -84,8 +87,9 @@ export function CalendarV7({ v, today }: { v: V7View; today: string }) {
           ))}
         </div>
         {pd && pp ? (
+          <ShareUnit source="calendar" line={entry?.text || entry?.title || ""}>
           <section className={v7Tile} data-testid="v7-cal-detail">
-            <p className={`${label} flex items-center gap-2`}><IconMedallion kind="purpose" id={pd.house} size="xs" />{pp.label}</p>
+            <p className={`${label} flex items-center gap-2 pr-9`}><IconMedallion kind="purpose" id={pd.house} size="xs" />{pp.label}</p>
             {entry ? (
               <>
                 <p className="mt-1 text-[16px] font-semibold text-ink">{entry.title}</p>
@@ -93,6 +97,7 @@ export function CalendarV7({ v, today }: { v: V7View; today: string }) {
               </>
             ) : null}
           </section>
+          </ShareUnit>
         ) : null}
         <details className="rounded-2xl border border-line bg-paper px-4 py-2 text-xs text-ink-secondary" data-testid="v7-cal-legend">
           <summary className="cursor-pointer py-1 font-semibold text-ink-tertiary">{c("legend")}</summary>

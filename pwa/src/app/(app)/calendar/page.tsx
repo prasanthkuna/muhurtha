@@ -9,7 +9,8 @@ import { useAppData } from "@/context/app-data-context";
 import { v7NavLabel, v7User } from "@/lib/v7";
 import { CalendarV7 } from "@/components/v7/calendar-v7";
 import { useLocale } from "@/context/locale-context";
-import { ShareCardButton } from "@/components/share/share-button";
+import { ShareUnit } from "@/components/share/share-unit";
+import type { CardData } from "@/lib/share/card-types";
 import { usePaywall } from "@/context/paywall-context";
 import { clock, monthLabel, shortDate, type CalDay } from "@/lib/bond";
 import { fill, nakLabel } from "@/lib/messages-bond";
@@ -148,24 +149,26 @@ function DayDetail({ d, label, today, zone, nowMs }: { d: CalDay; label?: string
   const z = zone || "Asia/Kolkata";
   const bestOver = isToday && d.best ? upcomingWindows([d.best], d.date, z, nowMs).length === 0 : false;
   const rahuOver = isToday && d.rahu ? upcomingWindows([d.rahu], d.date, z, nowMs).length === 0 : false;
+  const why = calWhyLine(d, t, locale);
+  const bestLine = d.best && !bestOver ? `${d.best_kind === "calm" ? t("cal.calm") : t("cal.best")}: ${clock(d.best.start)}–${clock(d.best.end)}.` : "";
   return (
-    <div className="rounded-2xl border border-line bg-paper px-4 py-4" data-testid={`cal-detail-${d.date}`}>
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-semibold text-ink">{label ? `${label} · ` : ""}{shortDate(d.date, locale)}</p>
-        <span className="flex items-center gap-1">
-          <span className={cn("rounded-full px-2.5 py-0.5 text-[11px] font-semibold", TONE[d.tone].chip)}>{t(`cal.tone.${d.tone}`)}</span>
-          <ShareCardButton
-            type="calendar"
-            className="-my-1 shrink-0"
-            build={() => ({
+    <ShareUnit
+      source="calendar"
+      line={[why, bestLine].filter(Boolean).join(" ") || t(`cal.tone.${d.tone}`)}
+      sheet={{ type: "calendar", build: (): CardData | null => ({
               title: `${shortDate(d.date, locale)} · ${t(`cal.tone.${d.tone}`)}`,
               value: d.best && !bestOver ? `${clock(d.best.start)}–${clock(d.best.end)}` : undefined,
               body: calWhyLine(d, t, locale) || undefined,
               chips: d.favours.slice(0, 3).map((a) => t(`cal.area.${a}`)),
               glyph: "findDate",
               verdict: d.tone === "supportive" ? "good" : "mixed",
-            })}
-          />
+            }) }}
+    >
+    <div className="rounded-2xl border border-line bg-paper px-4 py-4" data-testid={`cal-detail-${d.date}`}>
+      <div className="flex items-center justify-between gap-2 pr-9">
+        <p className="text-sm font-semibold text-ink">{label ? `${label} · ` : ""}{shortDate(d.date, locale)}</p>
+        <span className="flex items-center gap-1">
+          <span className={cn("rounded-full px-2.5 py-0.5 text-[11px] font-semibold", TONE[d.tone].chip)}>{t(`cal.tone.${d.tone}`)}</span>
         </span>
       </div>
       {calWhyLine(d, t, locale) ? (
@@ -203,6 +206,7 @@ function DayDetail({ d, label, today, zone, nowMs }: { d: CalDay; label?: string
         {d.birth_star ? <span className="inline-flex items-center gap-1"><Dot tone="gold" />{t("cal.birthStar")}</span> : null}
       </p>
     </div>
+    </ShareUnit>
   );
 }
 

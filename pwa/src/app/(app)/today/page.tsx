@@ -376,6 +376,18 @@ export default function TodayPage() {
               why={bodyShown ? "" : calWhy}
               favours={calFavours}
               avoid={calAvoid}
+              sheet={() => {
+              const best = cal?.best ?? goodWindows[0];
+              const short = (xs: string[]) => xs.filter((x) => x.length <= 28).slice(0, 2);
+              return {
+                title: clip(cardTitle, 88) ?? t("nav.today"),
+                value: best ? `${t(cal?.bestKind === "calm" ? "verdict.calm" : "verdict.best")}: ${formatWindowRange(best.start, best.end)}` : undefined,
+                subtitle: [dateLabel, luck?.moonSignLabel].filter(Boolean).join(" · "),
+                body: clip(mainAdvice || detailedBody, 230),
+                chips: short(betterFor),
+                glyph: "sunrise",
+              };
+}}
             />
           ) : panchangLine ? (
             <p className="text-xs text-ink-tertiary" data-testid="today-panchang">{panchangLine}</p>
@@ -432,21 +444,6 @@ export default function TodayPage() {
       {!dayLoading && !dayError && !cardMissing ? (
         <div className="flex flex-wrap items-center justify-end gap-2" data-testid="today-share-row">
           {isToday ? <InstallChip className="mr-auto" /> : null}
-          <ShareCardButton
-            type="today"
-            build={() => {
-              const best = cal?.best ?? goodWindows[0];
-              const short = (xs: string[]) => xs.filter((x) => x.length <= 28).slice(0, 2);
-              return {
-                title: clip(cardTitle, 88) ?? t("nav.today"),
-                value: best ? `${t(cal?.bestKind === "calm" ? "verdict.calm" : "verdict.best")}: ${formatWindowRange(best.start, best.end)}` : undefined,
-                subtitle: [dateLabel, luck?.moonSignLabel].filter(Boolean).join(" · "),
-                body: clip(mainAdvice || detailedBody, 230),
-                chips: short(betterFor),
-                glyph: "sunrise",
-              };
-            }}
-          />
           {isToday && (cal?.best ?? goodWindows[0]) && cal?.tone !== "rest" ? (
             <ShareCardButton
               type="window"

@@ -5,7 +5,8 @@ import Link from "next/link";
 import { ChevronRight } from "@/components/celestial/muh-icon";
 import { OrbitBackdrop } from "@/components/celestial/orbit-backdrop";
 import { LuckyStrip } from "@/components/editorial/lucky-strip";
-import { ShareCardButton } from "@/components/share/share-button";
+import { ShareUnit } from "@/components/share/share-unit";
+import type { CardData } from "@/lib/share/card-types";
 import { useLocale } from "@/context/locale-context";
 import { clip } from "@/lib/share/builders";
 import { DECODE6_JUMPS, orderedTopics, topicLine, weekLine, type Decode6Topic, type Decode6View } from "@/lib/decode6";
@@ -41,22 +42,37 @@ export function DecodeV6({ d6, luck, footer }: { d6: Decode6View; luck: NatalLuc
   const label = useLabel();
   const p = d6.profile;
   const week = weekLine(p.week_lines);
+  const buildFull = (): CardData | null => ({
+            title: clip(p.title, 88) ?? t("nav.decode"),
+            subtitle: clip(p.share_line || p.one_liner, 68),
+            body: clip(
+              [
+                `${t("d6.shareOuter")}: ${p.sides.outer.headline}`,
+                `${t("d6.shareInner")}: ${p.sides.inner.headline}`,
+                `${t("d6.shareCore")}: ${p.sides.core.headline}`,
+              ].join("\n"),
+              290,
+            ),
+            glyph: "decode",
+          });
 
   return (
     <div className="space-y-5" data-testid="decode-loaded" data-decode-version="v6">
       {/* Hook: who you are */}
+      <ShareUnit source="decode" line={p.one_liner || p.title} planet="Moon" sheet={{ type: "decode", build: buildFull }}>
       <section
         data-testid="decode6-hero"
         className="relative overflow-hidden rounded-2xl border border-gold-accent/35 bg-gradient-to-br from-paper via-paper to-gold-wash/30 px-5 py-6 shadow-[0_10px_32px_rgba(119,84,31,0.08)]"
       >
         <OrbitBackdrop />
         <div className="relative space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-tertiary">{t("d6.eyebrow")}</p>
+          <p className="pr-10 text-xs font-semibold uppercase tracking-[0.14em] text-ink-tertiary">{t("d6.eyebrow")}</p>
           <h1 className="font-serif text-[28px] leading-tight text-ink">{p.title}</h1>
           <p className="text-[16px] leading-relaxed text-ink-secondary">{p.one_liner}</p>
           {p.why ? <p className="pt-1 text-sm leading-relaxed text-ink-tertiary" data-testid="decode6-why">{p.why}</p> : null}
         </div>
       </section>
+      </ShareUnit>
 
       {luck ? <LuckyStrip luck={luck} compact showMedallion={false} labels={LUCK_LABELS} /> : null}
 
@@ -94,8 +110,9 @@ export function DecodeV6({ d6, luck, footer }: { d6: Decode6View; luck: NatalLuc
       </section>
 
       {/* Gift and shadow */}
+      <ShareUnit source="decode" line={p.superpower} planet="Sun" sheet={{ type: "decode", build: buildFull }}>
       <section className={`${tile} space-y-3`} data-testid="decode6-trio">
-        <Row title={t("d6.superpower")} body={p.superpower} />
+        <div className="pr-8"><Row title={t("d6.superpower")} body={p.superpower} /></div>
         {p.hidden_strength ? <Row title={t("d6.hidden")} body={p.hidden_strength} /> : null}
         <div>
           <p className={label}>{t("d6.trap")}</p>
@@ -108,6 +125,7 @@ export function DecodeV6({ d6, luck, footer }: { d6: Decode6View; luck: NatalLuc
           ) : null}
         </div>
       </section>
+      </ShareUnit>
 
       <Topics d6={d6} />
 
@@ -122,25 +140,6 @@ export function DecodeV6({ d6, luck, footer }: { d6: Decode6View; luck: NatalLuc
         </Link>
       ) : null}
 
-      <div className="flex items-center justify-between gap-3 border-t border-line pt-4" data-testid="decode-share-row">
-        {p.share_line ? <p className="min-w-0 text-sm italic leading-relaxed text-ink-secondary">“{p.share_line}”</p> : <span />}
-        <ShareCardButton
-          type="decode"
-          build={() => ({
-            title: clip(p.title, 88) ?? t("nav.decode"),
-            subtitle: clip(p.share_line || p.one_liner, 68),
-            body: clip(
-              [
-                `${t("d6.shareOuter")}: ${p.sides.outer.headline}`,
-                `${t("d6.shareInner")}: ${p.sides.inner.headline}`,
-                `${t("d6.shareCore")}: ${p.sides.core.headline}`,
-              ].join("\n"),
-              290,
-            ),
-            glyph: "decode",
-          })}
-        />
-      </div>
       {footer}
     </div>
   );

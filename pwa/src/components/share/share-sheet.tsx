@@ -40,7 +40,7 @@ export function ShareSheet({
   const [imgLoaded, setImgLoaded] = useState(false);
   const reqId = useRef(0);
 
-  const name = type === "match" || type === "bond" ? undefined :
+  const name = type === "match" || type === "bond" || type === "quote" ? undefined :
     data.name ??
     (activeChartProfileId ? activeChartLabel : pack?.displayName)?.trim().split(/\s+/)[0] ??
     undefined;

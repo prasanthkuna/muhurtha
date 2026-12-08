@@ -12,6 +12,7 @@ export const CARD_TYPES = [
   "match",
   "bond",
   "calendar",
+  "quote",
 ] as const;
 export type CardType = (typeof CARD_TYPES)[number];
 export type CardLocale = "en" | "te" | "hi";
@@ -66,6 +67,7 @@ export const CARD_LABELS: Record<
       match: "Guna Milan",
       bond: "Our bond today",
       calendar: "Good days ahead",
+      quote: "A line for you",
     },
     cta: "See your own day · free",
     forName: (n) => `For ${n}`,
@@ -84,6 +86,7 @@ export const CARD_LABELS: Record<
       match: "గుణ మేళనం",
       bond: "ఈరోజు మా బంధం",
       calendar: "రాబోయే మంచి రోజులు",
+      quote: "మీకో మాట",
     },
     cta: "మీ రోజు కూడా చూడండి · ఫ్రీ",
     forName: (n) => `${n} కోసం`,
@@ -102,6 +105,7 @@ export const CARD_LABELS: Record<
       match: "गुण मिलान",
       bond: "आज हमारा रिश्ता",
       calendar: "आने वाले शुभ दिन",
+      quote: "आपके लिए एक बात",
     },
     cta: "अपना दिन भी देखें · मुफ़्त",
     forName: (n) => `${n} के लिए`,
@@ -121,6 +125,7 @@ export const DEFAULT_GLYPH: Record<CardType, GlyphName> = {
   match: "bond",
   bond: "bond",
   calendar: "findDate",
+  quote: "decode",
 };
 
 /** Per-type call to action on the card and the share landing page (falls back to `cta`). */
@@ -151,7 +156,7 @@ export function sanitizeCardPayload(input: unknown): CardPayload | null {
   if (!isCardType(o.type)) return null;
   const locale: CardLocale = o.locale === "te" || o.locale === "hi" ? o.locale : "en";
   const d = (o.data && typeof o.data === "object" ? o.data : {}) as Record<string, unknown>;
-  const title = clean(d.title, 90);
+  const title = clean(d.title, o.type === "quote" ? 240 : 90);
   if (!title) return null;
   const glyph =
     typeof d.glyph === "string" && d.glyph in GLYPHS ? (d.glyph as GlyphName) : undefined;
@@ -160,7 +165,7 @@ export function sanitizeCardPayload(input: unknown): CardPayload | null {
   const chips = Array.isArray(d.chips)
     ? d.chips.map((c) => clean(c, 40)).filter((c): c is string => Boolean(c)).slice(0, 3)
     : undefined;
-  const noNames = o.type === "match" || o.type === "bond";
+  const noNames = o.type === "match" || o.type === "bond" || o.type === "quote";
   return {
     v: 1,
     type: o.type,
@@ -181,6 +186,9 @@ export function sanitizeCardPayload(input: unknown): CardPayload | null {
 /** Plain-text caption that travels with the image / link. */
 export function cardCaption(p: CardPayload, url: string): string {
   const L = CARD_LABELS[p.locale];
+  if (p.type === "quote") {
+    return [`“${p.data.title}”`, p.data.subtitle ? `— ${p.data.subtitle}` : "", "", `${url}`].filter((x, i) => x || i === 2).join("\n");
+  }
   const lines = [`${L.eyebrow[p.type]} · ${p.data.title}`];
   if (p.data.value) lines.push(p.data.value);
   lines.push("", `${CARD_CTA[p.type]?.[p.locale] ?? L.cta}: ${url}`);

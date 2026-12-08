@@ -78,3 +78,14 @@ export const TabToday = ({ className }: { className?: string }) => <Svg classNam
 export const TabAsk = ({ className }: { className?: string }) => <Svg className={className}><circle cx={12} cy={12} r={8.2} /><path d="M9.4 9.2 A2.7 2.7 0 1 1 12.6 11.9 C12.2 12.1 12 12.5 12 13 V14" /><circle cx={12} cy={17} r={0.9} fill="currentColor" stroke="none" /></Svg>;
 /** Clock-face for timing (Rahu kaal etc.): a ring with a hand, same weight. */
 export const TabTiming = ({ className }: { className?: string }) => <Svg className={className}><circle cx={12} cy={12} r={8.2} /><path d="M12 7.5 V12 L15 14" /></Svg>;
+
+/**
+ * WhatsApp's own shape (round speech bubble with the tail at bottom left and the handset inside), drawn as a thin outline
+ * in the current ink. Not the green filled brand tile: the app's gold line family.
+ */
+export const WhatsAppMark = ({ size = 18, className }: { size?: number; className?: string }) => (
+  <Svg size={size} className={className}>
+    <path d="M12.04 3.2a8.8 8.8 0 0 0-7.5 13.38L3.2 20.8l4.3-1.13A8.8 8.8 0 1 0 12.04 3.2Z" />
+    <path d="M9.3 8.1c-.3 0-.6.2-.8.5-.45.75-.45 1.75.25 2.95 1 1.8 2.65 3.3 4.55 3.95.9.25 1.6.05 2.05-.55.2-.3.2-.6.05-.7l-1.55-.85c-.2-.1-.5-.05-.6.15l-.4.5c-.95-.4-1.95-1.3-2.4-2.3l.4-.5c.15-.2.2-.4.1-.6L9.8 8.4c-.1-.2-.3-.3-.5-.3Z" />
+  </Svg>
+);

@@ -4,7 +4,8 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/editorial/page-header";
 import { LoadingState } from "@/components/editorial/loading-state";
-import { ShareCardButton } from "@/components/share/share-button";
+import { ShareUnit } from "@/components/share/share-unit";
+import type { CardData } from "@/lib/share/card-types";
 import { BondLoader } from "@/components/bond/bond-loader";
 import { InviteCard } from "@/components/bond/invite-card";
 import { LoveView, MatchView } from "@/components/bond/match-view";
@@ -278,25 +279,20 @@ function BondInner() {
   const m = status.match!;
   return (
     <div className="space-y-5">
+      <ShareUnit source="bond" line={t(`bond.bandLine.${m.band}`)} sheet={{ type: "match", build: (): CardData | null => ({
+              title: t(`bond.band.${m.band}`),
+              value: v7 ? undefined : `${m.total} / 36`,
+              body: t(`bond.bandLine.${m.band}`),
+              glyph: "bond",
+            }) }}>
       <section className="rounded-3xl border border-gold-accent/30 bg-paper px-5 pb-5 pt-6 shadow-[0_12px_36px_rgba(119,84,31,0.08)]" data-testid="bond-hero">
         <ScoreRing total={m.total} band={m.band} names={[m.a_name, m.b_name]} />
         <p className="mx-auto mt-3 max-w-xs text-center text-sm leading-relaxed text-ink-secondary">
           {status.match_text?.share_line ?? t(`bond.bandLine.${m.band}`)}
         </p>
         {status.link.status === "linked" ? <p className="mt-2 text-center text-xs font-medium text-success-ink">{fill(t("bond.linked"), { name: status.link.partner_name })}</p> : null}
-        <div className="mt-3 flex justify-center">
-          <ShareCardButton
-            type="match"
-            label={t("bond.shareMatch")}
-            build={() => ({
-              title: t(`bond.band.${m.band}`),
-              value: v7 ? undefined : `${m.total} / 36`,
-              body: t(`bond.bandLine.${m.band}`),
-              glyph: "bond",
-            })}
-          />
-        </div>
       </section>
+      </ShareUnit>
 
       <StagePicker stage={stage} onChange={setStage} />
       <StageInsightCard stage={stage} source="linked" />

@@ -17,7 +17,8 @@ import { useLocale } from "@/context/locale-context";
 import { grahaName } from "@/design-system/graha";
 import { chapterPeriod } from "@/lib/format-date";
 import { fill } from "@/lib/messages-bond";
-import { ShareCardButton } from "@/components/share/share-button";
+import { ShareUnit } from "@/components/share/share-unit";
+import type { CardData } from "@/lib/share/card-types";
 import { clip, grahaGlyph } from "@/lib/share/builders";
 import type { ChapterView } from "@/lib/types";
 
@@ -118,6 +119,15 @@ export default function LifeChapterPage() {
   const frame = v5 && chapter.tense === "past" ? t("life5.pastFrame") : v5 && chapter.tense === "future" ? t("life5.futureFrame") : "";
   const showWriting = write === "writing" || (chapter.pending && write === "idle" && needsWrite);
 
+  const buildFull = (): CardData | null => ({
+            title: chapter.title,
+            value: period,
+            subtitle: [chapter.mahadashaLord, chapter.antardashaLord].filter(Boolean).map((l) => grahaName(l, locale)).join(" · ") || undefined,
+            body: clip(chapter.highlight || chapter.shareHook || (chapter.proLocked ? "" : chapter.body), 230),
+            chips: areas.filter((x) => x.length <= 28).slice(0, 2),
+            glyph: grahaGlyph(chapter.mahadashaLord),
+          });
+
   return (
     <article className="space-y-6" data-testid="chapter-page" data-tense={chapter.tense}>
       <Link
@@ -128,9 +138,10 @@ export default function LifeChapterPage() {
         {t("life.backIndex")}
       </Link>
 
+      <ShareUnit source="life" line={chapter.highlight || chapter.shareHook || chapter.title} planet={chapter.mahadashaLord} sheet={{ type: "chapter", build: buildFull }}>
       <header className="flex gap-4">
         <GrahaMedallion lord={chapter.mahadashaLord} size="lg" shimmer={chapter.tense === "current"} />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 pr-8">
           <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-tertiary">
             {[stage, ages].filter(Boolean).join(" · ") || period}
             {chapter.tense === "current" ? (
@@ -142,6 +153,7 @@ export default function LifeChapterPage() {
           {stage || ages ? <p className="mt-1 text-xs text-ink-tertiary">{period}</p> : null}
         </div>
       </header>
+      </ShareUnit>
       {v7User(userId) && views.v7?.life ? (
         <>
           <ChapterWhyV7 why={chapter.v7Why} />
@@ -202,20 +214,6 @@ export default function LifeChapterPage() {
         >
           {t("life.askChapter")}
         </PrimaryButton>
-      </div>
-
-      <div className="flex justify-end border-t border-line pt-4">
-        <ShareCardButton
-          type="chapter"
-          build={() => ({
-            title: chapter.title,
-            value: period,
-            subtitle: [chapter.mahadashaLord, chapter.antardashaLord].filter(Boolean).map((l) => grahaName(l, locale)).join(" · ") || undefined,
-            body: clip(chapter.highlight || chapter.shareHook || (chapter.proLocked ? "" : chapter.body), 230),
-            chips: areas.filter((x) => x.length <= 28).slice(0, 2),
-            glyph: grahaGlyph(chapter.mahadashaLord),
-          })}
-        />
       </div>
     </article>
   );

@@ -7,7 +7,8 @@ import type { AskAi, AskAnswerResult } from "@/lib/engine-parsers";
 import { Glyph } from "@/components/ui/glyph";
 import { GRAHA_GLYPHS } from "@/lib/glyphs";
 import { formatTimesInString, formatWindowRange } from "@/lib/format-time";
-import { ShareCardButton } from "@/components/share/share-button";
+import { ShareUnit } from "@/components/share/share-unit";
+import type { CardData } from "@/lib/share/card-types";
 import { clip } from "@/lib/share/builders";
 import { useState } from "react";
 import Link from "next/link";
@@ -108,20 +109,7 @@ export function AskAnswerCard({
   const [saved, setSaved] = useState<Record<string, boolean>>({});
   const [reminded, setReminded] = useState(false);
 
-  const best = formatTimesInString(result.bestTime);
-  const caution = formatTimesInString(result.cautionTime);
-
-  return (
-    <div data-testid="ask-answer" className="mr-1 space-y-3">
-      <ProseBlock>
-        <div className="flex items-start justify-between gap-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-gold-text">
-            {t("ask.answerLabel")}
-          </p>
-          <ShareCardButton
-            type="ask"
-            className="-mt-1 shrink-0"
-            build={() => {
+  const buildFull = (): CardData | null => {
               if (ai) {
                 const w = ai.when.find((x) => x.good) ?? ai.when[0];
                 const lead = ai.why.find((x) => x.planet !== "none")?.planet.toLowerCase();
@@ -144,9 +132,23 @@ export function AskAnswerCard({
                 ),
                 glyph: "ask",
               };
-            }}
-          />
-        </div>
+  };
+
+  const best = formatTimesInString(result.bestTime);
+  const caution = formatTimesInString(result.cautionTime);
+
+  return (
+    <div data-testid="ask-answer" className="mr-1 space-y-3">
+      <ShareUnit
+        source="ask"
+        line={ai?.headline || result.directAnswer}
+        planet={ai?.why.find((x) => x.planet !== "none")?.planet}
+        sheet={{ type: "ask", build: buildFull }}
+      >
+      <ProseBlock>
+        <p className="pr-10 text-xs font-semibold uppercase tracking-wide text-gold-text">
+          {t("ask.answerLabel")}
+        </p>
         {ai ? <AiAnswer ai={ai} locale={locale} /> : (
         <p className="mt-2 text-[17px] font-semibold leading-snug text-ink">
           {result.directAnswer}
@@ -172,6 +174,7 @@ export function AskAnswerCard({
           </p>
         ) : null}
       </ProseBlock>
+      </ShareUnit>
 
       {!ai && (result.goodWindows.length > 0 || best) && (
         <div className="rounded-2xl border border-success-ink/15 bg-success-wash/40 px-4 py-3">

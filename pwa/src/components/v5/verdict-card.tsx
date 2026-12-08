@@ -4,6 +4,8 @@ import { useLocale } from "@/context/locale-context";
 import { formatWindowRange } from "@/lib/format-time";
 import type { TodayCalendar } from "@/lib/today-types";
 import { cn } from "@/components/ui/cn";
+import { ShareUnit } from "@/components/share/share-unit";
+import type { CardData } from "@/lib/share/card-types";
 
 const TONE_STYLE: Record<TodayCalendar["tone"], string> = {
   supportive: "border-success-ink/30 bg-success-ink/5",
@@ -25,18 +27,23 @@ export function VerdictCard({
   why,
   favours,
   avoid,
+  sheet,
 }: {
   cal: TodayCalendar;
   why?: string;
   /** Areas not already named in the headline (each area is said once per screen). */
   favours: string[];
   avoid: string | null;
+  /** The full share card for long press (the quote mark is the tap). */
+  sheet?: () => CardData | null;
 }) {
   const { t } = useLocale();
   const best = cal.best;
+  const line = [t(`verdict.${cal.tone}Sub`), best ? `${cal.bestKind === "calm" ? t("verdict.calm") : t("verdict.best")}: ${formatWindowRange(best.start, best.end)}.` : ""].filter(Boolean).join(" ");
   return (
+    <ShareUnit source="today" line={line} planet="Sun" sheet={sheet ? { type: "today", build: sheet } : undefined}>
     <section className={cn("rounded-2xl border px-4 py-4", TONE_STYLE[cal.tone])} data-testid="verdict-card" data-tone={cal.tone}>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 pr-9">
         <span className={cn("h-2.5 w-2.5 rounded-full", DOT[cal.tone])} aria-hidden />
         <p className="text-sm font-semibold text-ink" data-testid="verdict-tone">{t(`verdict.${cal.tone}`)}</p>
       </div>
@@ -68,5 +75,6 @@ export function VerdictCard({
       {why ? <p className="mt-2 text-xs leading-relaxed text-ink-secondary" data-testid="verdict-why">{why}</p> : null}
       {cal.chandrashtama ? <p className="mt-1 text-xs text-warning-ink">{t("cal.chandrashtamaGloss")}</p> : null}
     </section>
+    </ShareUnit>
   );
 }

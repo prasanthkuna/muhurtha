@@ -328,10 +328,13 @@ function renderPortrait(ctx: Ctx, p: CardPayload, w: number, h: number) {
     body: { size: number; lines: string[] } | null;
     totalH: number;
   };
+  const quote = p.type === "quote";
   const measure = (step: number): Layout => {
-    const r = Math.max(70, (tall ? 130 : 104) - step * 8);
+    const r = Math.max(quote ? 52 : 70, (quote ? (tall ? 110 : 88) : tall ? 130 : 104) - step * 8);
     const gaps = Math.max(18, (tall ? 46 : 34) - step * 3);
-    const title = fitLines(ctx, p.data.title, SERIF, (tall ? 78 : 66) - step * 2, 40, contentW, 3);
+    const title = quote
+      ? fitLines(ctx, p.data.title, SERIF, (tall ? 96 : 84) - step * 3, 40, contentW, tall ? 9 : 7)
+      : fitLines(ctx, p.data.title, SERIF, (tall ? 78 : 66) - step * 2, 40, contentW, 3);
     const value = p.data.value
       ? fitLines(ctx, p.data.value, SERIF, (tall ? 84 : 70) - step * 2, 38, contentW, 1)
       : null;
@@ -374,7 +377,11 @@ function renderPortrait(ctx: Ctx, p: CardPayload, w: number, h: number) {
   }
   if (p.data.subtitle) {
     y += gaps * 0.6;
-    ctx.fillStyle = C.ink2;
+    if (quote) {
+      ornament(ctx, cx, y + 8, 90);
+      y += 34;
+    }
+    ctx.fillStyle = quote ? C.gold : C.ink2;
     ctx.font = `${subtitleSize}px ${SANS_BOLD}`;
     ctx.fillText(wrap(ctx, p.data.subtitle, contentW, 1)[0] ?? "", cx, y);
     y += subtitleSize * 1.3;
@@ -410,10 +417,12 @@ function renderLandscape(ctx: Ctx, p: CardPayload, w: number, h: number) {
   const colW = right - x;
   brandRow(ctx, p, x, inset + 46, right, 0.86);
 
-  const title = fitLines(ctx, p.data.title, SERIF, 56, 36, colW, 2);
+  const quote = p.type === "quote";
+  const title = quote ? fitLines(ctx, p.data.title, SERIF, 52, 28, colW, 5) : fitLines(ctx, p.data.title, SERIF, 56, 36, colW, 2);
   const value = p.data.value ? fitLines(ctx, p.data.value, SERIF, 58, 36, colW, 1) : null;
   const bodyText = p.data.body ?? p.data.subtitle;
   const body = bodyText ? fitLines(ctx, bodyText, SANS, 30, 24, colW, value ? 2 : 3) : null;
+  const bodyColor = quote ? C.gold : C.ink2;
 
   const blockH =
     title.lines.length * title.size * 1.2 +
@@ -437,8 +446,8 @@ function renderLandscape(ctx: Ctx, p: CardPayload, w: number, h: number) {
   }
   if (body) {
     y += 22;
-    ctx.fillStyle = C.ink2;
-    ctx.font = `${body.size}px ${SANS}`;
+    ctx.fillStyle = bodyColor;
+    ctx.font = `${body.size}px ${quote ? SANS_BOLD : SANS}`;
     for (const line of body.lines) {
       ctx.fillText(line, x, y);
       y += body.size * 1.38;
