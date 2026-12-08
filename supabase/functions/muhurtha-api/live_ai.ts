@@ -148,6 +148,9 @@ export type LiveContextInput = {
   screen: Screen;
   dailySummary?: { headline?: string; line?: string } | null;
   memory: string[];
+  /** MUH-16 askpro1 (owner-only): code-built chart facts for this question (ask_pro.ts). */
+  proSheet?: string;
+  proRules?: string;
   history: { role: string; content: string }[];
   /** Confirmed / likely / unknown birth details: a likely star is never stated as fact. */
   certainty?: BirthCertainty;
@@ -242,6 +245,7 @@ export function liveUserMessage(c: LiveContextInput, question: string, cls: { in
       remembered_about_user: c.memory.slice(0, 8),
       suggested_date_choices: c.upcomingDates,
     }),
+    c.proSheet ? `CHART FACTS FOR THIS QUESTION (from the shared Vedic engine):\n${c.proSheet}\n${c.proRules ?? ""}` : "",
     cls.sensitive ? `SAFETY: ${SAFETY_RULE[cls.sensitive]}` : "",
     c.history.length ? "RECENT CHAT:\n" + c.history.slice(-6).map((h) => `${h.role}: ${h.content.slice(0, 400)}`).join("\n") : "",
     "QUESTION:",

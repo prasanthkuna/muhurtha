@@ -1,4 +1,5 @@
 import { sweepDecode6 } from "./decode_v6.ts";
+import { ASK_PRO_RULES, askProAllowed, askProSheet, chartForBio } from "./ask_pro.ts";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { birthCertainty } from "./birth_certainty.ts";
 import { estimateTimeline, type TimelineEstimate } from "./timeline_estimate.ts";
@@ -7766,6 +7767,10 @@ export async function askStreamResponse(
 
               certainty: bi ? birthCertainty(bi, profile.current_timezone ?? "Asia/Kolkata") : undefined,
             };
+            // MUH-16 askpro1: owner-only chart facts routed to the question's life areas (no change for anyone else).
+            if (bi && !scope.isFriend && askProAllowed(profile.id)) {
+              try { const sh = askProSheet(chartForBio(bi), question, Date.now()); ctx.proSheet = sh.text; ctx.proRules = ASK_PRO_RULES; } catch (e) { console.log("[askpro] sheet_failed", errorMessage(e)); }
+            }
             const allowed = allowedDates(facts, targetDate, upcoming);
             let resp: ResponseObject | null = null;
             let lastErr: unknown = null;

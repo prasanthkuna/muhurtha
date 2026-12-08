@@ -20,6 +20,7 @@ import { restoreDecodePrev, rewriteDecodeV51, writeChaptersV4 } from "./reading_
 import { removeDecode6, writeDecode6 } from "./decode_v6.ts";
 import { removeV7, writeV7, type V7Screen } from "./v7.ts";
 import { removeLifeGuide, writeLifeGuide } from "./life_guide.ts";
+import { askProPreview } from "./ask_pro.ts";
 import { lunaProbe, primaryProvider, readingModel } from "./openai_responses.ts";
 import { maxAttempts, openAiAllowed } from "./llm_policy.ts";
 import { readingEffort } from "./reading_shards.ts";
@@ -339,6 +340,18 @@ async function serveRequest(req: Request): Promise<Response> {
       return new Response(JSON.stringify(result), { headers: { ...cors, "Content-Type": "application/json" } });
     }
 
+    if (body.action === "ask_pro_preview") {
+      // MUH-16 askpro1 dry preview: admin-only, owner allowlist inside; returns the code fact sheet and one answer, stores nothing.
+      const cronSecret = Deno.env.get("PUSH_CRON_SECRET") ?? "";
+      const given = req.headers.get("x-push-cron-secret") ?? "";
+      if (!(cronSecret && given === cronSecret) && !isServiceRoleRequest(req, serviceKey)) {
+        return new Response(JSON.stringify({ error: "forbidden" }), { status: 403, headers: { ...cors, "Content-Type": "application/json" } });
+      }
+      const adminSupabase = createClient(Deno.env.get("SUPABASE_URL") ?? "", serviceKey);
+      const loc = body.locale === "te" || body.locale === "hi" ? body.locale : "en";
+      const result = await askProPreview(adminSupabase, String(body.reading_id ?? ""), String(body.question ?? "").slice(0, 400), loc);
+      return new Response(JSON.stringify(result), { headers: { ...cors, "Content-Type": "application/json" } });
+    }
     if (body.action === "v7_life_guide" || body.action === "v7_life_guide_remove") {
       // MUH-16 Life map Vedic Guide: admin-only; owner allowlist inside. One writer call per reading id.
       const cronSecret = Deno.env.get("PUSH_CRON_SECRET") ?? "";
