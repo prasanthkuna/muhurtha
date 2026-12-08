@@ -18,7 +18,7 @@ export const askProAllowed = (profileId: string | null | undefined) => !!profile
 /** Question -> life areas (houses), strongest match first. en / te / hi keywords. */
 const ROUTES: { h: number[]; re: RegExp }[] = [
   { h: [10, 6], re: /\b(job|career|work|office|boss|promotion|business|startup|project|interview|resign)\w*|ఉద్యోగ|పని|ఆఫీస|వ్యాపార|ప్రమోష|नौकरी|काम|करियर|व्यापार|ऑफिस/i },
-  { h: [2, 11], re: /\b(money|salary|income|savings?|invest\w*|loan|debt|buy|property|gold|stock|finance\w*)\b|డబ్బు|జీతం|ఆదాయ|పొదుపు|అప్పు|ఆస్తి|पैसा|पैसे|वेतन|आय|बचत|कर्ज|निवेश/i },
+  { h: [2, 11], re: /\b(money|salary|income|savings?|invest\w*|loan|debt|buy|property|gold|stock|finance\w*)\b|డబ్బు|జీతం|ఆదాయ|పొదుపు|అప్పు|ఆస్తి|पैस|वेतन|आय|बचत|कर्ज|निवेश/i },
   { h: [7, 5], re: /\b(love|marriage|marry|wife|husband|partner|spouse|relationship|dating|girlfriend|boyfriend)\b|ప్రేమ|పెళ్లి|పెళ్ళి|భార్య|భర్త|భాగస్వా|प्यार|शादी|पत्नी|पति|रिश्ता/i },
   { h: [4, 2], re: /\b(home|house|mother|mom|family|parents|father|dad|flat|apartment)\b|ఇల్లు|ఇంటి|అమ్మ|కుటుంబ|నాన్న|తల్లి|घर|माँ|मां|परिवार|पिता/i },
   { h: [6, 1], re: /\b(health|sick|ill|illness|stress|sleep|diet|fitness|gym|doctor|pain)\b|ఆరోగ్య|నిద్ర|ఒత్తిడి|జబ్బు|డాక్టర|स्वास्थ्य|सेहत|नींद|तनाव|बीमार/i },
@@ -76,6 +76,7 @@ export const ASK_PRO_RULES = [
   "Never invent events (no job offers, weddings, illness or moves happening); talk about tendencies and timing only. No house numbers, no scores or ratings, no movie words; Vedic terms only with a plain gloss.",
   "answer: exactly two short sentences (past reflects only; for now give the reading plus one gentle suggestion; for the future use may or can in at most one sentence). action_line: one tip.",
   "Keep each sentence short and friendly; do not repeat a verb, and avoid these words: effort, support, demanding, journey, energy, growth, navigate, embrace, thrive, steady, quiet.",
+  "Never double-hedge: one may or can at most, and never pair it with 'though', 'no guarantee' or 'cannot promise'. Open with the area itself (for example 'Work recognition is…'), not with 'Your chart', 'మీ జాతకంలో' or 'आपकी कुंडली'.",
 ].join("\n");
 
 /** Owner-only dry preview (admin route ask_pro_preview): the sheet plus one non-streamed answer. Nothing is stored. */
