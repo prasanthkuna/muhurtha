@@ -7745,8 +7745,8 @@ export async function askStreamResponse(
       let aiAnswer: AiAnswer | null = null;
       let aiMeta: Record<string, unknown> | null = null;
       try {
-        // MUH-18 AI Ask (owner only, ASK_AI switch). Any failure falls back to the classic live Ask (askpro1) below.
-        if (bi && !scope.isFriend && askAiEnabled(profile.id)) {
+        // MUH-18 AI Ask (allowlist only: owner + Niharika, ASK_AI switch; never a child chart). Any failure falls back to the classic live Ask (askpro1) below.
+        if (bi && !scope.isFriend && calculateAge(bi.date_of_birth) >= 13 && askAiEnabled(profile.id)) {
           const lastTurn = history.length ? String(history[history.length - 1]?.content ?? "").slice(0, 300) : "";
           const aiKey = await askAiCacheKey([ASK_AI_VERSION, bi.id, locale, targetDate, normalizeAskQuestion(question), lastTurn]);
           try {
@@ -7821,7 +7821,7 @@ export async function askStreamResponse(
               certainty: bi ? birthCertainty(bi, profile.current_timezone ?? "Asia/Kolkata") : undefined,
             };
             // MUH-16 askpro1: owner-only chart facts routed to the question's life areas (no change for anyone else).
-            if (bi && !scope.isFriend && askProAllowed(profile.id)) {
+            if (bi && !scope.isFriend && calculateAge(bi.date_of_birth) >= 13 && askProAllowed(profile.id)) {
               try { const sh = askProSheet(chartForBio(bi), question, Date.now()); ctx.proSheet = sh.text; ctx.proRules = ASK_PRO_RULES; } catch (e) { console.log("[askpro] sheet_failed", errorMessage(e)); }
             }
             const allowed = allowedDates(facts, targetDate, upcoming);

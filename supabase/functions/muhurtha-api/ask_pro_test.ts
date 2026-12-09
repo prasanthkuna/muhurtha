@@ -3,7 +3,7 @@ import { assert, assertEquals } from "jsr:@std/assert@1";
 import "./engine.ts";
 import { natalGrahas } from "./grahas.ts";
 import { buildChart } from "./vedic_core.ts";
-import { askProSheet, routeAreas } from "./ask_pro.ts";
+import { askProAllowed, askProSheet, routeAreas } from "./ask_pro.ts";
 
 Deno.test("question routing en/te/hi", () => {
   assertEquals(routeAreas("Should I switch my job this year?", [1])[0], 10);
@@ -18,4 +18,11 @@ Deno.test("sheet: plain words, routed areas, no house numbers", () => {
   assertEquals(s.areas[0], 10);
   assert(s.text.includes("AREA CAREER") && s.text.includes("birth-chart promise") && s.text.includes("NOW:"));
   assert(!/\b(1st|2nd|3rd|[4-9]th|1[0-2]th) house\b/i.test(s.text));
+});
+
+Deno.test("pro allowlist: owner and Niharika only", () => {
+  assertEquals(askProAllowed("d03368e2-0e1a-4587-a540-0bc26c697893"), true);
+  assertEquals(askProAllowed("08762eaf-cfc3-49cd-b4b8-c0b81a87b1ca"), true);
+  assertEquals(askProAllowed("00000000-0000-0000-0000-000000000000"), false);
+  assertEquals(askProAllowed(null), false);
 });
