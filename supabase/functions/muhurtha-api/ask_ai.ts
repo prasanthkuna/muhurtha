@@ -9,16 +9,14 @@ import { type BioRow, natalChartFor } from "./engine.ts";
 import { GRAHA_KEYS, siderealLon } from "./grahas.ts";
 import { quickDayFacts } from "./panchanga.ts";
 import { costUsd } from "./openai_responses.ts";
-import { askProAllowed } from "./ask_pro.ts";
+import { featureOn } from "./features.ts";
 
 export const ASK_AI_VERSION = "askai2";
 const MODEL = "gpt-6-luna";
 
-/** ASK_AI switch: "off" disables it; anything else (default "owner") enables it for the owner allowlist only. */
+/** AI Ask: on for every user (t199u); kill switch ASK_AI=off falls back to the classic Ask. Child guard lives at the call site. */
 export function askAiEnabled(profileId: string): boolean {
-  const sw = (Deno.env.get("ASK_AI") ?? "owner").trim().toLowerCase();
-  if (sw === "off" || sw === "0" || sw === "false") return false;
-  return askProAllowed(profileId);
+  return !!profileId && featureOn("ASK_AI");
 }
 
 const DAY = 86400000;
@@ -486,7 +484,7 @@ const istDay = (t: number) => new Date(t + 5.5 * 3600000).toISOString().slice(0,
 export async function askAiPreview(admin: SupabaseClient, readingId: string, question: string, locale: string, history: { role: string; content: string }[], useCache: boolean) {
   const { data: r } = await admin.from("readings").select("profile_id, birth_input_id").eq("id", readingId).maybeSingle();
   const row = r as { profile_id: string; birth_input_id: string } | null;
-  if (!row || !askAiEnabled(row.profile_id)) return { ok: false, error: "not_allowlisted" };
+  if (!row || !askAiEnabled(row.profile_id)) return { ok: false, error: "ask_ai_off" };
   const { data: bi } = await admin.from("birth_inputs").select("*").eq("id", row.birth_input_id).maybeSingle();
   const { data: prof } = await admin.from("profiles").select("current_lat, current_lng, current_timezone").eq("id", row.profile_id).maybeSingle();
   if (!bi) return { ok: false, error: "no_birth_input" };

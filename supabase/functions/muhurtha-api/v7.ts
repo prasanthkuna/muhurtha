@@ -16,8 +16,9 @@ import {
 
 export const V7_VERSION = "v7.2";
 /** Owner-only rollout: profile ids allowed to get v7 content (and see the v7 screens). */
-export const V7_PROFILES = new Set(["d03368e2-0e1a-4587-a540-0bc26c697893", "08762eaf-cfc3-49cd-b4b8-c0b81a87b1ca"]);
-export const v7Allowed = (profileId: string | null | undefined) => !!profileId && V7_PROFILES.has(profileId);
+/** v7 writer gate: on for every user (t199u); kill switch V7=off (features.ts). */
+import { featureOn } from "./features.ts";
+export const v7Allowed = (profileId: string | null | undefined) => !!profileId && featureOn("V7");
 
 type Line = { text: string; basis: string[]; why?: string[] };
 export type Flag = { at: string; reason: string; hit?: string };
@@ -468,6 +469,8 @@ function lifeFlags(c: Cards, f: V2Facts, x: Record<string, unknown>, L: ReadingL
 
 /** Chapter sheet (t143u): a few easy paragraphs per detailed chapter, written in batches of ten. */
 export const SHEET_BATCH = 6;
+/** Number of sheet batches a reading needs (queue runs them one by one). */
+export const sheetBatchCount = (f: V2Facts) => Math.ceil(sheetChapters(f).length / SHEET_BATCH);
 const sheetChapters = (f: V2Facts) => ((f.chapters ?? []) as unknown as FChapter[]).filter((x) => x.kind !== "summary");
 function sheetUser(c: Cards, f: V2Facts, chs: FChapter[], life: V7["life"] | undefined, said: string) {
   return [
@@ -633,7 +636,7 @@ export async function writeV7(admin: SupabaseClient, readingId: string, opts: { 
   const { data } = await admin.from("readings").select("id, profile_id, locale, status, content, facts, updated_at").eq("id", readingId).maybeSingle();
   const r = data as { id: string; profile_id: string; locale: ReadingLocale; status: string; content: Record<string, unknown> | null; facts: V2Facts | null; updated_at: string } | null;
   if (!r || r.status !== "ready" || !r.content || !r.facts?.chart) return { ok: false, error: "not_ready_or_no_chart" };
-  if (!v7Allowed(r.profile_id)) return { ok: false, error: "not_allowlisted" };
+  if (!v7Allowed(r.profile_id)) return { ok: false, error: "v7_off" };
   if (r.facts.is_child) return { ok: false, error: "child_chart" };
   const L = r.locale, f = r.facts, c = buildCards(f);
   const sig = signatures(c, 6);

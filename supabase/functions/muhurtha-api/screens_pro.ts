@@ -1,5 +1,5 @@
 /**
- * MUH-16 screens pro1 (t184u): Today, Calendar and Bond on the shared Life-map engine. Owner-only (askProAllowed).
+ * MUH-16 screens pro1 (t184u): Today, Calendar and Bond on the shared Life-map engine. On for every user (features.ts SCREENS_PRO); never for a child chart.
  * Code applies every rule (natal promise per area, which areas the current main/sub-phase switches on, tara bala from the
  * birth star, chandra bala from the natal Moon, Moon's transit area) and ranks the top factors; luna only phrases in a friend
  * voice. Stored as new keys content.v7.today_pro / calendar_pro / bond_pro, so the current screens are untouched when absent.
@@ -13,7 +13,7 @@ import { call, type Ctx } from "./v7.ts";
 import { moonSiderealLongitudeDeg } from "./ephemeris.ts";
 import { starName } from "./engine_copy.ts";
 import { TARA_MEANING } from "./meanings.ts";
-import { askProAllowed } from "./ask_pro.ts";
+import { featureOn } from "./features.ts";
 
 export const SCREENS_PRO_VERSION = "pro1";
 const NAK = ["Ashwini", "Bharani", "Krittika", "Rohini", "Mrigashira", "Ardra", "Punarvasu", "Pushya", "Ashlesha", "Magha", "Purva Phalguni", "Uttara Phalguni", "Hasta", "Chitra", "Swati", "Vishakha", "Anuradha", "Jyeshtha", "Mula", "Purva Ashadha", "Uttara Ashadha", "Shravana", "Dhanishta", "Shatabhisha", "Purva Bhadrapada", "Uttara Bhadrapada", "Revati"];
@@ -105,9 +105,11 @@ function assemble(x: ReturnType<typeof buildScreensPro>, L: ReadingLocale, outs:
 type Row = { id: string; profile_id: string; locale: ReadingLocale; status: string; content: Record<string, unknown> | null; birth_input_id: string | null; updated_at: string };
 export async function writeScreensPro(admin: SupabaseClient, readingIds: string[], opts: { dryRun?: boolean; only?: "today" | "bond" } = {}) {
   const t0 = Date.now();
-  const { data } = await admin.from("readings").select("id, profile_id, locale, status, content, birth_input_id, updated_at").in("id", readingIds);
-  const rows = ((data ?? []) as Row[]).filter((r) => r.status === "ready" && r.content && r.birth_input_id && askProAllowed(r.profile_id));
-  if (!rows.length) return { ok: false, error: "not_allowlisted" };
+  if (!featureOn("SCREENS_PRO")) return { ok: false, error: "screens_pro_off" };
+  const { data } = await admin.from("readings").select("id, profile_id, locale, status, content, birth_input_id, updated_at, is_child:facts->is_child").in("id", readingIds);
+  const rows = ((data ?? []) as (Row & { is_child?: boolean | null })[]).filter((r) => r.status === "ready" && r.content && r.birth_input_id && r.is_child !== true);
+  if (!rows.length) return { ok: false, error: "not_ready_or_child" };
+  if (new Set(rows.map((r) => r.birth_input_id)).size !== 1) return { ok: false, error: "mixed_charts" };
   const c = await chartForReading(admin, rows[0].birth_input_id!);
   if (!c) return { ok: false, error: "no_birth_input" };
   const x = buildScreensPro(c, Date.now());

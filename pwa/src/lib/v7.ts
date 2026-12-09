@@ -1,6 +1,6 @@
-/** MUH-16 v7: chart-grounded screens (owner allowlist only; other users never get v7 content). */
-export const V7_USERS = new Set(["c8b27487-fd8e-4039-a4d1-d6a6764c401f", "20d5024d-c00c-4382-8d2c-c7d54e395a4d"]);
-export const v7User = (uid: string | null | undefined) => !!uid && V7_USERS.has(uid);
+import { featureOn } from "./features";
+/** MUH-16 v7: chart-grounded screens, on for every signed-in user (features.ts V7, t199u). Screens use v7 content only when the reading has it. */
+export const v7User = (uid: string | null | undefined) => !!uid && featureOn("V7");
 
 export type V7Line = { text: string; basis: string[]; why?: string[] };
 export type V7Force = { planet: string; name: string; icon: string; text: string; basis: string[]; topic_id: string; why?: string[] };
@@ -75,7 +75,7 @@ export const forceName = (lord: string, locale: string) => {
   return f ? (locale === "te" ? f.te : f.en) : "";
 };
 
-/** Owner-only Telugu tab names (no borrowed English): మీరు / జీవిత పటం / రోజులు / బంధం / ఈరోజు. */
+/** Telugu tab names (every user, features.ts V7) (no borrowed English): మీరు / జీవిత పటం / రోజులు / బంధం / ఈరోజు. */
 const NAV_TE: Record<string, string> = { "nav.decode": "మీరు", "nav.life": "జీవిత పటం", "nav.calendar": "రోజులు", "nav.bond": "బంధం", "nav.today": "ఈరోజు" };
 export function v7NavLabel(key: string, locale: string, uid: string | null | undefined, fallback: string): string {
   return v7User(uid) && locale === "te" && NAV_TE[key] ? NAV_TE[key] : fallback;

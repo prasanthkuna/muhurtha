@@ -1,5 +1,5 @@
 /**
- * MUH-16 Ask "pro" fact sheet (t184u). Allowlist only (ASK_PRO_PROFILES: owner + Niharika).
+ * MUH-16 Ask "pro" fact sheet (t184u). On for every user (features.ts ASK_PRO).
  * Same shared engine as the Life map (vedic_core + life_guide): the question is routed to life areas in code, and the
  * sheet carries each area's birth-chart promise, whether the current main/sub-phase switches it on and how, the next
  * windows across life, and the transits touching it. luna only phrases an answer from this sheet; nothing is filtered after.
@@ -8,10 +8,10 @@ import { buildChart, type Chart } from "./vedic_core.ts";
 import { buildGuide } from "./life_guide.ts";
 import { type BioRow, natalChartFor } from "./engine.ts";
 
+import { featureOn } from "./features.ts";
 export const ASK_PRO_VERSION = "askpro1";
-/** Owner and Niharika (owner-approved t197u, 2026-12-09). Gates the pro Today/Calendar/Bond screens, the classic pro Ask and AI Ask. */
-export const ASK_PRO_PROFILES = new Set(["d03368e2-0e1a-4587-a540-0bc26c697893", "08762eaf-cfc3-49cd-b4b8-c0b81a87b1ca"]);
-export const askProAllowed = (profileId: string | null | undefined) => !!profileId && ASK_PRO_PROFILES.has(profileId);
+/** Classic pro Ask sheet: on for every user (t199u); kill switch ASK_PRO=off (features.ts). Child guard lives at the call site. */
+export const askProAllowed = (profileId: string | null | undefined) => !!profileId && featureOn("ASK_PRO");
 
 /** Question -> life areas (houses), strongest match first. en / te / hi keywords. */
 const ROUTES: { h: number[]; re: RegExp }[] = [

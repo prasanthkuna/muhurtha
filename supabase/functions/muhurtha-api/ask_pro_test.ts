@@ -20,9 +20,7 @@ Deno.test("sheet: plain words, routed areas, no house numbers", () => {
   assert(!/\b(1st|2nd|3rd|[4-9]th|1[0-2]th) house\b/i.test(s.text));
 });
 
-Deno.test("pro allowlist: owner and Niharika only", () => {
-  assertEquals(askProAllowed("d03368e2-0e1a-4587-a540-0bc26c697893"), true);
-  assertEquals(askProAllowed("08762eaf-cfc3-49cd-b4b8-c0b81a87b1ca"), true);
-  assertEquals(askProAllowed("00000000-0000-0000-0000-000000000000"), false);
+Deno.test("pro sheet: on for every user, needs a profile", () => {
+  assertEquals(askProAllowed("00000000-0000-0000-0000-000000000000"), true);
   assertEquals(askProAllowed(null), false);
 });

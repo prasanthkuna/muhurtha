@@ -22,6 +22,8 @@ import { removeV7, writeV7, type V7Screen } from "./v7.ts";
 import { removeLifeGuide, writeLifeGuide } from "./life_guide.ts";
 import { askAiPreview } from "./ask_ai.ts";
 import { removeScreensPro, writeScreensPro } from "./screens_pro.ts";
+import { v7QueueTick } from "./v7_queue.ts";
+import { featureState } from "./features.ts";
 import { lunaProbe, primaryProvider, readingModel } from "./openai_responses.ts";
 import { maxAttempts, openAiAllowed } from "./llm_policy.ts";
 import { readingEffort } from "./reading_shards.ts";
@@ -327,7 +329,7 @@ async function serveRequest(req: Request): Promise<Response> {
     }
 
     if (body.action === "v7_generate" || body.action === "v7_remove") {
-      // MUH-16 v7: admin-only, owner allowlist enforced inside writeV7; dry_run returns the text unsaved.
+      // MUH-16 v7: admin-only, features.ts V7 gate inside writeV7; dry_run returns the text unsaved.
       const cronSecret = Deno.env.get("PUSH_CRON_SECRET") ?? "";
       const given = req.headers.get("x-push-cron-secret") ?? "";
       if (!(cronSecret && given === cronSecret) && !isServiceRoleRequest(req, serviceKey)) {
@@ -341,8 +343,29 @@ async function serveRequest(req: Request): Promise<Response> {
       return new Response(JSON.stringify(result), { headers: { ...cors, "Content-Type": "application/json" } });
     }
 
+    if (body.action === "v7_queue_tick") {
+      // MUH-19 new-user pipeline tick (pg_cron): one job at a time; V7_PIPELINE=off stops it.
+      const cronSecret = Deno.env.get("PUSH_CRON_SECRET") ?? "";
+      const given = req.headers.get("x-push-cron-secret") ?? "";
+      if (!(cronSecret && given === cronSecret) && !isServiceRoleRequest(req, serviceKey)) {
+        return new Response(JSON.stringify({ error: "forbidden" }), { status: 403, headers: { ...cors, "Content-Type": "application/json" } });
+      }
+      const adminSupabase = createClient(Deno.env.get("SUPABASE_URL") ?? "", serviceKey);
+      const result = await v7QueueTick(adminSupabase);
+      console.log("[v7_queue]", JSON.stringify(result).slice(0, 400));
+      return new Response(JSON.stringify(result), { headers: { ...cors, "Content-Type": "application/json" } });
+    }
+    if (body.action === "feature_flags") {
+      // MUH-19: admin read of the edge kill switches (no secrets, just on/off).
+      const cronSecret = Deno.env.get("PUSH_CRON_SECRET") ?? "";
+      const given = req.headers.get("x-push-cron-secret") ?? "";
+      if (!(cronSecret && given === cronSecret) && !isServiceRoleRequest(req, serviceKey)) {
+        return new Response(JSON.stringify({ error: "forbidden" }), { status: 403, headers: { ...cors, "Content-Type": "application/json" } });
+      }
+      return new Response(JSON.stringify({ ok: true, flags: featureState() }), { headers: { ...cors, "Content-Type": "application/json" } });
+    }
     if (body.action === "v7_screens_pro" || body.action === "v7_screens_pro_remove") {
-      // MUH-16 pro1 Today/Calendar/Bond: admin-only; owner allowlist inside (askProAllowed). New keys only.
+      // MUH-16 pro1 Today/Calendar/Bond: admin-only; on for every user (features.ts SCREENS_PRO), never a child chart. New keys only.
       const cronSecret = Deno.env.get("PUSH_CRON_SECRET") ?? "";
       const given = req.headers.get("x-push-cron-secret") ?? "";
       if (!(cronSecret && given === cronSecret) && !isServiceRoleRequest(req, serviceKey)) {

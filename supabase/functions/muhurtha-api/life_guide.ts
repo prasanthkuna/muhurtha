@@ -5,12 +5,13 @@
  *   -> buildRequests (gpt-6-luna writes titles, gists, chapter lines, stories, tips; raw, no post-filter)
  *   -> assemble (stored at content.v7.life.guide, version "guide4") -> app renders.
  * Telugu: the code-written fact lines are rendered into Telugu by one faithful-translation call; the
- * stories are written natively in Telugu. Owner allowlist only (v7Allowed). Rollback: v7_life_guide_remove.
+ * stories are written natively in Telugu. On for every user (features.ts LIFE_GUIDE); never for a child chart. Rollback: v7_life_guide_remove.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ReadingLocale } from "./reading_v2.ts";
 import { type BioRow, natalChartFor } from "./engine.ts";
-import { call, type Ctx, type Flag, v7Allowed } from "./v7.ts";
+import { call, type Ctx, type Flag } from "./v7.ts";
+import { featureOn } from "./features.ts";
 import { activation, AREA_PROMISE, areaPromises, buildChart, type Chart, DASHA_ORDER, doubleOn, eventHouses, link, type Md, NAK_EN, natFriend, nth, type P, type Seg, SIGN_EN, type TEvent, YR } from "./vedic_core.ts";
 
 export const GUIDE_VERSION = "guide5";
@@ -469,11 +470,12 @@ export async function chartForReading(admin: SupabaseClient, birthInputId: strin
 }
 export async function writeLifeGuide(admin: SupabaseClient, readingIds: string[], opts: { dryRun?: boolean; now?: string } = {}) {
   const t0 = Date.now();
-  const { data } = await admin.from("readings").select("id, profile_id, locale, status, content, birth_input_id, updated_at").in("id", readingIds);
-  const rows = ((data ?? []) as Row[]).filter((r) => r.status === "ready" && r.content && r.birth_input_id);
+  const { data } = await admin.from("readings").select("id, profile_id, locale, status, content, birth_input_id, updated_at, is_child:facts->is_child").in("id", readingIds);
+  const rows = ((data ?? []) as (Row & { is_child?: boolean | null })[]).filter((r) => r.status === "ready" && r.content && r.birth_input_id);
   if (!rows.length || rows.length !== readingIds.length) return { ok: false, error: "not_ready_or_missing" };
   if (new Set(rows.map((r) => r.profile_id)).size !== 1) return { ok: false, error: "mixed_profiles" };
-  if (!v7Allowed(rows[0].profile_id)) return { ok: false, error: "not_allowlisted" };
+  if (!featureOn("LIFE_GUIDE")) return { ok: false, error: "life_guide_off" };
+  if (rows.some((r) => r.is_child === true)) return { ok: false, error: "child_chart" };
   const nowMs = opts.now ? Date.parse(opts.now) : Date.now();
   const c = await chartForReading(admin, rows[0].birth_input_id!);
   if (!c) return { ok: false, error: "no_birth_input" };
