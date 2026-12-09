@@ -11,7 +11,7 @@ import { quickDayFacts } from "./panchanga.ts";
 import { costUsd } from "./openai_responses.ts";
 import { askProAllowed } from "./ask_pro.ts";
 
-export const ASK_AI_VERSION = "askai1";
+export const ASK_AI_VERSION = "askai2";
 const MODEL = "gpt-6-luna";
 
 /** ASK_AI switch: "off" disables it; anything else (default "owner") enables it for the owner allowlist only. */
@@ -288,11 +288,24 @@ const MONTHS: Record<string, string[]> = {
   te: ["జనవరి", "ఫిబ్రవరి", "మార్చి", "ఏప్రిల్", "మే", "జూన్", "జులై", "ఆగస్టు", "సెప్టెంబర్", "అక్టోబర్", "నవంబర్", "డిసెంబర్"],
   hi: ["जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"],
 };
-/** Leftover ISO dates in user text become "Aug 2036" / "27 Aug 2036" in the user's language. */
+/** Leftover ISO dates in user text become month and year ("Aug 2036", "ఆగస్టు 2036") in the user's language; never a full date. */
 export function humanDates(t: string, locale: string): string {
   const m = MONTHS[locale] ?? MONTHS.en;
-  return t.replace(/\b((?:19|20)\d\d)-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?\b/g, (_x, y: string, mo: string, d?: string) =>
-    `${d ? `${Number(d)} ` : ""}${m[Number(mo) - 1]} ${y}`);
+  return t.replace(/\b((?:19|20)\d\d)-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?\b/g, (_x, y: string, mo: string) => `${m[Number(mo) - 1]} ${y}`);
+}
+/** when rows carry month precision only (YYYY-MM), for every language. */
+export const monthOnly = (v: string) => (/^\d{4}-\d{2}/.test(v) ? v.slice(0, 7) : v);
+/** Labels never carry a semicolon. */
+export const noSemicolon = (t: string) => t.replace(/\s*[;；]\s*/g, ", ").replace(/,\s*$/, "").trim();
+
+/** Rough stance of a headline: "neg" when it says no / not now / not strong, else "pos". Used to keep TE/HI on the English verdict. */
+const NEG: Record<string, RegExp> = {
+  en: /\b(?:not|no|avoid|unlikely|weak|wait|hold off|delay|isn't|aren't|won't|don't|doesn't|cannot|can't)\b/i,
+  te: /కాదు|లేదు|వద్దు|కాకపోవచ్చు|ఆగండి|ఆగితే|వాయిదా|బలహీన|కష్టం/,
+  hi: /नहीं|न करें|मत|टालें|रुकें|कमज़ोर|कमजोर|मुश्किल/,
+};
+export function stanceOf(t: string, locale: string): "neg" | "pos" {
+  return (NEG[locale] ?? NEG.en).test(t) ? "neg" : "pos";
 }
 
 function clean(a: unknown, locale: string, months: Set<string>): { ans: AiAnswer; dropped: number } | null {
@@ -308,37 +321,51 @@ function clean(a: unknown, locale: string, months: Set<string>): { ans: AiAnswer
   if (!headline) return null;
   const why = (Array.isArray(o.why) ? o.why : []).slice(0, 2).map((w: any) => ({ planet: PLANETS.includes(String(w?.planet)) ? String(w.planet) : "none", text: fix(w?.text) })).filter((w) => w.text);
   let dropped = 0;
-  const when = (Array.isArray(o.when) ? o.when : []).slice(0, 3).map((w: any) => ({ from: String(w?.from ?? ""), to: String(w?.to ?? ""), label: fix(w?.label), good: Boolean(w?.good) }))
+  const when = (Array.isArray(o.when) ? o.when : []).slice(0, 3).map((w: any) => ({ from: String(w?.from ?? ""), to: String(w?.to ?? ""), label: noSemicolon(fix(w?.label)), good: Boolean(w?.good) }))
     .filter((w) => {
       // Dates must come from the engine data the model saw.
       const ok = /^\d{4}-\d{2}/.test(w.from) && months.has(w.from.slice(0, 7)) && (!w.to || !/^\d{4}-\d{2}/.test(w.to) || months.has(w.to.slice(0, 7)));
       if (!ok) dropped++;
       return ok;
-    });
+    }).map((w) => ({ ...w, from: monthOnly(w.from), to: monthOnly(w.to) }));
   return { ans: { kind: o.kind === "redirect" ? "redirect" : "answer", headline, why, when, tip: fix(o.tip), facts_used: Array.isArray(o.facts_used) ? o.facts_used.slice(0, 6).map(String) : [] }, dropped };
 }
 const monthsIn = (s: string) => new Set((s.match(/\b(?:19|20)\d\d-\d\d/g) ?? []));
 const allText = (a: AiAnswer) => [a.headline, a.tip, ...a.why.map((w) => w.text), ...a.when.map((w) => w.label)].join(" ");
 
 async function voicePass(key: string, locale: "te" | "hi", en: AiAnswer, usage: AiUsage, onHeadline: (h: string) => void, signal: AbortSignal): Promise<{ out: AiAnswer; retries: number }> {
+  const verdict = `FIXED VERDICT (do not change it): the English headline is "${en.headline}". Your headline must keep exactly this stance: if the English says something can happen or is good, never say it is not good or not strong; if the English says no or not now, keep that.\n`;
   let extra = "";
   const payload = { ...en, facts_used: [] };
-  for (let i = 0; i < 2; i++) {
+  const want = stanceOf(en.headline, "en");
+  let last: AiAnswer | null = null;
+  for (let i = 0; i < 3; i++) {
     const tap = new HeadlineTap(i === 0 ? onHeadline : () => {});
     const raw = await callStream(key, {
       model: MODEL, store: false, reasoning: { effort: "none" }, max_output_tokens: 1600, prompt_cache_key: `askai-voice-${locale}`,
-      input: [{ role: "system", content: locale === "te" ? VOICE_TE : VOICE_HI }, { role: "user", content: extra + JSON.stringify(payload) }],
+      input: [{ role: "system", content: locale === "te" ? VOICE_TE : VOICE_HI }, { role: "user", content: verdict + extra + JSON.stringify(payload) }],
       text: { format: { type: "json_schema", name: "ask_answer", strict: true, schema: SCHEMA }, verbosity: "low" },
     }, (t) => tap.push(t), signal);
     addUsage(usage, raw);
     const c = clean(firstJson(textOf(raw)), locale, new Set([...en.when.flatMap((w) => [w.from.slice(0, 7), w.to.slice(0, 7)])]));
     if (c) {
       const out: AiAnswer = { ...c.ans, kind: en.kind, when: c.ans.when.length === en.when.length ? c.ans.when.map((w, k) => ({ ...w, from: en.when[k].from, to: en.when[k].to, good: en.when[k].good })) : en.when.map((w) => ({ ...w })), facts_used: en.facts_used };
-      if (!FOREIGN[locale].test(allText(out))) return { out, retries: i };
+      if (!FOREIGN[locale].test(allText(out))) {
+        if (stanceOf(out.headline, locale) === want) return { out, retries: i };
+        last = out;
+        extra = `Your previous headline changed the verdict of the English answer. Keep the English stance exactly ("${en.headline}").\n`;
+        continue;
+      }
     }
     extra = locale === "te"
       ? "Your previous attempt was not valid Telugu JSON or slipped into another script. Write every word in Telugu script only.\n"
       : "Your previous attempt was not valid Hindi JSON or slipped into another script. Write every word in Devanagari only.\n";
+  }
+  if (last) {
+    // Stance still off after retries: use a plain one-line translation of the English headline when it keeps the stance.
+    const h = await quickHeadline(key, locale, en.headline, usage, signal).catch(() => null);
+    if (h && stanceOf(h, locale) === want) return { out: { ...last, headline: h }, retries: 3 };
+    return { out: last, retries: 3 };
   }
   throw new Error("voice_script_failed");
 }

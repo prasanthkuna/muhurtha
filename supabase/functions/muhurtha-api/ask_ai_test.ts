@@ -1,6 +1,6 @@
 import { assertEquals } from "jsr:@std/assert@1";
 import { vargaSign } from "./vedic_core.ts";
-import { HeadlineTap, humanDates, saturnEventsAhead, normalizeAskQuestion, safetyOf } from "./ask_ai.ts";
+import { HeadlineTap, humanDates, monthOnly, noSemicolon, stanceOf, saturnEventsAhead, normalizeAskQuestion, safetyOf } from "./ask_ai.ts";
 
 // Parashari varga checks (sign index 0 = Aries).
 Deno.test("D2 hora: odd sign Leo then Cancer, even sign the reverse", () => {
@@ -45,7 +45,7 @@ Deno.test("headline tap and normalisation", () => {
   assertEquals(normalizeAskQuestion("  When will I MARRY?? "), "when will i marry");
 });
 Deno.test("ISO dates in user text become words", () => {
-  assertEquals(humanDates("Sade Sati begins on 2036-08-27 and runs into 2044-03.", "en"), "Sade Sati begins on 27 Aug 2036 and runs into Mar 2044.");
+  assertEquals(humanDates("Sade Sati begins on 2036-08-27 and runs into 2044-03.", "en"), "Sade Sati begins on Aug 2036 and runs into Mar 2044.");
   assertEquals(humanDates("2036-08 నుంచి", "te"), "ఆగస్టు 2036 నుంచి");
   assertEquals(humanDates("2027-10 से", "hi"), "अक्टूबर 2027 से");
 });
@@ -60,4 +60,23 @@ Deno.test("Saturn events 30 years ahead, running ones kept, others dropped", () 
     ev("ardhashtama", "Saturn", Date.UTC(2010, 0, 1), Date.UTC(2012, 0, 1)),
   ], now, 30);
   assertEquals(out.map((o) => [o.event, o.from, o.running_now]), [["ashtama", "2025-01-01", true], ["sade_sati", "2036-08-27", false]]);
+});
+
+Deno.test("ask ai: month and year only, every language", () => {
+  assertEquals(humanDates("2027-06-03 నుంచి", "te"), "జూన్ 2027 నుంచి");
+  assertEquals(humanDates("2027-06-03 से", "hi"), "जून 2027 से");
+  assertEquals(monthOnly("2027-06-03"), "2027-06");
+  assertEquals(monthOnly("2027-06"), "2027-06");
+  assertEquals(monthOnly(""), "");
+});
+Deno.test("ask ai: labels drop the semicolon", () => {
+  assertEquals(noSemicolon("జాగ్రత్తగా కదలండి; అష్టమ శని మళ్లీ మొదలు"), "జాగ్రత్తగా కదలండి, అష్టమ శని మళ్లీ మొదలు");
+  assertEquals(noSemicolon("Review terms；carefully"), "Review terms, carefully");
+});
+Deno.test("ask ai: stance check catches a flipped Telugu verdict", () => {
+  assertEquals(stanceOf("2027 can bring a career shift, especially around midyear.", "en"), "pos");
+  assertEquals(stanceOf("Next year is not a strong year to change jobs.", "en"), "neg");
+  assertEquals(stanceOf("ఉద్యోగం మార్చుకోవడానికి 2027 మీకు అంత బలమైన సంవత్సరం కాదు.", "te"), "neg");
+  assertEquals(stanceOf("2027 మధ్యలో ఉద్యోగ మార్పు రావొచ్చు.", "te"), "pos");
+  assertEquals(stanceOf("2027 में नौकरी बदलना ठीक नहीं है।", "hi"), "neg");
 });
