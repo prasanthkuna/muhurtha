@@ -297,7 +297,12 @@ function planetSheet(c: Chart, p: P) {
   const edge = x.edge ? ` It sits right at the ${x.edge === "end" ? "end" : "start"} of the sign (within one degree), so some astrologers read it in the ${x.edge === "end" ? "next" : "previous"} sign.` : "";
   const job = p === "Rahu" || p === "Ketu"
     ? `It works from ${AREA[x.house - 1]} and carries out the jobs of ${PN(x.dispositor)} (${areaList(c.planets[x.dispositor].rules)}).`
-    : `For ${SIGN_EN[c.lagna]} rising, ${PN(p)} rules ${areaList(x.rules)}, and works from ${AREA[x.house - 1]}.`;
+    : x.rules.includes(x.house)
+      // never name the same area twice ("rules courage…, and works from courage…")
+      ? (x.rules.length > 1
+        ? `For ${SIGN_EN[c.lagna]} rising, ${PN(p)} rules ${areaList(x.rules.filter((h) => h !== x.house))}, and works from ${AREA[x.house - 1]}, an area it also rules.`
+        : `For ${SIGN_EN[c.lagna]} rising, ${PN(p)} rules ${AREA[x.house - 1]}, and works from that same area.`)
+      : `For ${SIGN_EN[c.lagna]} rising, ${PN(p)} rules ${areaList(x.rules)}, and works from ${AREA[x.house - 1]}.`;
   rows.push({ k: "Comfort", v: `${PNc(p)} sits in ${SIGN_EN[x.sign]}. ${DIG_LINE(p, c)}${edge}` });
   rows.push({ k: "Star", v: `It is in the star (nakshatra) ${NAK_EN[x.nak]}, ruled by ${PN(x.nakLord)}, so ${PN(x.nakLord)}'s periods also switch on its results.` });
   const d9 = x.vargottama ? "It holds the same sign in the navamsa (D9, the inner-strength chart), called vargottama, which makes it dependable." : x.d9Dig === "exalted" ? "It is exalted in the navamsa (D9, the inner-strength chart), so its deeper strength is high." : x.d9Dig === "debilitated" ? "It is weak in the navamsa (D9, the inner-strength chart), so its deeper strength needs care." : x.d9Dig === "own" ? "It is in its own sign in the navamsa (D9, the inner-strength chart), which adds steady strength." : "";

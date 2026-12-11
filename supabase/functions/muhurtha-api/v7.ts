@@ -463,7 +463,7 @@ function lifeFlags(c: Cards, f: V2Facts, x: Record<string, unknown>, L: ReadingL
     const w = (got.find((g) => g.chapter_id === ids[0])?.text ?? "").split(/\s+/).find((z) => z.startsWith(st)) ?? st;
     out.push({ at: ids.map((i) => `chapter.${i}`).join("+"), reason: "repeat_heavy", hit: w });
   }
-  ((x.moves ?? []) as { topic_id: string; text: string; basis: string[] }[]).forEach((m, i) => { checkLine(out, `move.${i}`, m.text, L, 24); if (!basisOk(c, m.basis)) out.push({ at: `move.${i}`, reason: "basis" }); });
+  ((x.moves ?? []) as { topic_id: string; text: string; basis: string[] }[]).forEach((m, i) => { checkLine(out, `move.${i}`, m.text, L, 24); if (!basisOk(c, m.basis)) out.push({ at: `move.${i}`, reason: "basis" }); const th = TOPICS.find((t) => t.id === m.topic_id)?.house; const hs = (m.basis ?? []).filter((b) => /^h\d+$/.test(b)).map((b) => Number(b.slice(1))); if (th && hs.length && !hs.includes(th)) out.push({ at: `move.${i}`, reason: "basis_topic" }); });
   return out;
 }
 

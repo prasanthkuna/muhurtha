@@ -55,3 +55,8 @@ Deno.test("telugu validator flags a tip that opens with a verb and a comma", asy
   assertEquals(badTelugu("రాయండి, మీ దీర్ఘకాలపు లక్ష్యాలు ఏవో స్పష్టంగా.").includes("verbfirst"), true);
   assertEquals(badTelugu("మీ దీర్ఘకాలపు లక్ష్యాలు ఏవో స్పష్టంగా రాసుకోండి.").length, 0);
 });
+
+Deno.test("telugu validator flags the loanword మూడ్", async () => {
+  const { badTelugu } = await import("./v7_repair.ts");
+  assertEquals(badTelugu("మూడ్ మారినప్పుడు నిర్ణయం తీసుకోకండి.").includes("loan"), true);
+});
