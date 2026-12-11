@@ -72,7 +72,7 @@ export async function v7QueueTick(admin: SupabaseClient, opts: { youngMs?: numbe
     }
     i++;
     await admin.from("v7_jobs").update({ steps, step: i, attempts: 1, cost_usd: cost, ms, log, updated_at: new Date().toISOString() }).eq("reading_id", job.reading_id);
-  } while (i < steps.length && Date.now() - t0 < (opts.youngMs ?? 15_000));
+  } while (i < steps.length && Date.now() - t0 < (opts.youngMs ?? 90_000));
   if (i >= steps.length) return await finish(admin, job, { status: "done", steps, step: i, cost_usd: cost, ms, log, last_error: null, finished_at: new Date().toISOString() });
   return await finish(admin, job, { status: "queued", steps, step: i, attempts: 0, cost_usd: cost, ms, log, not_before: new Date().toISOString() });
 }
