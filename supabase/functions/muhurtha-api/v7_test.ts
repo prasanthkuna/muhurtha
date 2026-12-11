@@ -73,3 +73,14 @@ Deno.test("v7.1 readability helpers", async () => {
   assert(fkGrade("You keep going when others stop. That quiet push is your gift.") < 6);
   assert(fkGrade("Your extraordinarily methodical temperament consistently prioritises comprehensive organisational responsibilities.") > 12);
 });
+
+Deno.test("v7 why line never says an area is tied to itself", () => {
+  const c = buildCards(FIX);
+  c.houses[2] = { ...c.houses[2], lord_house: 3 };
+  for (const L of ["en", "te", "hi"] as const) {
+    const w = whyLine("h3", c, L) ?? "";
+    const quoted = w.match(/["“][^"”]+["”]/g) ?? [];
+    assertEquals(quoted.length, 1, `${L}: ${w}`);
+    assert(!/tied to|ముడిపడి/.test(w), `${L}: ${w}`);
+  }
+});

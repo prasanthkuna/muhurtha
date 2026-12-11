@@ -177,6 +177,12 @@ export function whyLine(id: string, c: Cards, L: ReadingLocale): string | null {
   if ((m = id.match(/^h(\d+)$/))) {
     const h = c.houses[Number(m[1]) - 1];
     if (!h?.lord_house) return null;
+    if (h.lord_house === h.house) {
+      // The ruler sits in its own area: never say the area is "tied to" itself.
+      if (L === "te") return `మీ ${q(area(h.house, L), L)} భాగాన్ని నడిపే గ్రహం అక్కడే ఉంది. అందుకే ఈ విషయాలు మీ జీవితంలో బాగా ముందుకు వస్తాయి.`;
+      if (L === "hi") return `आपके ${q(area(h.house, L), L)} को चलाने वाला ग्रह वहीं बैठा है।`;
+      return `The planet that rules your ${q(area(h.house, L), L)} area sits right inside it. That is why this area stays strongly in focus.`;
+    }
     if (L === "te") return `మీ ${q(area(h.house, L), L)} విషయాలు ${q(area(h.lord_house, L), L)} భాగంతో ముడిపడి ఉన్నాయి. ఒకటి కదిలితే రెండోది కూడా కదులుతుంది.`;
     if (L === "hi") return `आपके ${q(area(h.house, L), L)} की बातें ${q(area(h.lord_house, L), L)} से जुड़ी हैं।`;
     return `Your ${q(area(h.house, L), L)} side is tied to your ${q(area(h.lord_house, L), L)} area. When one moves, the other usually moves too.`;

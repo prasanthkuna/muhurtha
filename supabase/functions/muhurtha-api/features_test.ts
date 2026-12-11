@@ -49,3 +49,9 @@ Deno.test("ask ai: Telugu interview word is replaced; English cache key ignores 
   assertEquals(a, b);
   assertEquals(a === c, false);
 });
+
+Deno.test("telugu validator flags a tip that opens with a verb and a comma", async () => {
+  const { badTelugu } = await import("./v7_repair.ts");
+  assertEquals(badTelugu("రాయండి, మీ దీర్ఘకాలపు లక్ష్యాలు ఏవో స్పష్టంగా.").includes("verbfirst"), true);
+  assertEquals(badTelugu("మీ దీర్ఘకాలపు లక్ష్యాలు ఏవో స్పష్టంగా రాసుకోండి.").length, 0);
+});

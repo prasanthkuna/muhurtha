@@ -30,6 +30,8 @@ export function badTelugu(s: string): string[] {
   if (JOINER_RX.test(s)) r.push("joiner");
   if (LATIN_WORD.test(s)) r.push("latin");
   if (/।/.test(s)) r.push("danda");
+  // a tip that opens with a verb and a comma ("రాయండి, మీ లక్ష్యాలు…") is English word order; Telugu tips end with the verb
+  if (/^[\u0C00-\u0C7F]+ండి,\s/.test(s.trim())) r.push("verbfirst");
   return r;
 }
 const sentenceCount = (t: string) => t.trim().split(/(?<=[.!?])\s+/).filter(Boolean).length;
