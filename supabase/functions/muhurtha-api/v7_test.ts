@@ -55,8 +55,13 @@ Deno.test("v7 why lines never name a planet, sign or house number", () => {
     assert(!/\b(Sun|Moon|Mars|Mercury|Jupiter|Venus|Saturn|Rahu|Ketu|Capricorn|Libra|Virgo|house)\b/.test(w), `${id} ${L}: ${w}`);
     assert(!/[0-9]/.test(w), `${id} ${L}: ${w}`);
   }
-  assertEquals(whyLine("p:sun", c, "te"), "ఇది మీ ఆత్మగౌరవం నుంచి వస్తుంది. “ఉద్యోగం, మంచి పేరు” విషయాల్లో ఇది మొదట బలహీనంగా ఉంటుంది, కష్టపడితే పెరుగుతుంది.");
-  assertEquals(whyLine("p:sun", c, "en"), 'This comes from your self-respect. You see it most in your "Career & reputation" area, where it starts weak but grows with effort.');
+  for (const L of ["en", "te"] as const) for (const id of c.ids) {
+    const w = whyLine(id, c, L, "a") ?? "";
+    assert(!/[;"“”]|మూడ్/.test(w), `${id} ${L}: ${w}`);
+  }
+  // Same fact, different cards: wording varies.
+  const set = new Set(["a", "b", "c", "d", "e", "f"].map((s) => whyLine("p:sun", c, "en", s)));
+  assert(set.size > 1);
 });
 Deno.test("v7 lucky comes from the chart (rising ruler + ally)", () => {
   const l = luckyFromChart(buildCards(FIX), "en");
@@ -80,7 +85,7 @@ Deno.test("v7 why line never says an area is tied to itself", () => {
   for (const L of ["en", "te", "hi"] as const) {
     const w = whyLine("h3", c, L) ?? "";
     const quoted = w.match(/["“][^"”]+["”]/g) ?? [];
-    assertEquals(quoted.length, 1, `${L}: ${w}`);
+    assertEquals(quoted.length, L === "hi" ? 1 : 0, `${L}: ${w}`);
     assert(!/tied to|ముడిపడి/.test(w), `${L}: ${w}`);
   }
 });

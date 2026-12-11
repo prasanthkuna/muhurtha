@@ -364,15 +364,15 @@ function scanYogas(pl: Record<P, PlanetFacts>, lords: Record<number, P>, lag: nu
 // areas it rules / occupies / aspects / signifies, and transits only sharpen or soften an area that is already on.
 // Code does every rule lookup and writes plain meanings; the writer only phrases and connects them.
 import { DIGNITY_HINT, PLANET_HOUSE_HINT, YOGA_HINT } from "./v7_meanings.ts";
+import { PROMISE } from "./guide_text.ts";
 
 /** Natural significators (karakatva) per house. */
 export const KARAKA_HOUSES: Record<number, P[]> = { 1: ["Sun"], 2: ["Jupiter"], 3: ["Mars"], 4: ["Moon", "Venus"], 5: ["Jupiter"], 6: ["Mars", "Saturn"], 7: ["Venus"], 8: ["Saturn"], 9: ["Jupiter", "Sun"], 10: ["Sun", "Mercury", "Saturn"], 11: ["Jupiter"], 12: ["Saturn", "Ketu"] };
 const UPACHAYA = [3, 6, 10, 11];
 /** Plain promise sentence per house (index = house - 1) for strong / mixed / weak. */
+/** Birth-chart promise per area: two plain sentences (English master; Telugu twin in guide_text.ts PROMISE). */
 export const AREA_PROMISE: Record<"strong" | "mixed" | "weak", string[]> = {
-  strong: ["you carry yourself with a natural steadiness and bounce back well", "money builds and tends to stay; people at home listen to you", "you act on ideas without waiting; your courage grows each time you try", "home is a real anchor; comfort and property come your way", "learning, ideas and creative work come naturally", "you beat problems by facing them; work and routines reward you", "partnerships tend to back you; agreements hold", "you recover well from shocks; joint money can grow", "good guidance finds you; faith and long plans pay off", "work brings visible respect; what you build gets noticed", "gains arrive through people; wishes have a way of coming true", "rest and distance restore you; spending goes to things that matter"],
-  mixed: ["confidence comes in waves; some days you lead, some days you hold back", "money comes in and goes out; savings need a habit", "courage shows when it has to; siblings are a mix of help and friction", "home life has both comfort and pressure", "ideas come, but finishing them needs structure", "work is steady but asks for routine and care of health", "partnerships give and ask in equal measure", "change arrives in bursts; shared money needs clear terms", "luck comes through steady trying and the right mentor", "career moves in steps, with stretches of waiting", "gains depend on the circle you keep", "spending and rest need a balance"],
-  weak: ["confidence is built slowly and by practice", "money needs a firm plan before it settles", "starting things takes a push; you find your nerve over time", "peace at home needs conscious work", "study and creative work ask for patience and a method", "daily problems and health need regular attention", "partnerships need patience and clear words", "sudden turns are better met with a buffer", "beliefs get tested before they settle", "recognition at work comes late and through persistence", "gains come slowly; choose the circle with care", "spending leaks easily; rest has to be protected"],
+  strong: PROMISE.strong.map((x) => x.en), mixed: PROMISE.mixed.map((x) => x.en), weak: PROMISE.weak.map((x) => x.en),
 };
 /** Plain nouns per house for "this area is tied to that area" (ruler placement). */
 export const AREA_NOUN = ["how you carry yourself", "family and savings", "courage, siblings and your own initiative", "home and inner peace", "learning, children and creative ideas", "daily work, routines and health", "partnerships", "sudden change and shared money", "teachers, faith and luck", "work and reputation", "income and friendships", "rest, spending and far places"];
@@ -416,9 +416,10 @@ export function areaPromises(c: Chart): AreaPromise[] {
     const strength = s >= 2 ? "strong" : s <= -1 ? "weak" : "mixed";
     // plain meanings, strongest first: promise sentence, occupant habits, ruler placement, yoga hints
     const seeds = [AREA_PROMISE[strength][h - 1]];
-    for (const x of occ.sort((a, b) => digVal(b) - digVal(a))) { const t = PLANET_HOUSE_HINT[x.p]?.[h - 1]; if (t) seeds.push(`${x.p} here: ${t}` + (DIGNITY_HINT[x.dignity] ? ` (${DIGNITY_HINT[x.dignity].replace(/^This force is /, "").replace(/\.$/, "")})` : "")); }
-    if (lx.house !== h) seeds.push(`${AREA_NOUN[h - 1]} often shows up through ${AREA_NOUN[lx.house - 1]}`);
-    for (const y of c.yogas) if (y.houses.includes(h)) { const t = YOGA_HINT[y.key.split(":")[0]] ?? YOGA_HINT[(y.name || "").toLowerCase()]; if (t) seeds.push(t); }
+    // Plain behaviour hints only: no planet names, semicolons or brackets (they leaked into the writer's lines).
+    for (const x of occ.sort((a, b) => digVal(b) - digVal(a))) { const t = PLANET_HOUSE_HINT[x.p]?.[h - 1]; if (t) { const d = (DIGNITY_HINT[x.dignity] ?? "").replace(/^This force is /, "").replace(/:.*$/, "").replace(/\.$/, "").replace(/ here$/, ""); seeds.push(`${t.replace(/\s*;\s*/g, ", ").replace(/\s*=\s*/g, " means ")}${d ? `, and this side of you is ${d}` : ""}`); } }
+    if (lx.house !== h) seeds.push(`${AREA_NOUN[h - 1]} often shows up through ${AREA_NOUN[lx.house - 1]}`.replace(/^./, (m) => m.toUpperCase()));
+    for (const y of c.yogas) if (y.houses.includes(h)) { const t = YOGA_HINT[y.key.split(":")[0]] ?? YOGA_HINT[(y.name || "").toLowerCase()]; if (t) seeds.push(t.replace(/\s*:\s*/g, ", ")); }
     out.push({ h, score: Math.round(s * 4) / 4, strength, why: [...new Set(why)], seeds: [...new Set(seeds)].slice(0, 4), carriers: [L, ...occ.map((x) => x.p)].filter((v, i, a) => a.indexOf(v) === i) });
   }
   return out;

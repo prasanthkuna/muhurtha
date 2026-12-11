@@ -4,7 +4,9 @@
 // gpt-6-luna only. Never logs keys or birth details.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildChart, type Chart, dignity, NAK_EN, nth, type P, SIGN_EN, type Varga, vargaSign } from "./vedic_core.ts";
-import { buildGuide, TE_RULES, TE_TAIL } from "./life_guide.ts";
+import { buildGuide } from "./life_guide.ts";
+import { LANG, TE_TAIL } from "./plain_voice.ts";
+const TE_RULES = LANG.te;
 import { type BioRow, natalChartFor } from "./engine.ts";
 import { GRAHA_KEYS, siderealLon } from "./grahas.ts";
 import { quickDayFacts } from "./panchanga.ts";

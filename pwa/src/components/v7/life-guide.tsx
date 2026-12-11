@@ -15,38 +15,41 @@ import { useV7Label, v7Tile } from "./why";
 type L = "en" | "te" | "hi";
 const COPY: Record<"en" | "te", Record<string, string>> = {
   en: {
-    eyebrow: "Your life map", title: "Your life, phase by phase", how: "How to read this",
-    howText: "Each main phase (Mahadasha) is a run of years led by one planet. Inside it, sub-phases (Antardasha) led by other planets add their own colour for months to a few years.",
-    chart: "Rising sign (Lagna): {l} · Moon sign: {m} · Birth star: {s}", ak: "Soul planet (Atmakaraka): {p}",
-    timeline: "Your main phases", now: "Now", nowCard: "Where you are now", left: "about {n} months left in this sub-phase",
-    planets: "Your planets", planetsHint: "Tap a planet to see its role in your chart", job: "Its job in your chart", nature: "For your chart",
-    yogas: "Special combinations (yogas)", career: "Career chart (D10)", md: "Main phase", ad: "sub-phase", slices: "Smaller slices now (Pratyantar)",
+    eyebrow: "Your life map", title: "Your life, stretch by stretch", how: "How to read this",
+    howText: "Your life moves in long periods of several years. Each period has a main mood. Inside it, shorter stretches of a few months to a few years add their own flavour. Tap any card to open it.",
+    chart: "Rising sign: {l} · Moon sign: {m} · Birth star: {s}", ak: "Planet closest to your heart: {p}",
+    timeline: "Your long periods", now: "Now", nowCard: "Where you are now", left: "about {n} months left in this stretch",
+    planets: "Your planets", planetsHint: "Tap a planet to see what it does for you", job: "What it does for you", nature: "How it treats you",
+    yogas: "Your special strengths", career: "Your work style", md: "period", ad: "stretch", slices: "The next few weeks and months",
     early: "Early years", earlyHint: "Ages {a} · tap to open", past: "Past", future: "Ahead", ages: "Ages {a}",
-    opening: "Opening", turning: "Turning point", ending: "Ending", subs: "Sub-phases (Antardasha)", along: "How it works with {p}",
-    sky: "Sky event", tip: "Tip", suggest: "A gentle suggestion", support: "Flows well", mixed: "Mixed", cost: "Takes effort", weak: "",
-    areas: "Life areas", areasHint: "Tap an area to see when your life switches it on, well or hard", inChart: "In your birth chart", earlier: "Show earlier years", later: "Show later years", none: "No strong window ahead",
-    "s.strong": "Strong", "s.mixed": "Mixed", "s.weak": "Needs care", "o.comes easily": "Goes well", "o.mixed": "Mixed", "o.needs work": "Needs care", switches: "Switches on",
+    opening: "Start", turning: "Turning point", ending: "End", subs: "Shorter stretches", along: "How it fits this period",
+    sky: "Big moment", tip: "Try this", suggest: "One thing to do now", support: "Goes well", mixed: "Mixed", cost: "Takes effort", weak: "",
+    areas: "Parts of your life", areasHint: "Tap one to see when it gets busy, in a good way or a hard way", inChart: "From birth", earlier: "Show earlier years", later: "Show later years", none: "No big stretch ahead",
+    "s.strong": "Strong", "s.mixed": "Mixed", "s.weak": "Needs care", "o.comes easily": "Goes well", "o.mixed": "Mixed", "o.needs work": "Needs care", switches: "Busy now",
   },
   te: {
-    eyebrow: "మీ జీవిత పటం", title: "దశల వారీగా మీ జీవితం", how: "ఇది ఎలా చదవాలి",
-    howText: "ప్రతి మహాదశ ఒక గ్రహం నడిపే కొన్నేళ్ల కాలం. దాని లోపల ఇతర గ్రహాల అంతర్దశలు కొన్ని నెలల నుంచి కొన్నేళ్ల వరకు తమ రంగును కలుపుతాయి.",
-    chart: "లగ్నం: {l} · చంద్ర రాశి: {m} · జన్మ నక్షత్రం: {s}", ak: "ఆత్మకారకుడు: {p}",
-    timeline: "మీ మహాదశలు", now: "ఇప్పుడు", nowCard: "మీరు ఇప్పుడు ఇక్కడ", left: "ఈ అంతర్దశలో ఇంకా సుమారు {n} నెలలు",
-    planets: "మీ గ్రహాలు", planetsHint: "మీ జాతకంలో దాని పాత్ర చూడటానికి గ్రహాన్ని నొక్కండి", job: "మీ జాతకంలో దీని పని", nature: "మీ జాతకానికి",
-    yogas: "ప్రత్యేక యోగాలు", career: "ఉద్యోగ చక్రం (దశాంశ)", md: "మహాదశ", ad: "అంతర్దశ", slices: "ఇప్పటి చిన్న దశలు (ప్రత్యంతర)",
+    eyebrow: "మీ జీవిత పటం", title: "కాలం వారీగా మీ జీవితం", how: "ఇది ఎలా చదవాలి",
+    howText: "మీ జీవితం కొన్నేళ్ల పెద్ద కాలాలుగా నడుస్తుంది. ప్రతి కాలానికి ఒక ముఖ్యమైన రంగు ఉంటుంది. దాని లోపల కొన్ని నెలల నుంచి కొన్నేళ్ల చిన్న భాగాలు తమ రుచిని కలుపుతాయి. ఏ కార్డునైనా నొక్కి తెరవండి.",
+    chart: "ఉదయ రాశి: {l} · చంద్ర రాశి: {m} · జన్మ నక్షత్రం: {s}", ak: "మనసుకు దగ్గరి గ్రహం: {p}",
+    timeline: "మీ పెద్ద కాలాలు", now: "ఇప్పుడు", nowCard: "మీరు ఇప్పుడు ఇక్కడ ఉన్నారు", left: "ఈ భాగంలో ఇంకా సుమారు {n} నెలలు",
+    planets: "మీ గ్రహాలు", planetsHint: "మీకు ఏం చేస్తుందో చూడటానికి గ్రహాన్ని నొక్కండి", job: "మీకు ఇది ఏం చేస్తుంది", nature: "మీతో ఇది ఎలా ఉంటుంది",
+    yogas: "మీ ప్రత్యేక బలాలు", career: "మీ పని తీరు", md: "కాలం", ad: "భాగం", slices: "రాబోయే కొన్ని వారాలు, నెలలు",
     early: "చిన్ననాటి సంవత్సరాలు", earlyHint: "వయసు {a} · తెరవడానికి నొక్కండి", past: "గతం", future: "ముందు", ages: "వయసు {a}",
-    opening: "మొదలు", turning: "మలుపు", ending: "ముగింపు", subs: "అంతర్దశలు", along: "{p}తో ఎలా కలుస్తుంది",
-    sky: "గ్రహ సంచారం", tip: "సూచన", suggest: "చిన్న సూచన", support: "కలిసొస్తుంది", mixed: "మిశ్రమం", cost: "కష్టం అడుగుతుంది", weak: "",
-    areas: "జీవిత రంగాలు", areasHint: "ఏ రంగం ఎప్పుడు బాగా లేదా కష్టంగా నడుస్తుందో చూడటానికి నొక్కండి", inChart: "మీ జాతకంలో", earlier: "ముందటి సంవత్సరాలు చూపించండి", later: "తర్వాతి సంవత్సరాలు చూపించండి", none: "ముందు పెద్ద కాలం లేదు",
-    "s.strong": "బలంగా ఉంది", "s.mixed": "మిశ్రమం", "s.weak": "జాగ్రత్త కావాలి", "o.comes easily": "బాగా కలిసొస్తుంది", "o.mixed": "మిశ్రమం", "o.needs work": "జాగ్రత్త కావాలి", switches: "ఈ కాలంలో నడిచే రంగాలు",
+    opening: "మొదలు", turning: "మలుపు", ending: "ముగింపు", subs: "చిన్న భాగాలు", along: "ఈ కాలంతో ఎలా కలుస్తుంది",
+    sky: "పెద్ద సందర్భం", tip: "ఇలా చేయండి", suggest: "ఇప్పుడు చేయాల్సిన ఒక పని", support: "కలిసొస్తుంది", mixed: "మిశ్రమం", cost: "కష్టం అడుగుతుంది", weak: "",
+    areas: "మీ జీవితంలోని భాగాలు", areasHint: "ఏది ఎప్పుడు బాగా లేదా కష్టంగా నడుస్తుందో చూడటానికి నొక్కండి", inChart: "పుట్టుకతో", earlier: "ముందటి సంవత్సరాలు చూపించండి", later: "తర్వాతి సంవత్సరాలు చూపించండి", none: "ముందు పెద్ద కాలం లేదు",
+    "s.strong": "బలంగా ఉంది", "s.mixed": "మిశ్రమం", "s.weak": "జాగ్రత్త కావాలి", "o.comes easily": "బాగా కలిసొస్తుంది", "o.mixed": "మిశ్రమం", "o.needs work": "జాగ్రత్త కావాలి", switches: "ఇప్పుడు నడుస్తున్నవి",
   },
 };
 const SIGN_TE: Record<string, string> = { Aries: "మేషం", Taurus: "వృషభం", Gemini: "మిథునం", Cancer: "కర్కాటకం", Leo: "సింహం", Virgo: "కన్య", Libra: "తుల", Scorpio: "వృశ్చికం", Sagittarius: "ధనుస్సు", Capricorn: "మకరం", Aquarius: "కుంభం", Pisces: "మీనం" };
 const NAK_TE: Record<string, string> = { Ashwini: "అశ్విని", Bharani: "భరణి", Krittika: "కృత్తిక", Rohini: "రోహిణి", Mrigashira: "మృగశిర", Ardra: "ఆరుద్ర", Punarvasu: "పునర్వసు", Pushya: "పుష్యమి", Ashlesha: "ఆశ్లేష", Magha: "మఖ", "Purva Phalguni": "పుబ్బ", "Uttara Phalguni": "ఉత్తర", Hasta: "హస్త", Chitra: "చిత్త", Swati: "స్వాతి", Vishakha: "విశాఖ", Anuradha: "అనూరాధ", Jyeshtha: "జ్యేష్ఠ", Mula: "మూల", "Purva Ashadha": "పూర్వాషాఢ", "Uttara Ashadha": "ఉత్తరాషాఢ", Shravana: "శ్రవణం", Dhanishta: "ధనిష్ఠ", Shatabhisha: "శతభిషం", "Purva Bhadrapada": "పూర్వాభాద్ర", "Uttara Bhadrapada": "ఉత్తరాభాద్ర", Revati: "రేవతి" };
-const ROW_TE: Record<string, string> = { Comfort: "రాశిలో సౌకర్యం", Star: "నక్షత్రం", "Inner strength": "లోపలి బలం (నవాంశ)", Notes: "గమనిక", "Looks at": "దృష్టి", "With your Moon": "మీ చంద్రుడితో", "Special combination": "ప్రత్యేక యోగం", "Soul planet": "ఆత్మకారకుడు" };
+const ROW_T: Record<"en" | "te", Record<string, string>> = {
+  en: { Comfort: "How at ease it is", Notes: "Worth knowing", "Soul planet": "Closest to your heart" },
+  te: { Comfort: "ఎంత హాయిగా ఉంది", Notes: "తెలుసుకోవాల్సింది", "Soul planet": "మనసుకు దగ్గరగా" },
+};
 const AREA_T: Record<"en" | "te", string[]> = {
   en: ["Self", "Family and savings", "Courage and siblings", "Home and mother", "Children and study", "Daily work and health", "Partner", "Sudden changes", "Luck and teachers", "Career", "Income and friends", "Rest and far places"],
-  te: ["మీరు, మీ తీరు", "కుటుంబం, పొదుపు", "ధైర్యం, తోబుట్టువులు", "ఇల్లు, అమ్మ", "పిల్లలు, చదువు", "రోజువారీ పని, ఆరోగ్యం", "భాగస్వామి", "అనుకోని మార్పులు", "అదృష్టం, గురువులు", "ఉద్యోగం, పేరు", "ఆదాయం, స్నేహితులు", "విశ్రాంతి, దూర ప్రాంతాలు"],
+  te: ["మీరు, మీ తీరు", "కుటుంబం, పొదుపు", "ధైర్యం, తోబుట్టువులు", "ఇల్లు, అమ్మ", "పిల్లలు, చదువు", "రోజువారీ పని, ఆరోగ్యం", "భాగస్వామి", "అనుకోని మార్పులు", "అదృష్టం, పెద్దలు", "ఉద్యోగం, పేరు", "ఆదాయం, స్నేహితులు", "విశ్రాంతి, దూర ప్రాంతాలు"],
 };
 const OUT_TONE = (o: string): V7ProTone => (o === "comes easily" ? "support" : o === "needs work" ? "cost" : "mixed");
 const STR_TONE = (s: string): V7ProTone => (s === "strong" ? "support" : s === "weak" ? "cost" : "mixed");
@@ -88,7 +91,7 @@ function Sky({ xs, c }: { xs: V7GSky[]; c: C }) {
       <ul className="mt-1 space-y-2">
         {xs.map((x) => (
           <li key={`${x.k}-${x.start_iso}`} className="rounded-xl border border-line/70 bg-canvas px-3 py-2" data-testid={`guide-sky-${x.k}`}>
-            <p className="text-[12px] font-semibold text-ink-tertiary">{x.when}</p>
+            <p className="text-[12px] font-semibold text-ink-secondary">{x.when}</p>
             <p className="text-[14px] font-semibold leading-snug text-ink">{x.event}</p>
             <p className="mt-0.5 text-[13px] leading-relaxed text-ink-secondary">{x.meaning}</p>
             {x.grade ? <p className="mt-1 text-[12px] leading-relaxed text-gold-text">{x.grade}</p> : null}
@@ -122,7 +125,7 @@ function Timeline({ g }: { g: V7Guide4 }) {
         </div>
         {nowPct > 0 && nowPct < 100 ? <div className="absolute -bottom-1 top-0 w-0.5 bg-ink" style={{ left: `${nowPct}%` }} aria-label={c("now")} /> : null}
       </div>
-      <div className="mt-1.5 flex justify-between text-[11px] font-semibold text-ink-tertiary"><span>{yr(t[0].start_iso)}</span><span>{yr(t[t.length - 1].end_iso)}</span></div>
+      <div className="mt-1.5 flex justify-between text-[11px] font-semibold text-ink-secondary"><span>{yr(t[0].start_iso)}</span><span>{yr(t[t.length - 1].end_iso)}</span></div>
     </section>
   );
 }
@@ -135,11 +138,11 @@ function Planets({ g }: { g: V7Guide4 }) {
   return (
     <section className={v7Tile} data-testid="guide-planets">
       <p className={label}>{c("planets")}</p>
-      <p className="mt-1 text-[13px] text-ink-tertiary">{c("planetsHint")}</p>
+      <p className="mt-1 text-[13px] text-ink-secondary">{c("planetsHint")}</p>
       <div className="mt-3 flex flex-wrap gap-2">
         {g.planets.map((x) => (
           <button key={x.planet} type="button" onClick={() => setSel(sel === x.planet ? null : x.planet)} aria-pressed={sel === x.planet}
-            className={cn("flex flex-col items-center gap-1 rounded-xl border px-2 py-1.5", sel === x.planet ? "border-gold-accent bg-gold-wash/30" : "border-line/70")} data-testid={`guide-planet-${x.planet}`}>
+            className={cn("flex flex-col items-center gap-0.5 rounded-xl border px-1.5 py-1", sel === x.planet ? "border-gold-accent bg-gold-wash/30" : "border-line/70")} data-testid={`guide-planet-${x.planet}`}>
             <IconMedallion kind="force" id={x.planet} size="sm" active={sel === x.planet} />
             <span className="text-[11px] font-semibold text-ink">{pn(x.planet)}</span>
           </button>
@@ -149,18 +152,10 @@ function Planets({ g }: { g: V7Guide4 }) {
         <ShareUnit source="life" title={pn(p.planet)} line={p.gist || p.one_line} planet={p.planet} className="mt-3 border-t border-line/70 pt-2">
         <div data-testid="guide-planet-open">
           <p className="pr-9 font-serif text-[18px] text-ink"><span aria-hidden className="mr-1">{sym(p.planet)}</span>{pn(p.planet)}</p>
-          <p className="mt-1 text-[14px] leading-relaxed text-ink-secondary">{p.one_line}</p>
-          {p.gist ? <p className="mt-2 text-[15px] leading-relaxed text-ink">{p.gist}</p> : null}
+          <p className="mt-1 text-[15px] leading-relaxed text-ink">{p.gist || p.one_line}</p>
           <Fact label={c("job")}>{p.job}</Fact>
           <Fact label={c("nature")}>{p.nature}</Fact>
-          <dl className="mt-1 divide-y divide-line/70 rounded-xl border border-line/70">
-            {p.rows.map((r) => (
-              <div key={r.k} className="grid grid-cols-[104px_1fr] gap-3 px-3 py-2">
-                <dt className="text-[12px] font-semibold text-ink-tertiary">{g.locale === "te" ? (ROW_TE[r.k] ?? r.k) : r.k}</dt>
-                <dd className="text-[13px] leading-relaxed text-ink">{r.v}</dd>
-              </div>
-            ))}
-          </dl>
+          {p.rows.map((r) => <Fact key={r.k} label={ROW_T[g.locale === "te" ? "te" : "en"][r.k] ?? r.k}>{r.v}</Fact>)}
         </div>
         </ShareUnit>
       ) : null}
@@ -180,7 +175,7 @@ function Yogas({ g }: { g: V7Guide4 }) {
           <li key={y.key} className="rounded-xl border border-line/70 px-3 py-2">
             <p className="text-[14px] font-semibold text-ink"><span aria-hidden className="mr-1">{y.planets.map(sym).join(" ")}</span>{y.name}</p>
             <p className="mt-0.5 text-[13px] leading-relaxed text-ink-secondary">{y.gloss}</p>
-            <p className="mt-0.5 text-[12px] leading-relaxed text-ink-tertiary">{y.cond}{y.weak ? ` ${y.weak}` : ""}</p>
+            {y.weak ? <p className="mt-0.5 text-[13px] leading-relaxed text-ink-secondary">{y.weak}</p> : null}
           </li>
         ))}
       </ul>
@@ -218,7 +213,7 @@ function LifeAreas({ g }: { g: V7Guide4 }) {
   return (
     <section className={v7Tile} data-testid="guide-areas">
       <p className={label}>{c("areas")}</p>
-      <p className="mt-1 text-[13px] text-ink-tertiary">{c("areasHint")}</p>
+      <p className="mt-1 text-[13px] text-ink-secondary">{c("areasHint")}</p>
       <div className="mt-3 flex flex-wrap gap-1.5">
         {xs.map((x) => (
           <button key={x.id} type="button" onClick={() => { setSel(x.id); setPast(false); setMore(false); }} aria-pressed={x.id === a.id} data-testid={`guide-area-${x.id}`}
@@ -238,14 +233,14 @@ function LifeAreas({ g }: { g: V7Guide4 }) {
           {a.windows.map((w) => <div key={w.start_iso} className={cn("absolute inset-y-0", BAR_CLS[OUT_TONE(w.outcome)])} style={{ left: `${pct(w.start_iso)}%`, width: `${Math.max(0.6, pct(w.end_iso) - pct(w.start_iso))}%` }} />)}
           <div className="absolute inset-y-0 w-0.5 bg-ink" style={{ left: `${pct(g.now_iso)}%` }} aria-label={c("now")} />
         </div>
-        <div className="mt-1 flex justify-between text-[11px] font-semibold text-ink-tertiary"><span>{yr(t[0].start_iso)}</span><span>{yr(t[t.length - 1].end_iso)}</span></div>
+        <div className="mt-1 flex justify-between text-[11px] font-semibold text-ink-secondary"><span>{yr(t[0].start_iso)}</span><span>{yr(t[t.length - 1].end_iso)}</span></div>
         {done.length && !past ? <button type="button" onClick={() => setPast(true)} className="mt-2 text-[12px] font-semibold text-gold-text">{c("earlier")} ({done.length})</button> : null}
         <ol className="mt-2 space-y-1.5">
           {shown.map((w) => {
             const cur = Date.parse(w.start_iso) <= now && now < Date.parse(w.end_iso);
             return (
               <li key={w.start_iso} className={cn("flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5", cur ? "border-gold-accent bg-paper" : "border-line/60", w.tense === "past" ? "opacity-70" : "")}>
-                <span className="min-w-0 text-[12px] font-semibold text-ink-tertiary">
+                <span className="min-w-0 text-[12px] font-semibold text-ink-secondary">
                   {cur ? <span className="mr-1.5 rounded-full bg-gold-accent px-1.5 py-0.5 text-[11px] text-paper">{c("now")}</span> : null}
                   {mon(w.start_iso)} – {mon(w.end_iso)} · {pn(w.md)}{w.ad !== w.md ? ` › ${pn(w.ad)}` : ""}
                 </span>
@@ -254,7 +249,7 @@ function LifeAreas({ g }: { g: V7Guide4 }) {
             );
           })}
         </ol>
-        {!ahead.length ? <p className="mt-2 text-[13px] text-ink-tertiary">{c("none")}</p> : null}
+        {!ahead.length ? <p className="mt-2 text-[13px] text-ink-secondary">{c("none")}</p> : null}
         {ahead.length > 4 && !more ? <button type="button" onClick={() => setMore(true)} className="mt-2 text-[12px] font-semibold text-gold-text">{c("later")} ({ahead.length - 4})</button> : null}
       </div>
       </ShareUnit>
@@ -271,7 +266,7 @@ function AdRow({ a, g, md }: { a: V7GAd; g: V7Guide4; md: string }) {
       <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-start gap-3 px-3 py-3 text-left" aria-expanded={open}>
         <IconMedallion kind="force" id={a.planet} size="md" active={cur} className="mt-0.5" />
         <span className="min-w-0 flex-1">
-          <span className="block text-[12px] font-semibold text-ink-tertiary">
+          <span className="block text-[12px] font-semibold text-ink-secondary">
             {cur ? <span className="mr-1.5 rounded-full bg-gold-accent px-1.5 py-0.5 text-[11px] text-paper">{c("now")}</span> : null}
             {mon(a.start_iso)} – {mon(a.end_iso)} · {pn(a.planet)} {c("ad")}
           </span>
@@ -306,7 +301,7 @@ function AdRow({ a, g, md }: { a: V7GAd; g: V7Guide4; md: string }) {
                     <IconMedallion kind="force" id={s.planet} size="xs" active={s.tense === "current"} className="mt-0.5" />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center justify-between gap-2">
-                        <span className="text-[12px] font-semibold text-ink-tertiary">{mon(s.start_iso)} – {mon(s.end_iso)} · {pn(s.planet)}</span>
+                        <span className="text-[12px] font-semibold text-ink-secondary">{mon(s.start_iso)} – {mon(s.end_iso)} · {pn(s.planet)}</span>
                         <Tone t={s.tone} c={c} />
                       </span>
                       {s.title ? <span className="block text-[14px] font-semibold text-ink">{s.title}</span> : null}
@@ -333,7 +328,7 @@ function MdCard({ m, g }: { m: V7GMd; g: V7Guide4 }) {
       <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-start gap-3 px-4 py-4 text-left" aria-expanded={open}>
         <IconMedallion kind="force" id={m.planet} size="lg" active={cur} />
         <span className="min-w-0 flex-1">
-          <span className="block text-[12px] font-semibold text-ink-tertiary">{c("ages", { a: m.ages })} · {mon(m.start_iso)} – {mon(m.end_iso)}</span>
+          <span className="block text-[12px] font-semibold text-ink-secondary">{c("ages", { a: m.ages })} · {mon(m.start_iso)} – {mon(m.end_iso)}</span>
           <span className="mt-0.5 block text-[14px] font-semibold text-gold-text"><span aria-hidden className="mr-1">{sym(m.planet)}</span>{pn(m.planet)} {c("md")}</span>
           {m.title ? <span className="block font-serif text-[21px] leading-tight text-ink">{m.title}</span> : null}
           <AreaChips xs={m.areas} g={g} />
@@ -376,13 +371,13 @@ export function LifeGuide({ g }: { g: V7Guide4 }) {
   const pastMds = g.mds.filter((m) => m.section === "recent");
   const futMds = g.mds.filter((m) => m.section === "next" || m.section === "later");
   return (
-    <div className="space-y-5" data-testid="life-loaded" data-life-version={g.version}>
+    <div className={cn("space-y-5", g.locale === "te" ? "[&_p]:leading-[1.75] [&_li]:leading-[1.7] [&_span]:leading-[1.65]" : "")} lang={g.locale === "te" ? "te" : undefined} data-testid="life-loaded" data-life-version={g.version}>
       <PageHeader eyebrow={c("eyebrow")} title={c("title")} className="mb-0" />
       <section className={v7Tile} data-testid="guide-explainer">
         <p className={label}>{c("how")}</p>
         <p className="mt-2 text-[15px] leading-relaxed text-ink">{c("howText")}</p>
-        <p className="mt-2 text-[13px] text-ink-tertiary">{g.locale === "te" ? c("chart", { l: SIGN_TE[g.lagna] ?? g.lagna, m: SIGN_TE[g.moon_sign] ?? g.moon_sign, s: NAK_TE[g.star] ?? g.star }) : c("chart", { l: g.lagna, m: g.moon_sign, s: g.star })}</p>
-        {g.atmakaraka ? <p className="mt-0.5 text-[13px] text-ink-tertiary">{c("ak", { p: pn(g.atmakaraka) })}</p> : null}
+        <p className="mt-2 text-[13px] text-ink-secondary">{g.locale === "te" ? c("chart", { l: SIGN_TE[g.lagna] ?? g.lagna, m: SIGN_TE[g.moon_sign] ?? g.moon_sign, s: NAK_TE[g.star] ?? g.star }) : c("chart", { l: g.lagna, m: g.moon_sign, s: g.star })}</p>
+        {g.atmakaraka ? <p className="mt-0.5 text-[13px] text-ink-secondary">{c("ak", { p: pn(g.atmakaraka) })}</p> : null}
       </section>
       <Timeline g={g} />
       {curMd && curAd ? (
@@ -392,14 +387,14 @@ export function LifeGuide({ g }: { g: V7Guide4 }) {
             <span className="flex -space-x-2"><IconMedallion kind="force" id={curMd.planet} size="md" className="bg-paper" /><IconMedallion kind="force" id={curAd.planet} size="lg" active /></span>
             <div className="min-w-0">
               <p className={label}>{c("nowCard")}</p>
-              <p className="text-[13px] font-semibold text-ink-tertiary">{pn(curMd.planet)} {c("md")} › {pn(curAd.planet)} {c("ad")}</p>
+              <p className="text-[13px] font-semibold text-ink-secondary">{pn(curMd.planet)} {c("md")} › {pn(curAd.planet)} {c("ad")}</p>
             </div>
           </div>
           {curAd.title ? <h2 className="mt-3 pr-8 font-serif text-[24px] leading-tight text-ink">{curAd.title}</h2> : null}
           <p className="mt-2 text-[15px] leading-relaxed text-ink-secondary">{curAd.story}</p>
           <div className="mt-4">
             <div className="h-1.5 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-gold-accent" style={{ width: `${progress(curAd.start_iso, curAd.end_iso, g.now_iso)}%` }} /></div>
-            <p className="mt-1.5 text-[12px] font-semibold text-ink-tertiary">{mon(curAd.start_iso)} – {mon(curAd.end_iso)} · {c("left", { n: monthsLeft(curAd.end_iso, g.now_iso) })}</p>
+            <p className="mt-1.5 text-[12px] font-semibold text-ink-secondary">{mon(curAd.start_iso)} – {mon(curAd.end_iso)} · {c("left", { n: monthsLeft(curAd.end_iso, g.now_iso) })}</p>
           </div>
         </a>
         </ShareUnit>
@@ -414,7 +409,7 @@ export function LifeGuide({ g }: { g: V7Guide4 }) {
               <span className="flex -space-x-1">{earlyMds.map((m) => <IconMedallion key={m.id} kind="force" id={m.planet} size="sm" className="bg-paper" />)}</span>
               <span className="min-w-0 flex-1">
                 <span className="block font-serif text-[18px] text-ink">{c("early")}</span>
-                <span className="block text-[12px] font-semibold text-ink-tertiary">{c("earlyHint", { a: `${earlyMds[0].ages.split("–")[0]}–${earlyMds[earlyMds.length - 1].ages.split("–")[1] ?? ""}` })}</span>
+                <span className="block text-[12px] font-semibold text-ink-secondary">{c("earlyHint", { a: `${earlyMds[0].ages.split("–")[0]}–${earlyMds[earlyMds.length - 1].ages.split("–")[1] ?? ""}` })}</span>
               </span>
               <ChevronRight className={cn("h-4 w-4 shrink-0 text-gold-text transition-transform", early ? "rotate-90" : "")} aria-hidden />
             </button>

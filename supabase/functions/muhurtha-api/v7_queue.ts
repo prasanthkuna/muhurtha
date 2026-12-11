@@ -3,12 +3,12 @@
  * (own chart only: never a kid's, partner's or friend's chart) is queued by a DB trigger into public.v7_jobs.
  * A pg_cron tick calls the admin action v7_queue_tick; each tick claims ONE job globally (advisory lock, so never more
  * than one generation runs at a time and the edge worker limit is respected) and runs its next step(s) in order:
- *   decode -> life -> today+bond+calendar -> sheet batches -> guide5 Life map -> pro Today(+Calendar) -> pro Bond.
+ *   decode -> today+bond+calendar -> guide5 Life map -> pro Today(+Calendar) -> pro Bond (-> Telugu repair).
  * Existing users are never queued (no backfill). Kill switch: V7_PIPELINE=off (features.ts).
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { featureOn } from "./features.ts";
-import { sheetBatchCount, writeV7 } from "./v7.ts";
+import { writeV7 } from "./v7.ts";
 import { writeLifeGuide } from "./life_guide.ts";
 import { writeScreensPro } from "./screens_pro.ts";
 import type { V2Facts } from "./reading_v2.ts";
@@ -16,16 +16,18 @@ import { repairTeluguReading } from "./v7_repair.ts";
 
 export const MAX_ATTEMPTS = 4;
 /** Ordered steps for one reading. */
-export function pipelineSteps(sheetBatches: number, locale = "en"): string[] {
-  return ["decode", "life", "tbc", ...Array.from({ length: Math.max(0, sheetBatches) }, (_, i) => `sheet:${i}`), "guide", "pro_today", "pro_calendar", "pro_bond", ...(locale === "te" ? ["repair"] : [])];
+export function pipelineSteps(locale = "en"): string[] {
+  // MUH-25: the hidden v7 "life" chapters and "sheet" batches are gone (the Life map is the guide step).
+  return ["decode", "tbc", "guide", "pro_today", "pro_calendar", "pro_bond", ...(locale === "te" ? ["repair"] : [])];
 }
 type Res = { ok?: boolean; error?: string; cost_usd?: number; per_locale?: { cost?: number }[] };
 export const costOf = (r: Res) => Number(r.cost_usd ?? (r.per_locale ?? []).reduce((a, x) => a + Number(x.cost ?? 0), 0)) || 0;
 
 export async function runStep(admin: SupabaseClient, readingId: string, step: string): Promise<Res> {
-  if (step === "decode" || step === "life") return await writeV7(admin, readingId, { dryRun: false, screens: [step] }) as Res;
+  if (step === "decode") return await writeV7(admin, readingId, { dryRun: false, screens: ["decode"] }) as Res;
+  // Jobs queued before MUH-25 may still list the retired steps: skip them.
+  if (step === "life" || step.startsWith("sheet:")) return { ok: true, cost_usd: 0 };
   if (step === "tbc") return await writeV7(admin, readingId, { dryRun: false, screens: ["today", "bond", "calendar"] }) as Res;
-  if (step.startsWith("sheet:")) return await writeV7(admin, readingId, { dryRun: false, screens: ["sheet"], batch: Number(step.slice(6)) || 0 }) as Res;
   if (step === "guide") return await writeLifeGuide(admin, [readingId], { dryRun: false }) as Res;
   if (step === "pro_today") return await writeScreensPro(admin, [readingId], { dryRun: false, only: "today" }) as Res;
   if (step === "pro_calendar") return await writeScreensPro(admin, [readingId], { dryRun: false, only: "calendar" }) as Res;
@@ -55,7 +57,7 @@ export async function v7QueueTick(admin: SupabaseClient, opts: { youngMs?: numbe
     const f = (r as { facts?: V2Facts | null } | null)?.facts;
     if (!f) return await finish(admin, job, { status: "failed", last_error: "no_facts" });
     if ((f as { is_child?: boolean }).is_child) return await finish(admin, job, { status: "skipped", last_error: "child_chart" });
-    steps = pipelineSteps(sheetBatchCount(f), String((r as { locale?: string } | null)?.locale ?? job.locale ?? "en"));
+    steps = pipelineSteps(String((r as { locale?: string } | null)?.locale ?? job.locale ?? "en"));
   }
   let i = job.step, cost = Number(job.cost_usd) || 0, ms = Number(job.ms) || 0;
   const log = Array.isArray(job.log) ? [...job.log] : [];

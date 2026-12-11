@@ -31,7 +31,7 @@ export type V7GMd = {
 export type V7Guide4 = {
   version: "guide4" | "guide5"; locale: string; at: string; now_iso: string; age_now: number; exact: boolean;
   lagna: string; moon_sign: string; star: string; pada: number; atmakaraka: string;
-  planets: V7GPlanet[]; yogas: { key: string; planets: string[]; name: string; gloss: string; cond: string; weak: string }[]; d10: string | null;
+  planets: V7GPlanet[]; yogas: { key: string; planets: string[]; name: string; gloss: string; cond?: string; weak: string | null }[]; d10: string | null;
   timeline: { planet: string; start_iso: string; end_iso: string; tone: V7ProTone; current: boolean }[]; mds: V7GMd[]; life_areas?: V7GLifeArea[];
 };
 /** MUH-16 pro1 (owner-only keys; screens render them only when present). */

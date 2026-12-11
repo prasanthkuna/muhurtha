@@ -195,7 +195,7 @@ export class BirthPackViews {
           : p.highlight?.toString() ?? "";
         const strList = (raw: unknown) =>
           Array.isArray(raw) ? raw.map(String).filter(Boolean) : [];
-        const v7c = this.v7?.life?.chapters.find((x) => x.chapter_id === sortOrder);
+        const v7c = this.v7?.life?.chapters?.find((x) => x.chapter_id === sortOrder);
         return {
           ...(v7c ? { v7Why: v7c.why ?? [] } : {}),
           id: chapterIdFrom(sortOrder, periodLabel),

@@ -46,7 +46,9 @@ for (const x of CASES) {
       for (const a of m.ads) {
         const s = relScore(c, m.planet, a.planet).score;
         assertEquals(a.tone, s >= 1.5 ? "support" : s <= -0.5 ? "cost" : "mixed");
-        assert(a.along.includes(a.tone === "support" ? "flows well" : a.tone === "cost" ? "asks for effort" : "a mix"));
+        // MUH-25: along lines are varied plain text in EN and TE (no fixed phrase), never with semicolons.
+        assert(a.along.length > 10 && !a.along.includes(";"), a.along);
+        assert(/[\u0C00-\u0C7F]/.test(a.along_te) && !a.along_te.includes(";"), a.along_te);
       }
       const scores = m.ads.map((a) => a.score);
       if (m.best) assertEquals(m.ads.find((a) => a.planet === m.best)!.score, Math.max(...scores));
@@ -77,7 +79,7 @@ for (const x of CASES) {
     assert(g.life_areas.length >= 4);
     for (const la of g.life_areas) for (let i = 1; i < la.windows.length; i++) assert(la.windows[i].s >= la.windows[i - 1].e - 1000);
     // no house numbers or digits other than years in code-written planet lines
-    for (const p of g.planets) for (const r of [p.job, p.nature, ...p.rows.map((y) => y.v)]) assert(!/\b(1st|2nd|3rd|[4-9]th|1[0-2]th)\b/.test(r), r);
+    for (const p of g.planets) for (const r of [p.job, p.nature, ...p.rows.map((y) => y.v)].flatMap((b) => [b.en, b.te])) { assert(!/\b(1st|2nd|3rd|[4-9]th|1[0-2]th)\b/.test(r), r); assert(!r.includes(";"), r); }
   });
 }
 Deno.test("Rahu behaves like Saturn, Ketu like Mars", () => {

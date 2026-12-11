@@ -24,6 +24,7 @@ import { askAiPreview } from "./ask_ai.ts";
 import { removeScreensPro, writeScreensPro } from "./screens_pro.ts";
 import { v7QueueTick } from "./v7_queue.ts";
 import { repairTeluguReading } from "./v7_repair.ts";
+import { runTestChart } from "./test_chart.ts";
 import { featureState } from "./features.ts";
 import { lunaProbe, primaryProvider, readingModel } from "./openai_responses.ts";
 import { maxAttempts, openAiAllowed } from "./llm_policy.ts";
@@ -329,6 +330,19 @@ async function serveRequest(req: Request): Promise<Response> {
       });
     }
 
+    if (body.action === "v7_test_chart") {
+      // MUH-25: admin-only dry run on a synthetic chart. Saves nothing, logs nothing to user tables.
+      const cronSecret = Deno.env.get("PUSH_CRON_SECRET") ?? "";
+      const given = req.headers.get("x-push-cron-secret") ?? "";
+      if (!(cronSecret && given === cronSecret) && !isServiceRoleRequest(req, serviceKey)) {
+        return new Response(JSON.stringify({ error: "forbidden" }), { status: 403, headers: { ...cors, "Content-Type": "application/json" } });
+      }
+      const L = (["en", "te", "hi"].includes(String(body.locale)) ? String(body.locale) : "en") as "en" | "te" | "hi";
+      const result = await runTestChart({ date: String(body.date ?? ""), time: String(body.time ?? ""), lat: Number(body.lat), lng: Number(body.lng), tz: body.tz ? String(body.tz) : undefined, locale: L, now: body.now ? String(body.now) : undefined, parts: Array.isArray(body.parts) ? body.parts.map(String) : undefined })
+        .catch((e) => ({ ok: false, error: String(e).slice(0, 300) }));
+      return new Response(JSON.stringify(result), { headers: { ...cors, "Content-Type": "application/json" } });
+    }
+
     if (body.action === "v7_generate" || body.action === "v7_remove") {
       // MUH-16 v7: admin-only, features.ts V7 gate inside writeV7; dry_run returns the text unsaved.
       const cronSecret = Deno.env.get("PUSH_CRON_SECRET") ?? "";
@@ -338,8 +352,8 @@ async function serveRequest(req: Request): Promise<Response> {
       }
       const adminSupabase = createClient(Deno.env.get("SUPABASE_URL") ?? "", serviceKey);
       const id = String(body.reading_id ?? "");
-      const screens = (Array.isArray(body.screens) ? body.screens : []).map(String).filter((x: string) => ["decode", "life", "sheet", "today", "bond", "calendar"].includes(x)) as V7Screen[];
-      const result = body.action === "v7_remove" ? await removeV7(adminSupabase, id) : await writeV7(adminSupabase, id, { dryRun: body.dry_run !== false, screens, batch: body.batch == null ? undefined : Number(body.batch) || 0 });
+      const screens = (Array.isArray(body.screens) ? body.screens : []).map(String).filter((x: string) => ["decode", "today", "bond", "calendar"].includes(x)) as V7Screen[];
+      const result = body.action === "v7_remove" ? await removeV7(adminSupabase, id) : await writeV7(adminSupabase, id, { dryRun: body.dry_run !== false, screens });
       console.log("[v7]", body.action, id.slice(0, 8), JSON.stringify({ ok: result.ok, error: (result as { error?: string }).error }));
       return new Response(JSON.stringify(result), { headers: { ...cors, "Content-Type": "application/json" } });
     }

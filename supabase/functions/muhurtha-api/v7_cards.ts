@@ -9,6 +9,7 @@ import type { ReadingLocale, V2Facts } from "./reading_v2.ts";
 import { moonSiderealLongitudeDeg } from "./ephemeris.ts";
 import { TOPICS } from "./decode_v6.ts";
 import { PLANET_HOUSE_HINT, DIGNITY_HINT, YOGA_HINT } from "./v7_meanings.ts";
+import { AREA_SHORT, YOGA } from "./guide_text.ts";
 
 export const PLANETS = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"] as const;
 export type Planet = typeof PLANETS[number];
@@ -149,7 +150,7 @@ const DIG_WORD: Record<string, { en: string; te: string; hi: string }> = {
   own: { en: "at home and strong", te: "సొంతింట్లోలా బలంగా", hi: "अपने घर जैसा मज़बूत" },
   friendly: { en: "comfortably", te: "హాయిగా", hi: "आराम से" },
   enemy: { en: "a little uneasily", te: "కాస్త ఇబ్బందిగా", hi: "थोड़ा असहज" },
-  debilitated: { en: "weak at first, so it grows with effort", te: "మొదట్లో బలహీనంగా; కష్టపడితేనే పెరుగుతుంది", hi: "शुरू में कमज़ोर, मेहनत से बढ़ता है" },
+  debilitated: { en: "weak at first, so it grows with effort", te: "మొదట్లో బలహీనంగా, కష్టపడితేనే పెరుగుతుంది", hi: "शुरू में कमज़ोर, मेहनत से बढ़ता है" },
 };
 const WHY_DIG: Record<string, { en: string; te: string }> = {
   exalted: { en: "is at its best", te: "చాలా బలంగా పనిచేస్తుంది" },
@@ -161,8 +162,102 @@ const WHY_DIG: Record<string, { en: string; te: string }> = {
 const area = (h: number, L: ReadingLocale) => TOPICS.find((t) => t.house === h)?.[L] ?? "";
 const q = (s: string, L: ReadingLocale) => (L === "en" ? `"${s}"` : `“${s}”`);
 
+// ---- MUH-25 plain "why" lines: varied, no quoted area labels, no planet nicknames repeated, no semicolons.
+const AREA_IN = (h: number, L: "en" | "te") => AREA_SHORT[h - 1]?.[L] ?? "";
+/** What a planet looks like in a person (two plain variants each). */
+const QUAL: Record<Planet, { en: string[]; te: string[] }> = {
+  Sun: { en: ["your need to be respected", "your wish to lead"], te: ["మీ ఆత్మగౌరవం", "ముందుండి నడిపించాలనే మీ తపన"] },
+  Moon: { en: ["your inner mood", "the way your mood moves"], te: ["మీ మనసు", "మీ మనసులోని మాట"] },
+  Mars: { en: ["your quick, fiery side", "your urge to act fast"], te: ["మీ దూకుడు", "మీ ఉత్సాహం"] },
+  Mercury: { en: ["your quick thinking", "your way with words"], te: ["మీ చురుకైన ఆలోచన", "మీ మాటకారితనం"] },
+  Jupiter: { en: ["your good sense", "your trust in good advice"], te: ["మీ మంచి ఆలోచన", "పెద్దల మాట మీద మీ నమ్మకం"] },
+  Venus: { en: ["your love of comfort and beauty", "your warmth with people you love"], te: ["సౌకర్యం, అందం మీద మీ ఇష్టం", "నచ్చినవాళ్లతో మీ మెత్తదనం"] },
+  Saturn: { en: ["your patience", "your habit of slow, solid work"], te: ["మీ ఓర్పు", "మీ నిలకడ"] },
+  Rahu: { en: ["your big ambition", "your pull toward the new and unusual"], te: ["మీ పెద్ద ఆశ", "కొత్త దారుల మీద మీ ఆసక్తి"] },
+  Ketu: { en: ["your habit of letting go", "your inward, private side"], te: ["వదిలేసే మీ గుణం", "మీ లోపలి ధ్యాస"] },
+};
+const DIG_SAY: Record<string, { en: string[]; te: string[] }> = {
+  exalted: { en: ["It works at full strength there.", "That is where it does its best work."], te: ["అక్కడ ఇది పూర్తి బలంతో పనిచేస్తుంది.", "అక్కడే ఇది బాగా కలిసొస్తుంది."] },
+  own: { en: ["It feels at home there, and its results last.", "It is sure of itself there."], te: ["అక్కడ ఇది సొంతింట్లోలా హాయిగా ఉంటుంది, ఫలితం నిలుస్తుంది.", "అక్కడ దీనికి పూర్తి నమ్మకం ఉంటుంది."] },
+  friendly: { en: ["It sits comfortably there.", "Things there come to you fairly easily."], te: ["అక్కడ ఇది హాయిగా పనిచేస్తుంది.", "అక్కడి విషయాలు మీకు సులువుగానే కలిసొస్తాయి."] },
+  enemy: { en: ["It feels a little uneasy there, so results take more work.", "That part of life asks for extra patience from you."], te: ["అక్కడ ఇది కాస్త ఇబ్బందిగా ఉంటుంది, అందుకే ఫలితానికి ఎక్కువ కష్టం కావాలి.", "ఆ విషయాల్లో మీకు కొంచెం ఎక్కువ ఓపిక కావాలి."] },
+  debilitated: { en: ["It starts weak there and grows with practice.", "Results there come slowly, after real effort."], te: ["అక్కడ ఇది బలహీనంగా మొదలై, సాధనతో పెరుగుతుంది.", "అక్కడ ఫలితం నెమ్మదిగా, గట్టి కష్టం తర్వాతే వస్తుంది."] },
+  "": { en: ["You notice it there more than anywhere else.", "That is where people see it in you."], te: ["మిగతా చోట్ల కంటే అక్కడే ఇది ఎక్కువ కనిపిస్తుంది.", "జనం మీలో దీన్ని ఎక్కువగా అక్కడే గమనిస్తారు."] },
+};
+const cap1 = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** One plain line per basis id, for the why sheet. Never names a planet, sign, star or house. `salt` varies the wording per card. */
+export function whyLine(id: string, c: Cards, L: ReadingLocale, salt = ""): string | null {
+  if (L === "hi") return whyLineHi(id, c);
+  const V = L === "te" ? "te" : "en";
+  const k = `${id}|${salt}`;
+  const Q = (p: string, n = 0) => { const q = QUAL[cap(p) as Planet]; return q ? q[V][(hashS(k) + n) % 2] : ""; };
+  let m: RegExpMatchArray | null;
+  if ((m = id.match(/^p:(\w+)$/))) {
+    const p = c.planets[cap(m[1])];
+    if (!p) return null;
+    const q = Q(m[1]), a = AREA_IN(p.house, V), d = pickS(DIG_SAY[p.dignity ?? ""]?.[V] ?? DIG_SAY[""][V], k);
+    return V === "te"
+      ? pickS([`${cap1(q)} ఎక్కువగా ${a} విషయాల్లో కనిపిస్తుంది. ${d}`, `${a} విషయాల్లో ${q} బాగా బయటపడుతుంది. ${d}`], k + "f")
+      : pickS([`${cap1(q)} shows up most around ${a}. ${d}`, `You see ${q} most clearly in ${a}. ${d}`, `${cap1(q)} comes through in ${a}. ${d}`], k + "f");
+  }
+  if ((m = id.match(/^h(\d+)$/))) {
+    const h = c.houses[Number(m[1]) - 1];
+    if (!h?.lord_house) return null;
+    const a1 = AREA_IN(h.house, V), a2 = AREA_IN(h.lord_house, V);
+    if (h.lord_house === h.house) return V === "te"
+      ? pickS([`${a1} విషయాలు మీ జీవితంలో బలంగా ముందుకు వస్తాయి. వాటిని నడిపే బలం అక్కడే ఉంది.`, `${a1} విషయాలు మీకు ఎప్పుడూ ముఖ్యమే. వాటి బలం వాటి దగ్గరే ఉంది.`], k)
+      : pickS([`${cap1(a1)} stays strongly in focus for you. What drives it sits right there.`, `${cap1(a1)} looks after itself in your life. That is why it rarely slips off your radar.`], k);
+    return V === "te"
+      ? pickS([`${a1} విషయాలు ${a2} విషయాల మీద ఆధారపడి ఉంటాయి. ఒకదాంట్లో మార్పు వస్తే రెండోదాంట్లోనూ కనిపిస్తుంది.`, `${a1} విషయాలు, ${a2} విషయాలు మీకు రెండూ కలిసే నడుస్తాయి. ఒకటి బాగుంటే రెండోది కూడా బాగుంటుంది.`, `${a1} విషయాల్లో ఏం జరిగినా దాని ప్రభావం ${a2} విషయాల మీద పడుతుంది. రెండూ కలిసే కదులుతాయి.`], k)
+      : pickS([`What happens in ${a1} often depends on ${a2}. A change in one usually shows in the other.`, `${cap1(a1)} and ${a2} move together for you. Good news in one lifts the other.`, `For you, ${a1} runs through ${a2}. When one shifts, the other follows.`], k);
+  }
+  if ((m = id.match(/^c:(\w+)-(\w+)$/))) {
+    const h = c.planets[cap(m[1])]?.house ?? 0, a = AREA_IN(h, V);
+    return V === "te"
+      ? pickS([`${Q(m[1])}, ${Q(m[2], 1)} ఒకే చోట కలిసి పనిచేస్తాయి. ఇది ఎక్కువగా ${a} విషయాల్లో కనిపిస్తుంది.`, `${a} విషయాల్లో ${Q(m[1])}, ${Q(m[2], 1)} జతకడతాయి. రెండూ ఒకదాన్నొకటి పెంచుతాయి.`], k)
+      : pickS([`${cap1(Q(m[1]))} and ${Q(m[2], 1)} team up in you. It shows most around ${a}.`, `Around ${a}, ${Q(m[1])} and ${Q(m[2], 1)} work as one. Each makes the other stronger.`], k);
+  }
+  if ((m = id.match(/^a:(\w+)>(\d+)$/))) {
+    const a = AREA_IN(Number(m[2]), V);
+    return V === "te"
+      ? pickS([`${cap1(Q(m[1]))} ${a} విషయాలను ఓ కంట కనిపెడుతూ ఉంటుంది. అందుకే అక్కడ మీకు అదనపు ఊపు వస్తుంది.`, `${a} విషయాల మీద ${Q(m[1])} ప్రభావం ఉంటుంది. అక్కడ విషయాలు ఎక్కువ కాలం ఆగి ఉండవు.`], k)
+      : pickS([`${cap1(Q(m[1]))} keeps an eye on ${a}. That gives things there an extra push.`, `${cap1(a)} feels the pull of ${Q(m[1])}. Things there rarely stay still for long.`], k);
+  }
+  if ((m = id.match(/^y:(\w+)(?::(\w+))?$/))) {
+    const y = YOGA[m[1]];
+    return y ? y.gloss[V] : (V === "te" ? "ఇది మీలో ఒక ప్రత్యేక బలం. అవసరమైనప్పుడు ఇది బయటపడుతుంది." : "This is a special strength of yours. It shows up when the moment calls for it.");
+  }
+  if ((m = id.match(/^d9:(\w+)$/))) return V === "te" ? `వయసు పెరిగే కొద్దీ ${Q(m[1])} ఇంకా గట్టిపడుతుంది. తర్వాతి ఏళ్లలో దీని మీద ఎక్కువ ఆధారపడతారు.` : `With age, ${Q(m[1])} grows stronger. You lean on it more in later years.`;
+  if (id === "lagna") {
+    const lord = c.lagna_sign ? SIGN_LORD[c.lagna_sign] : null;
+    if (!lord) return null;
+    return V === "te" ? `మీరు బయటికి కనిపించే తీరులో ${Q(lord)} ముందుగా తెలుస్తుంది. కొత్తవాళ్లు మొదట గమనించేది అదే.` : `${cap1(Q(lord))} is the first thing people pick up from you. New people notice it right away.`;
+  }
+  if ((m = id.match(/^(md|ad):(\w+)$/))) {
+    return V === "te"
+      ? (m[1] === "md" ? `ఈ ఏళ్లలో ${Q(m[2])} ముందుకు వస్తుంది. అందుకే ఇదే మళ్లీ మళ్లీ కనిపిస్తుంది.` : `ఈ కొన్ని నెలలు ${Q(m[2])} ఎక్కువ కనిపిస్తుంది. దాని రంగు ఇప్పుడు స్పష్టంగా తెలుస్తుంది.`)
+      : (m[1] === "md" ? `These years bring ${Q(m[2])} to the front. That is why it keeps coming up.` : `These months put ${Q(m[2])} in the spotlight. You feel it most right now.`);
+  }
+  if ((m = id.match(/^t:(\w+)$/))) {
+    const t = c.time.transits.find((x) => x.id === id);
+    if (!t) return null;
+    const a = AREA_IN(t.house, V);
+    return V === "te" ? `ఇప్పుడు ${a} విషయాల్లో కదలిక ఎక్కువగా ఉంది. ఈ కాలంలో అక్కడ ${Q(m[1])} బాగా తెలుస్తుంది.` : `Right now ${a} is busier than usual. ${cap1(Q(m[1]))} shows there for a while.`;
+  }
+  if ((m = id.match(/^tm:h(\d+)$/))) {
+    const a = AREA_IN(Number(m[1]), V);
+    return V === "te" ? `ఈరోజు మనసు ${a} విషయాల వైపు లాగుతుంది. అందుకే అదే ముందుగా గుర్తొస్తుంది.` : `Today your mind leans toward ${a}. That is why it comes up first.`;
+  }
+  return null;
+}
+const hashS = (s: string) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; };
+const pickS = <T>(xs: T[], key: string) => xs[hashS(key) % xs.length];
+
+/** Hindi why lines (unchanged). */
 /** One plain sentence per basis id, for the why sheet. Never names a planet, sign, star or house. */
-export function whyLine(id: string, c: Cards, L: ReadingLocale): string | null {
+function whyLineHi(id: string, c: Cards): string | null {
+  const L = "hi" as ReadingLocale;
   const F = (p: string) => FORCE[cap(p) as Planet]?.[L] ?? "";
   let m: RegExpMatchArray | null;
   if ((m = id.match(/^p:(\w+)$/))) {

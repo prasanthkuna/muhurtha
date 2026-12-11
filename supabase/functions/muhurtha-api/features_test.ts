@@ -15,9 +15,8 @@ Deno.test("features: default on for everyone, kill switch per feature", () => {
   assertEquals(featureOn("ASK_AI", (k) => (k === "ASK_AI" ? "owner" : undefined)), true);
 });
 Deno.test("pipeline: ordered steps, guide after life, pro last", () => {
-  assertEquals(pipelineSteps(3), ["decode", "life", "tbc", "sheet:0", "sheet:1", "sheet:2", "guide", "pro_today", "pro_calendar", "pro_bond"]);
-  assertEquals(pipelineSteps(1, "te").slice(-2), ["pro_bond", "repair"]);
-  assertEquals(pipelineSteps(0), ["decode", "life", "tbc", "guide", "pro_today", "pro_calendar", "pro_bond"]);
+  assertEquals(pipelineSteps(), ["decode", "tbc", "guide", "pro_today", "pro_calendar", "pro_bond"]);
+  assertEquals(pipelineSteps("te").slice(-2), ["pro_bond", "repair"]);
   assertEquals(costOf({ cost_usd: 0.01 }), 0.01);
   assertEquals(costOf({ per_locale: [{ cost: 0.02 }, { cost: 0.01 }] }), 0.03);
   assertEquals(costOf({}), 0);

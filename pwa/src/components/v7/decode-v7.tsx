@@ -69,7 +69,7 @@ export function DecodeV7({ v, chapterTitle, footer, sign }: { v: V7View; chapter
 
         <section className={tile} data-testid="v7-misread">
           <p className={label}>{c("misread")}</p>
-          <p className="mt-2 text-[15px] text-ink-tertiary line-through decoration-ink-tertiary/40">{d.misread.seen_as}</p>
+          <p className="mt-2 text-[15px] leading-relaxed text-ink-secondary">{d.misread.seen_as}</p>
           <p className="mt-1 text-[16px] font-medium leading-relaxed text-ink">{d.misread.really}</p>
         </section>
 

@@ -8,7 +8,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ReadingLocale } from "./reading_v2.ts";
 import { type Chart } from "./vedic_core.ts";
-import { AVOID, buildGuide, chartForReading, TE_RULES, TE_TAIL } from "./life_guide.ts";
+import { buildGuide, chartForReading } from "./life_guide.ts";
+import { AVOID, TE_TAIL, voice } from "./plain_voice.ts";
 import { call, type Ctx } from "./v7.ts";
 import { moonSiderealLongitudeDeg } from "./ephemeris.ts";
 import { starName } from "./engine_copy.ts";
@@ -43,15 +44,14 @@ export function proDays(c: Chart, from: string, n: number, onNow: Set<number>) {
 }
 
 function sys(L: ReadingLocale) {
+  const V = L === "te" ? "te" : L === "hi" ? "hi" : "en";
   return [
-    ...(L === "te" ? ["SCRIPT: every word you write is in Telugu letters (U+0C00 to U+0C7F). Tamil, Malayalam, Kannada, Devanagari or Latin letters are never allowed, not even in one word."] : []),
-    "You write short screens of a personal-insight app built on the reader's own birth chart, like a close friend who knows Vedic astrology. Output JSON only.",
-    "Code has already applied every Vedic rule. Each item gives you plain MEANINGS from the chart; connect them into everyday lines. Never add themes that are not given; never invent events.",
-    "Every text field is exactly two short sentences (six to sixteen words each). A tip is one short sentence that starts with a verb (in Telugu it ends with the verb).",
-    "Present tense for today and this month; at most one may or can per line; no fear, no guarantees, never assume gender, job or marital status.",
-    "No house numbers, scores, ratings or movie words. Light Vedic terms only with a plain gloss. Never reuse a verb across items, never start two items with the same word.",
+    "You write short screens of a personal-insight app built on the reader's own birth chart, like a sharp, warm friend who knows them well. Output JSON only.",
+    "Code has already read the chart. Each item gives you plain MEANINGS from the chart: connect them into everyday lines. Never add themes that are not given, never invent events, purchases, jobs or people.",
+    "Every text field is exactly two short sentences (six to sixteen words each). Present tense for today and this month. No fear, no guarantees, never assume gender, job or marital status.",
+    "No house numbers, scores, ratings or movie words. Never reuse a verb across items, never start two items with the same word.",
     `Never use these words: ${AVOID.join(", ")}.`,
-    L === "te" ? TE_RULES : L === "hi" ? "LANGUAGE: simple spoken Hindi in Devanagari, warm and polite (aap)." : "LANGUAGE: English, warm and casual, plain grade-6 words.",
+    voice(V),
     L === "te" ? "STYLE: 'ఈరోజు ఇంటి పనులు మనసుకు దగ్గరగా ఉంటాయి. చిన్న సర్దుబాటు పెద్ద ప్రశాంతత ఇస్తుంది.' tip 'సాయంత్రం పది నిమిషాలు ఇల్లు సర్దండి.'" : "STYLE: 'Home pulls you in today. A small fix there buys a calm evening.' tip 'Clear one shelf before dinner.'",
   ].join("\n");
 }
@@ -75,7 +75,7 @@ export function screensRequests(x: ReturnType<typeof buildScreensPro>, L: Readin
   const months = [...new Set(x.days.map((d) => d.date.slice(0, 7)))];
   const reqs = [
     // Today is split into two halves of six areas: shorter outputs keep the Telugu script steady (prompt structure only, no output filtering)
-    ...[[1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12]].map((hs, k) => ({ name: k ? "today_b" : "today_a", user: `TODAY LIBRARY. The app shows one card on each day, picked by code from the area the Moon passes through that day. For EACH area below write TWO cards (variant 0 and 1, different angles and different tips): title (two to four words in sentence case: capitalize only the first word, like 'Calm days at home', never 'Calm Days At Home'), text (two sentences on how a day in that area feels for THIS person, from its promise and its state now), tip (one sentence).\nCURRENT PERIODS: main phase (Mahadasha) ${x.md.planet}, sub-phase (Antardasha) ${x.ad.planet}.\nAREAS:\n${x.areas.filter((a) => hs.includes(a.h)).map((a) => `- h${a.h} ${a.title}: birth-chart promise ${a.strength}, "${a.promise}"; ${a.now}`).join("\n")}${tail}`,
+    ...[[1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12]].map((hs, k) => ({ name: k ? "today_b" : "today_a", user: `TODAY LIBRARY. The app shows one card on each day, picked by code from the area the Moon passes through that day. For EACH area below write TWO cards (variant 0 and 1, different angles and different tips): title (two to four words in sentence case: capitalize only the first word, like 'Calm days at home', never 'Calm Days At Home'), text (two sentences on how a day in that area feels for THIS person, from its promise and its state now), tip (one sentence).\nCURRENT PERIODS (for context only, never name them): main period ${x.md.planet}, current stretch ${x.ad.planet}.\nAREAS:\n${x.areas.filter((a) => hs.includes(a.h)).map((a) => `- h${a.h} ${a.title}: birth-chart promise ${a.strength}, "${a.promise}"; ${a.now}`).join("\n")}${tail}`,
       schema: O({ cards: A(O({ h: { type: "integer", enum: hs }, variant: { type: "integer", enum: [0, 1] }, title: S, text: S, tip: S }), 12) }) })),
     { name: "calendar", user: `MONTH GISTS. For each month write gist: two sentences on what the month is good for, from the best days and the areas switched on now (no dates in the text; the app shows the table).\nSWITCHED ON NOW: ${x.areas.filter((a) => a.on).map((a) => `${a.title} (${a.on})`).join("; ")}.\n${months.map((m) => { const ds = x.days.filter((d) => d.date.startsWith(m)); const best = ds.filter((d) => d.best); return `- ${m}: ${best.length} days with both a good star (tara bala) and a good Moon position (chandra bala); best days fall in areas: ${[...new Set(best.map((d) => AREA_EN[d.h - 1]))].slice(0, 4).join(", ")}; ${ds.filter((d) => d.best && d.on).length} of them land in a switched-on area.`; }).join("\n")}${tail}`,
       schema: O({ months: A(O({ key: { type: "string", enum: months }, gist: S })) }) },
@@ -120,7 +120,7 @@ export async function writeScreensPro(admin: SupabaseClient, readingIds: string[
     const outs: Record<string, Record<string, unknown>> = {};
     const ob = ((r.content?.v7 as Record<string, unknown> | undefined)?.bond ?? {}) as Record<string, unknown>;
     const shown = (["headline", "needs", "rub"] as const).map((k) => (ob[k] as { text?: string } | undefined)?.text).concat(((ob.click ?? []) as { text?: string }[]).map((z) => z.text)).filter(Boolean).map((t) => `- ${t}`).join("\n");
-    await Promise.all(screensRequests(x, r.locale, shown).filter((q) => !opts.only || q.name.startsWith(opts.only)).map(async (q) => { const o = await call(ctx, q.system, q.user, `v7_pro1_${q.name}`, q.schema, 12000, () => [], "medium", true); if (o.out) outs[q.name] = o.out; }));
+    await Promise.all(screensRequests(x, r.locale, shown).filter((q) => !opts.only || q.name.startsWith(opts.only)).map(async (q) => { const o = await call(ctx, q.system, q.user, `v7_pro1_${q.name}`, q.schema, 12000, "medium"); if (o.out) outs[q.name] = o.out; }));
     const ok = (opts.only === "today" ? ["today_a", "today_b"] : opts.only === "bond" ? ["bond"] : opts.only === "calendar" ? ["calendar"] : ["today_a", "today_b", "calendar", "bond"]).every((k) => outs[k]);
     per.push({ locale: r.locale, ms: Date.now() - t1, calls: tot.calls, cost: Number(tot.cost.toFixed(5)), ok });
     const asm = ok ? assemble(x, r.locale, outs) : null;
