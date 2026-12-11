@@ -103,7 +103,7 @@ function assemble(x: ReturnType<typeof buildScreensPro>, L: ReadingLocale, outs:
 }
 
 type Row = { id: string; profile_id: string; locale: ReadingLocale; status: string; content: Record<string, unknown> | null; birth_input_id: string | null; updated_at: string };
-export async function writeScreensPro(admin: SupabaseClient, readingIds: string[], opts: { dryRun?: boolean; only?: "today" | "bond" } = {}) {
+export async function writeScreensPro(admin: SupabaseClient, readingIds: string[], opts: { dryRun?: boolean; only?: "today" | "bond" | "calendar" } = {}) {
   const t0 = Date.now();
   if (!featureOn("SCREENS_PRO")) return { ok: false, error: "screens_pro_off" };
   const { data } = await admin.from("readings").select("id, profile_id, locale, status, content, birth_input_id, updated_at, is_child:facts->is_child").in("id", readingIds);
@@ -121,10 +121,10 @@ export async function writeScreensPro(admin: SupabaseClient, readingIds: string[
     const ob = ((r.content?.v7 as Record<string, unknown> | undefined)?.bond ?? {}) as Record<string, unknown>;
     const shown = (["headline", "needs", "rub"] as const).map((k) => (ob[k] as { text?: string } | undefined)?.text).concat(((ob.click ?? []) as { text?: string }[]).map((z) => z.text)).filter(Boolean).map((t) => `- ${t}`).join("\n");
     await Promise.all(screensRequests(x, r.locale, shown).filter((q) => !opts.only || q.name.startsWith(opts.only)).map(async (q) => { const o = await call(ctx, q.system, q.user, `v7_pro1_${q.name}`, q.schema, 12000, () => [], "medium", true); if (o.out) outs[q.name] = o.out; }));
-    const ok = (opts.only === "today" ? ["today_a", "today_b"] : opts.only === "bond" ? ["bond"] : ["today_a", "today_b", "calendar", "bond"]).every((k) => outs[k]);
+    const ok = (opts.only === "today" ? ["today_a", "today_b"] : opts.only === "bond" ? ["bond"] : opts.only === "calendar" ? ["calendar"] : ["today_a", "today_b", "calendar", "bond"]).every((k) => outs[k]);
     per.push({ locale: r.locale, ms: Date.now() - t1, calls: tot.calls, cost: Number(tot.cost.toFixed(5)), ok });
     const asm = ok ? assemble(x, r.locale, outs) : null;
-    results.push({ r, v: asm && opts.only === "today" ? { today_pro: asm.today_pro } as typeof asm : asm && opts.only === "bond" ? { bond_pro: asm.bond_pro } as typeof asm : asm });
+    results.push({ r, v: asm && opts.only === "today" ? { today_pro: asm.today_pro } as typeof asm : asm && opts.only === "bond" ? { bond_pro: asm.bond_pro } as typeof asm : asm && opts.only === "calendar" ? { calendar_pro: asm.calendar_pro } as typeof asm : asm });
   }
   const summary = { total_ms: Date.now() - t0, per_locale: per, md: x.md.planet, ad: x.ad.planet, on_now: x.areas.filter((a) => a.on).map((a) => a.h) };
   if (opts.dryRun) return { ok: true, dry_run: true, ...summary, preview: results.map((y) => y.v) };

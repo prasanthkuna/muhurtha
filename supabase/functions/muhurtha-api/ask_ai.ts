@@ -291,6 +291,18 @@ export function humanDates(t: string, locale: string): string {
   const m = MONTHS[locale] ?? MONTHS.en;
   return t.replace(/\b((?:19|20)\d\d)-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?\b/g, (_x, y: string, mo: string) => `${m[Number(mo) - 1]} ${y}`);
 }
+const EN_MONTHS = "January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec";
+/** English "July 26" / "26 July" without a year: a day number is never shown; say early, mid or late month instead. */
+export function noDayNumbers(t: string): string {
+  const part = (d: number) => (d <= 10 ? "early" : d <= 20 ? "mid" : "late");
+  const fix = (prep: string | undefined, d: string, m: string) => {
+    const p = (prep ?? "").trim().toLowerCase();
+    return `${p && p !== "on" && p !== "in" ? `${p} ` : "in "}${part(Number(d))} ${m}`;
+  };
+  return t
+    .replace(new RegExp(`\\b(on |in |from |to |until |by |before |after |since )?(${EN_MONTHS})\\.? (\\d{1,2})(?:st|nd|rd|th)?(?!\\d|,? ?\\d{4})\\b`, "g"), (_x, p: string | undefined, m: string, d: string) => fix(p, d, m))
+    .replace(new RegExp(`\\b(on |in |from |to |until |by |before |after |since )?(\\d{1,2})(?:st|nd|rd|th)? (${EN_MONTHS})\\b(?! \\d{4})`, "g"), (_x, p: string | undefined, d: string, m: string) => fix(p, d, m));
+}
 /** when rows carry month precision only (YYYY-MM), for every language. */
 export const monthOnly = (v: string) => (/^\d{4}-\d{2}/.test(v) ? v.slice(0, 7) : v);
 /** Labels never carry a semicolon. */
@@ -311,6 +323,7 @@ function clean(a: unknown, locale: string, months: Set<string>): { ans: AiAnswer
   const o = a as Record<string, unknown>;
   const fix = (s: unknown) => {
     let t = humanDates(String(s ?? "").replace(/\s+/g, " ").trim(), locale);
+    if (locale === "en") t = noDayNumbers(t);
     if (locale === "en") t = t.replace(EN_HEDGE_TAILS, ".").replace(PLAY_ANYWAY, "").trim();
     if (locale === "hi") for (const [rx, to] of HI_NATIVE) t = t.replace(rx, to);
     return t;

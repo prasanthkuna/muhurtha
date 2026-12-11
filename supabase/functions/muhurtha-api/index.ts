@@ -23,6 +23,7 @@ import { removeLifeGuide, writeLifeGuide } from "./life_guide.ts";
 import { askAiPreview } from "./ask_ai.ts";
 import { removeScreensPro, writeScreensPro } from "./screens_pro.ts";
 import { v7QueueTick } from "./v7_queue.ts";
+import { repairTeluguReading } from "./v7_repair.ts";
 import { featureState } from "./features.ts";
 import { lunaProbe, primaryProvider, readingModel } from "./openai_responses.ts";
 import { maxAttempts, openAiAllowed } from "./llm_policy.ts";
@@ -355,6 +356,17 @@ async function serveRequest(req: Request): Promise<Response> {
       console.log("[v7_queue]", JSON.stringify(result).slice(0, 400));
       return new Response(JSON.stringify(result), { headers: { ...cors, "Content-Type": "application/json" } });
     }
+    if (body.action === "v7_script_repair") {
+      // MUH-21: admin-only Telugu script/wording repair of one reading (dry_run by default).
+      const cronSecret = Deno.env.get("PUSH_CRON_SECRET") ?? "";
+      const given = req.headers.get("x-push-cron-secret") ?? "";
+      if (!(cronSecret && given === cronSecret) && !isServiceRoleRequest(req, serviceKey)) {
+        return new Response(JSON.stringify({ error: "forbidden" }), { status: 403, headers: { ...cors, "Content-Type": "application/json" } });
+      }
+      const adminSupabase = createClient(Deno.env.get("SUPABASE_URL") ?? "", serviceKey);
+      const result = await repairTeluguReading(adminSupabase, String(body.reading_id ?? ""), { dryRun: body.dry_run !== false });
+      return new Response(JSON.stringify(result), { headers: { ...cors, "Content-Type": "application/json" } });
+    }
     if (body.action === "feature_flags") {
       // MUH-19: admin read of the edge kill switches (no secrets, just on/off).
       const cronSecret = Deno.env.get("PUSH_CRON_SECRET") ?? "";
@@ -373,7 +385,7 @@ async function serveRequest(req: Request): Promise<Response> {
       }
       const adminSupabase = createClient(Deno.env.get("SUPABASE_URL") ?? "", serviceKey);
       const ids = (Array.isArray(body.reading_ids) ? body.reading_ids : [body.reading_id]).map(String).filter(Boolean).slice(0, 3);
-      const result = body.action === "v7_screens_pro_remove" ? await removeScreensPro(adminSupabase, ids[0] ?? "") : await writeScreensPro(adminSupabase, ids, { dryRun: body.dry_run !== false, only: body.only === "today" ? "today" : body.only === "bond" ? "bond" : undefined });
+      const result = body.action === "v7_screens_pro_remove" ? await removeScreensPro(adminSupabase, ids[0] ?? "") : await writeScreensPro(adminSupabase, ids, { dryRun: body.dry_run !== false, only: body.only === "today" ? "today" : body.only === "bond" ? "bond" : body.only === "calendar" ? "calendar" : undefined });
       return new Response(JSON.stringify(result), { headers: { ...cors, "Content-Type": "application/json" } });
     }
     if (body.action === "ask_ai_preview") {

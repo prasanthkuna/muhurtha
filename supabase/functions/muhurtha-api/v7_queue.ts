@@ -12,11 +12,12 @@ import { sheetBatchCount, writeV7 } from "./v7.ts";
 import { writeLifeGuide } from "./life_guide.ts";
 import { writeScreensPro } from "./screens_pro.ts";
 import type { V2Facts } from "./reading_v2.ts";
+import { repairTeluguReading } from "./v7_repair.ts";
 
 export const MAX_ATTEMPTS = 4;
 /** Ordered steps for one reading. */
-export function pipelineSteps(sheetBatches: number): string[] {
-  return ["decode", "life", "tbc", ...Array.from({ length: Math.max(0, sheetBatches) }, (_, i) => `sheet:${i}`), "guide", "pro_today", "pro_bond"];
+export function pipelineSteps(sheetBatches: number, locale = "en"): string[] {
+  return ["decode", "life", "tbc", ...Array.from({ length: Math.max(0, sheetBatches) }, (_, i) => `sheet:${i}`), "guide", "pro_today", "pro_calendar", "pro_bond", ...(locale === "te" ? ["repair"] : [])];
 }
 type Res = { ok?: boolean; error?: string; cost_usd?: number; per_locale?: { cost?: number }[] };
 export const costOf = (r: Res) => Number(r.cost_usd ?? (r.per_locale ?? []).reduce((a, x) => a + Number(x.cost ?? 0), 0)) || 0;
@@ -27,11 +28,13 @@ export async function runStep(admin: SupabaseClient, readingId: string, step: st
   if (step.startsWith("sheet:")) return await writeV7(admin, readingId, { dryRun: false, screens: ["sheet"], batch: Number(step.slice(6)) || 0 }) as Res;
   if (step === "guide") return await writeLifeGuide(admin, [readingId], { dryRun: false }) as Res;
   if (step === "pro_today") return await writeScreensPro(admin, [readingId], { dryRun: false, only: "today" }) as Res;
+  if (step === "pro_calendar") return await writeScreensPro(admin, [readingId], { dryRun: false, only: "calendar" }) as Res;
+  if (step === "repair") return await repairTeluguReading(admin, readingId) as Res;
   if (step === "pro_bond") return await writeScreensPro(admin, [readingId], { dryRun: false, only: "bond" }) as Res;
   return { ok: false, error: "unknown_step" };
 }
 
-type Job = { reading_id: string; steps: string[] | null; step: number; attempts: number; cost_usd: number; ms: number; log: unknown[] };
+type Job = { locale?: string | null; reading_id: string; steps: string[] | null; step: number; attempts: number; cost_usd: number; ms: number; log: unknown[] };
 /** One tick: claim one job, run its next step, and keep going only while the tick is young (one generation at a time). */
 export async function v7QueueTick(admin: SupabaseClient, opts: { youngMs?: number } = {}) {
   if (!featureOn("V7_PIPELINE")) return { ok: true, skipped: "V7_PIPELINE off" };
@@ -41,12 +44,18 @@ export async function v7QueueTick(admin: SupabaseClient, opts: { youngMs?: numbe
   if (!job) return { ok: true, idle: true };
   const t0 = Date.now();
   let steps = job.steps ?? [];
+  {
+    // A reading replaced by a newer one (birth details edited, language switched) is not worth any model call.
+    const { data: st } = await admin.from("readings").select("status").eq("id", job.reading_id).maybeSingle();
+    const status = (st as { status?: string } | null)?.status;
+    if (status === "superseded" || status === "failed" || !status) return await finish(admin, job, { status: "skipped", last_error: `reading_${status ?? "missing"}`, finished_at: new Date().toISOString() });
+  }
   if (!steps.length) {
-    const { data: r } = await admin.from("readings").select("facts").eq("id", job.reading_id).maybeSingle();
+    const { data: r } = await admin.from("readings").select("facts, locale").eq("id", job.reading_id).maybeSingle();
     const f = (r as { facts?: V2Facts | null } | null)?.facts;
     if (!f) return await finish(admin, job, { status: "failed", last_error: "no_facts" });
     if ((f as { is_child?: boolean }).is_child) return await finish(admin, job, { status: "skipped", last_error: "child_chart" });
-    steps = pipelineSteps(sheetBatchCount(f));
+    steps = pipelineSteps(sheetBatchCount(f), String((r as { locale?: string } | null)?.locale ?? job.locale ?? "en"));
   }
   let i = job.step, cost = Number(job.cost_usd) || 0, ms = Number(job.ms) || 0;
   const log = Array.isArray(job.log) ? [...job.log] : [];
