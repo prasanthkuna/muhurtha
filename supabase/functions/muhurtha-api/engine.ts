@@ -7760,6 +7760,7 @@ export async function askStreamResponse(
               const r = await runAskAi({
                 bi, question, locale, now: Date.now(), lat: profile.current_lat ?? null, lng: profile.current_lng ?? null, zone: tz,
                 history, promptKey: `askai:${bi.id}:${targetDate}`, onHeadline: (h) => emit(h),
+                enCache: { day: targetDate, read: async (k) => (await readAskAiCache(admin, profile.id, k))?.answer ?? null, write: (k, ans) => writeAskAiCache(admin, { profile_id: profile.id, cache_key: k, day: targetDate, locale: "en", answer: ans, meta: { from: "te_hi_first_pass" } }) },
               });
               aiAnswer = r.answer;
               const usage = { input_tokens: r.usage.input_tokens, cached_tokens: r.usage.cached_tokens, cache_write_tokens: 0, output_tokens: r.usage.output_tokens, reasoning_tokens: r.usage.reasoning_tokens, total_tokens: r.usage.input_tokens + r.usage.output_tokens };

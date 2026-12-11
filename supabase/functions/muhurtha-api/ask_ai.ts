@@ -151,7 +151,7 @@ function system(): string {
 const VOICE_TE = [
   "You rewrite an approved Vedic astrology answer (JSON, in English) into natural spoken Telugu for a user in Hyderabad. Keep the meaning, planets, dates and the JSON shape exactly; never add or drop a fact. Keep 'planet', 'from', 'to', 'good' and 'kind' unchanged; translate headline, why[].text, when[].label, tip; copy facts_used unchanged (English).",
   "STYLE: a warm friend who knows jyotisham, polite-casual: always మీరు and -ండి endings, never నువ్వు, రా, రేయ్. Short sentences, max 2 per field. headline one sentence. when labels max 4 words. The tip ends with its verb (…చూసుకోండి.).",
-  "WORDS: no house numbers or position ordinals in any form (no పదో స్థానం, ఏడో స్థానం, ఏడవ స్థానం, అష్టమ స్థానం, పన్నెండో స్థానం, ధనస్థానం, 'చంద్రరాశి నుంచి ఏడవ', no digits before స్థానం or ఇల్లు); if the English says Saturn is 7th from the Moon, say శని ఇప్పుడు మీ బంధాల వైపు ఉంది. Never write డి4, డి9, డి10 or test names: say ఆస్తి చక్రం, వివాహ చక్రం (నవాంశ), వృత్తి చక్రం, రక్త పరీక్ష. Use life-area words: పని, ఉద్యోగం, డబ్బు, ఇల్లు, బంధం, ఖర్చులు, నిద్ర, ఆరోగ్యం, ప్రయాణం. Named terms ఏలినాటి శని and అష్టమ శని are fine. Plain words, not bookish: promotion = ఉద్యోగంలో పై మెట్టు, career = పని, recognition = పనికి పేరు, budget = ఖర్చుల లెక్క, doctor = వైద్యుడు, lawyer = న్యాయవాది, manager = పై అధికారి, plan = ఏర్పాటు, risk = తొందరపాటు నిర్ణయం, routine = రోజువారీ అలవాటు, agreement = ఒప్పందం. Only ఫోన్ and టైమ్ may stay English. Never: పదోన్నతి, సూచించబడ్డ, యొక్క, మరియు, కలదు, ప్రణాళిక, ఖచ్చితమైన, ఆందోళన, అనుకూలమైన.",
+  "WORDS: no house numbers or position ordinals in any form (no పదో స్థానం, ఏడో స్థానం, ఏడవ స్థానం, అష్టమ స్థానం, పన్నెండో స్థానం, ధనస్థానం, 'చంద్రరాశి నుంచి ఏడవ', no digits before స్థానం or ఇల్లు); if the English says Saturn is 7th from the Moon, say శని ఇప్పుడు మీ బంధాల వైపు ఉంది. Never write డి4, డి9, డి10 or test names: say ఆస్తి చక్రం, వివాహ చక్రం (నవాంశ), వృత్తి చక్రం, రక్త పరీక్ష. Use life-area words: పని, ఉద్యోగం, డబ్బు, ఇల్లు, బంధం, ఖర్చులు, నిద్ర, ఆరోగ్యం, ప్రయాణం. Named terms ఏలినాటి శని and అష్టమ శని are fine. Plain words, not bookish: promotion = ఉద్యోగంలో పై మెట్టు, career = పని, recognition = పనికి పేరు, budget = ఖర్చుల లెక్క, doctor = వైద్యుడు, lawyer = న్యాయవాది, manager = పై అధికారి, plan = ఏర్పాటు, risk = తొందరపాటు నిర్ణయం, routine = రోజువారీ అలవాటు, agreement = ఒప్పందం. Only ఫోన్ and టైమ్ may stay English. Never: ఇంటర్వ్యూ (say ఉద్యోగ ముఖాముఖి), పదోన్నతి, సూచించబడ్డ, యొక్క, మరియు, కలదు, ప్రణాళిక, ఖచ్చితమైన, ఆందోళన, అనుకూలమైన.",
   "Dates in text: month name and year in Telugu (ఆగస్టు 2036), never 2036-08-27. One hedge at most per field (ఉండొచ్చు or రావొచ్చు once); never add చెప్పలేం or ఖచ్చితంగా కాదు. No emoji, no scores.",
   TE_RULES, TE_TAIL,
 ].join("\n");
@@ -166,6 +166,9 @@ const HI_NATIVE: [RegExp, string][] = [
   [/करियर|कैरियर/g, "काम-काज"], [/मैनेजर|बॉस/g, "ऊपर के अधिकारी"], [/बजट/g, "खर्च का हिसाब"], [/प्रमोशन|पदोन्नति/g, "तरक्की"],
   [/बिज़नेस|बिजनेस/g, "व्यापार"], [/रिस्क/g, "जोखिम"], [/टेंशन/g, "चिंता"], [/हेल्थ/g, "सेहत"], [/रैंक/g, "पद"], [/प्लान/g, "तैयारी"],
 ];
+/** Telugu words the voice pass must not use; replaced after the rewrite. */
+const TE_NATIVE: [RegExp, string][] = [[/ఇంటర్వ్యూలకు/g, "ఉద్యోగ ముఖాముఖికి"], [/ఇంటర్వ్యూలు/g, "ఉద్యోగ ముఖాముఖులు"], [/ఇంటర్వ్యూల/g, "ఉద్యోగ ముఖాముఖుల"], [/ఇంటర్వ్యూ/g, "ఉద్యోగ ముఖాముఖి"]];
+export const teNative = (t: string) => TE_NATIVE.reduce((a, [rx, to]) => a.replace(rx, to), t);
 /** English hedge tails the model sometimes adds. */
 const EN_HEDGE_TAILS = /,?\s*(?:though|but|although)\s+(?:results?\s+(?:may|can|will)\s+take\s+time|(?:it|this|that)\s+is\s+not\s+(?:certain|guaranteed)|nothing\s+is\s+(?:certain|guaranteed)|not\s+certain|no\s+guarantee)[^.]*\./gi;
 const PLAY_ANYWAY = /[^.]*\b(?:if you (?:still )?(?:play|bet|buy (?:a )?ticket)s?\b[^.]*anyway|anyway,? (?:play|bet)\b)[^.]*\.\s*/gi;
@@ -326,6 +329,7 @@ function clean(a: unknown, locale: string, months: Set<string>): { ans: AiAnswer
     if (locale === "en") t = noDayNumbers(t);
     if (locale === "en") t = t.replace(EN_HEDGE_TAILS, ".").replace(PLAY_ANYWAY, "").trim();
     if (locale === "hi") for (const [rx, to] of HI_NATIVE) t = t.replace(rx, to);
+    if (locale === "te") t = teNative(t);
     return t;
   };
   const headline = fix(o.headline);
@@ -393,11 +397,23 @@ async function quickHeadline(key: string, locale: "te" | "hi", en: string, usage
   return t && own.test(t) && !FOREIGN[locale].test(t) && t.length < 220 ? t : null;
 }
 
+/** Plain English version of the user's Telugu/Hindi question, so both languages run the same English agent. */
+async function translateQuestion(key: string, q: string, locale: "te" | "hi", usage: AiUsage, signal: AbortSignal): Promise<string | null> {
+  const sys = `Translate this ${locale === "te" ? "Telugu" : "Hindi"} question about a person's life and horoscope into one short plain English question. Keep the topic, time words (this year, next year, when) and any named period. Reply with the English question only.`;
+  const raw = await callStream(key, { model: MODEL, store: false, reasoning: { effort: "none" }, max_output_tokens: 120, prompt_cache_key: `askai-q-${locale}`, input: [{ role: "system", content: sys }, { role: "user", content: q.slice(0, 600) }], text: { verbosity: "low" } }, null, signal);
+  addUsage(usage, raw);
+  const t = textOf(raw).replace(/\s+/g, " ").trim().replace(/^["“]|["”]$/g, "");
+  return t && /[A-Za-z]/.test(t) && !/[\u0900-\u0DFF]/.test(t) && t.length < 300 ? t : null;
+}
+export const lastTurnOf = (history: { role: string; content: string }[]) => (history.length ? String(history[history.length - 1]?.content ?? "").slice(0, 300) : "");
+
 export type AskAiInput = {
   bi: BioRow; question: string; locale: string; now: number;
   lat?: number | null; lng?: number | null; zone?: string | null;
   history: { role: string; content: string }[];
   promptKey: string; deadlineMs?: number;
+  /** Telugu/Hindi reuse the English answer for the same user, day and question: read it from here or write the fresh one. */
+  enCache?: { day: string; read: (key: string) => Promise<AiAnswer | null>; write: (key: string, answer: AiAnswer) => Promise<void> };
   onHeadline: (h: string) => void;
 };
 
@@ -425,13 +441,25 @@ export async function runAskAi(inp: AskAiInput): Promise<AiResult> {
   const hard = setTimeout(() => ctl.abort(), inp.deadlineMs ?? 32_000);
   const calls: string[] = [];
   try {
+    // Telugu/Hindi: ask the English agent the English question; reuse the cached English answer when there is one.
+    let qAgent = inp.question, cachedEn: AiAnswer | null = null, enKey: string | null = null;
+    if (locale !== "en") {
+      const qe = await translateQuestion(key, inp.question, locale, usage, ctl.signal).catch(() => null);
+      if (qe) {
+        qAgent = qe;
+        if (inp.enCache) {
+          enKey = await askAiCacheKey([ASK_AI_VERSION, inp.bi.id, "en", inp.enCache.day, normalizeAskQuestion(qe), lastTurnOf(inp.history)]);
+          cachedEn = await inp.enCache.read(enKey).catch(() => null);
+        }
+      }
+    }
     const hist = inp.history.slice(-6).map((h) => ({ role: h.role === "assistant" ? "assistant" : "user", content: String(h.content).slice(0, 1500) }));
     const input: unknown[] = [
       { role: "system", content: system() },
       { role: "system", content: `CHART FACTS (from our engine; dates are YYYY-MM-DD, India time):\n${facts}` },
       ...hist,
       ...(safety === "medical" || safety === "legal" ? [{ role: "system", content: SAFETY_HINT[safety] }] : []),
-      { role: "user", content: inp.question.slice(0, 600) },
+      { role: "user", content: qAgent.slice(0, 600) },
     ];
     const base = { model: MODEL, store: true, reasoning: { effort: "low" }, max_output_tokens: 4000, prompt_cache_key: inp.promptKey, text: { format: { type: "json_schema", name: "ask_answer", strict: true, schema: SCHEMA }, verbosity: "low" } };
     // English: stream the headline straight to the screen. Telugu/Hindi: translate the English headline in a fast
@@ -441,7 +469,7 @@ export async function runAskAi(inp: AskAiInput): Promise<AiResult> {
       quick = quickHeadline(key, locale, h, usage, ctl.signal).then((t) => { if (t) onHeadline(t); }).catch(() => {});
     });
     let raw: Raw | null = null, prevId: string | null = null, next: unknown[] = input, rounds = 0;
-    for (; rounds < 4; rounds++) {
+    for (; rounds < 4 && !cachedEn; rounds++) {
       const late = Date.now() - t0 > 9_000 || rounds >= 3;
       const body: Record<string, unknown> = { ...base, input: next, tools: TOOL_DEFS, parallel_tool_calls: true, ...(late ? { tool_choice: "none" } : {}), ...(prevId ? { previous_response_id: prevId } : {}) };
       raw = await callStream(key, body, (t) => tap.push(t), ctl.signal);
@@ -458,9 +486,10 @@ export async function runAskAi(inp: AskAiInput): Promise<AiResult> {
         next.push({ type: "function_call_output", call_id: f.call_id, output: out });
       }
     }
-    if (!raw) throw new Error("ask_ai_no_response");
-    const en = clean(firstJson(textOf(raw)), "en", monthsIn(seen));
+    if (!raw && !cachedEn) throw new Error("ask_ai_no_response");
+    const en = cachedEn ? { ans: cachedEn, dropped: 0 } : clean(firstJson(textOf(raw!)), "en", monthsIn(seen));
     if (!en) throw new Error("ask_ai_bad_json");
+    if (!cachedEn && enKey && inp.enCache) await inp.enCache.write(enKey, en.ans).catch(() => {});
     const msThink = Date.now() - t0;
     if (locale === "en") {
       if (headlineMs == null) onHeadline(en.ans.headline);
@@ -511,7 +540,8 @@ export async function askAiPreview(admin: SupabaseClient, readingId: string, que
     const hit = await readAskAiCache(admin, row.profile_id, key);
     if (hit) return { ok: true, cache_hit: true, ms: Date.now() - t0, answer: hit.answer, meta: { ...hit.meta, answer_en: undefined } };
   }
-  const res = await runAskAi({ bi: bi as BioRow, question, locale: loc, now: Date.now(), lat: p.current_lat, lng: p.current_lng, zone: p.current_timezone ?? "Asia/Kolkata", history, promptKey: `askai:${(bi as BioRow).id}:${day}`, onHeadline: () => {} });
+  const res = await runAskAi({ bi: bi as BioRow, question, locale: loc, now: Date.now(), lat: p.current_lat, lng: p.current_lng, zone: p.current_timezone ?? "Asia/Kolkata", history, promptKey: `askai:${(bi as BioRow).id}:${day}`, onHeadline: () => {},
+    enCache: useCache ? { day, read: async (k) => (await readAskAiCache(admin, row.profile_id, k))?.answer ?? null, write: (k, a) => writeAskAiCache(admin, { profile_id: row.profile_id, cache_key: k, day, locale: "en", answer: a, meta: { from: "te_hi_first_pass" } }) } : undefined });
   const meta = { model: MODEL, prompt_version: ASK_AI_VERSION, cost_usd: Math.round(res.usage.cost * 1e5) / 1e5, latency_ms: res.ms_total, headline_ms: res.headline_ms, think_ms: res.ms_think, rounds: res.rounds, tools: res.calls, voice_retries: res.voice_retries, safety: res.safety, dropped_when: res.dropped_when, cached: false, preview: true };
   if (useCache) await writeAskAiCache(admin, { profile_id: row.profile_id, cache_key: key, day, locale: loc, answer: res.answer, meta: { ...meta, answer_en: res.answer_en } }).catch(() => {});
   return { ok: true, cache_hit: false, ms: Date.now() - t0, answer: res.answer, answer_en: res.answer_en, usage: res.usage, meta };

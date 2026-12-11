@@ -39,3 +39,13 @@ Deno.test("ask ai: no day numbers in English text", () => {
   assertEquals(noDayNumbers("The window opens in March 2029 and May 2030."), "The window opens in March 2029 and May 2030.");
   assertEquals(noDayNumbers("Between 12 Oct 2027 and mid 2028"), "Between 12 Oct 2027 and mid 2028");
 });
+
+Deno.test("ask ai: Telugu interview word is replaced; English cache key ignores case and punctuation", async () => {
+  const { teNative, askAiCacheKey, normalizeAskQuestion, lastTurnOf } = await import("./ask_ai.ts");
+  assertEquals(teNative("ఇంటర్వ్యూలకు వెళ్లండి, ఇంటర్వ్యూ బాగా సాగుతుంది."), "ఉద్యోగ ముఖాముఖికి వెళ్లండి, ఉద్యోగ ముఖాముఖి బాగా సాగుతుంది.");
+  const a = await askAiCacheKey(["askai2", "bi1", "en", "2026-12-11", normalizeAskQuestion("Is next year a good time to change my job?"), lastTurnOf([])]);
+  const b = await askAiCacheKey(["askai2", "bi1", "en", "2026-12-11", normalizeAskQuestion("is next year a GOOD time to change my job"), lastTurnOf([])]);
+  const c = await askAiCacheKey(["askai2", "bi1", "en", "2026-12-12", normalizeAskQuestion("is next year a good time to change my job"), lastTurnOf([])]);
+  assertEquals(a, b);
+  assertEquals(a === c, false);
+});
