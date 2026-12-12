@@ -15,7 +15,7 @@ export default function AuthPage() {
   const { t } = useLocale();
   const router = useRouter();
   const params = useSearchParams();
-  const nextPath = params.get("next") || "/decode";
+  const nextPath = params.get("next") || "/you";
   const urlError = params.get("error");
   const urlErrorDesc = params.get("error_description");
 
@@ -82,7 +82,7 @@ export default function AuthPage() {
       setBusy(false);
       return;
     }
-    const dest = await resolveInitialAppPath(supabase, nextPath.startsWith("/") ? nextPath : "/decode");
+    const dest = await resolveInitialAppPath(supabase, nextPath.startsWith("/") ? nextPath : "/you");
     router.replace(dest);
   }
 

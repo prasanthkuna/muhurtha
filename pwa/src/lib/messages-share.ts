@@ -4,7 +4,7 @@ export const EXTRA: Record<"en" | "te" | "hi", Record<string, string>> = {
     "shareCard.share": "Share",
     "shareWa.label": "Share on WhatsApp",
     "shareWa.opening": "Opening WhatsApp…",
-    "shareWa.from.decode": "From my Decode",
+    "shareWa.from.decode": "About me",
     "shareWa.from.life": "From my Life map",
     "shareWa.from.bond": "From our Bond",
     "shareWa.from.today": "From my Today",

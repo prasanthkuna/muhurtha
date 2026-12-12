@@ -10,6 +10,7 @@ import { clip } from "@/lib/share/builders";
 import { SignMedallion } from "@/components/celestial/sign-medallion";
 import { type V7View } from "@/lib/v7";
 import { IconMedallion } from "./icons";
+import { YourBalance } from "./balance";
 import { useV7Copy, useV7Label, v7Tile as tile } from "./why";
 
 export type V7Sign = { moonSignKey?: string | null; moonSymbol?: string; moonSignLabel?: string } | null | undefined;
@@ -94,6 +95,8 @@ export function DecodeV7({ v, chapterTitle, footer, sign }: { v: V7View; chapter
         <Topics v={v} />
 
         <Lucky v={v} />
+
+        {d.balance ? <YourBalance b={d.balance} /> : null}
 
         <Link href="/life#now" data-testid="v7-chapter" className={`${tile} flex items-center justify-between gap-3 transition-colors hover:border-gold-accent/40`}>
           <div className="min-w-0">

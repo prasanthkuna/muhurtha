@@ -92,7 +92,7 @@ export const V5: Record<AppLocale, Record<string, string>> = {
     "ask5.src.today": "Today",
     "ask5.src.calendar": "Calendar",
     "ask5.src.life": "Life",
-    "ask5.src.decode": "Decode",
+    "ask5.src.decode": "You",
     "explain.forYou": "For you",
   },
   te: {

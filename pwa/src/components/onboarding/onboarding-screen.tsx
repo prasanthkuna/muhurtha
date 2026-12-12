@@ -130,7 +130,7 @@ export function OnboardingScreen() {
       // Start the reading, then hand off to Decode right away: its Navagraha loader shows the
       // real job progress. Never hold the user here for more than a few seconds.
       await Promise.race([startChartGeneration(locale), new Promise((r) => setTimeout(r, 12_000))]);
-      router.replace("/decode");
+      router.replace("/you");
     } catch (err) {
       setError(err instanceof Error ? err.message : t("onboarding.saveFailed"));
       setBusy(false);

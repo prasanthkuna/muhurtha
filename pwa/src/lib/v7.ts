@@ -28,11 +28,14 @@ export type V7GMd = {
   section: "early" | "recent" | "current" | "next" | "later"; tone: V7ProTone; title: string; gist: string; best_heavy: string;
   best: string | null; heavy: string | null; beats: { k: "opening" | "turning" | "ending"; when: string; text: string }[]; ads: V7GAd[]; areas?: V7GArea[];
 };
+export type V7RemedyItem = { planet: string; category: string; kind: string; text: string; why: string; day: string };
+export type V7Balance = { lifelong: V7RemedyItem[]; phase: V7RemedyItem[]; daily: V7RemedyItem; stone: { planet: string; text: string } | null; stone_note: string; version: string };
+export type V7Phase = { key: "previous" | "current" | "next"; ad_id: string; md: string; ad: string; start_iso: string; end_iso: string; geo: string; open: { start_iso: string; end_iso: string; label: string } | null; heavy: { start_iso: string; end_iso: string; label: string } | null; remedies: V7RemedyItem[] };
 export type V7Guide4 = {
   version: "guide4" | "guide5"; locale: string; at: string; now_iso: string; age_now: number; exact: boolean;
   lagna: string; moon_sign: string; star: string; pada: number; atmakaraka: string;
   planets: V7GPlanet[]; yogas: { key: string; planets: string[]; name: string; gloss: string; cond?: string; weak: string | null }[]; d10: string | null;
-  timeline: { planet: string; start_iso: string; end_iso: string; tone: V7ProTone; current: boolean }[]; mds: V7GMd[]; life_areas?: V7GLifeArea[];
+  timeline: { planet: string; start_iso: string; end_iso: string; tone: V7ProTone; current: boolean }[]; mds: V7GMd[]; life_areas?: V7GLifeArea[]; phases?: V7Phase[];
 };
 /** MUH-16 pro1 (owner-only keys; screens render them only when present). */
 export type V7ProDay = { date: string; star: string; star_name: string; tara: string; tara_good: boolean; from_moon: number; chandra_good: boolean; h: number; on: boolean; best: boolean; low: boolean };
@@ -47,7 +50,7 @@ export type V7View = {
     sides: Record<"outer" | "inner" | "core", { headline: string; text: string; basis: string[]; why?: string[] }>;
     misread: { seen_as: string; really: string; basis: string[]; why?: string[] };
     forces: V7Force[]; gift: V7Line; trap: V7Line & { fix: string }; share: V7Line;
-    topics: V7Topic[]; top: string[]; lucky: V7Lucky;
+    topics: V7Topic[]; top: string[]; lucky: V7Lucky; balance?: V7Balance;
   };
   life?: { guide?: V7Guide4 | { version?: string }; chapters: V7Chapter[]; moves: V7Topic[]; current_chapter_id: number | null; stages?: { key: string; label: string; age_from: number; age_to: number; chapter_ids: number[] }[] };
   today?: { days: V7Day[]; period: V7Line; weeks?: V7Line[] };

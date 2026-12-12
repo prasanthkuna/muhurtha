@@ -3,6 +3,7 @@ import { updateSession } from "@/lib/supabase/middleware";
 import { APP_MODE_COOKIE, CANONICAL_ORIGIN, isLegacyHost } from "@/lib/site";
 
 const APP_PREFIXES = [
+  "/you",
   "/decode",
   "/today",
   "/life",
@@ -74,7 +75,7 @@ export async function middleware(request: NextRequest) {
   if (request.nextUrl.pathname === "/" && request.nextUrl.searchParams.has("code")) {
     const url = request.nextUrl.clone();
     url.pathname = "/auth/callback";
-    if (!url.searchParams.has("next")) url.searchParams.set("next", "/decode");
+    if (!url.searchParams.has("next")) url.searchParams.set("next", "/you");
     return NextResponse.redirect(url, 307);
   }
 

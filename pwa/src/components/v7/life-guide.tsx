@@ -8,6 +8,7 @@ import { useLocale } from "@/context/locale-context";
 import { grahaName, grahaSymbol } from "@/design-system/graha";
 import type { V7GAd, V7GArea, V7GMd, V7GSky, V7Guide4, V7ProTone } from "@/lib/v7";
 import { ShareUnit } from "@/components/share/share-unit";
+import { PhaseSwitcher } from "./balance";
 import { IconMedallion } from "./icons";
 import { useV7Label, v7Tile } from "./why";
 
@@ -373,6 +374,7 @@ export function LifeGuide({ g }: { g: V7Guide4 }) {
   return (
     <div className={cn("space-y-5", g.locale === "te" ? "[&_p]:leading-[1.75] [&_li]:leading-[1.7] [&_span]:leading-[1.65]" : "")} lang={g.locale === "te" ? "te" : undefined} data-testid="life-loaded" data-life-version={g.version}>
       <PageHeader eyebrow={c("eyebrow")} title={c("title")} className="mb-0" />
+      <PhaseSwitcher g={g} />
       <section className={v7Tile} data-testid="guide-explainer">
         <p className={label}>{c("how")}</p>
         <p className="mt-2 text-[15px] leading-relaxed text-ink">{c("howText")}</p>

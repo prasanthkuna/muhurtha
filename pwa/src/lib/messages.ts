@@ -13,7 +13,7 @@ import { F6 } from "./messages-f6";
 type MessageTree = { [key: string]: string | MessageTree };
 
 const en: MessageTree = {
-  nav: { decode: "Decode", life: "Life", today: "Today", timing: "Timing", ask: "Ask" },
+  nav: { decode: "You", life: "Life map", today: "Today", timing: "Timing", ask: "Ask" },
   common: {
     loading: "Loading…",
     settings: "Settings",
@@ -413,7 +413,7 @@ const en: MessageTree = {
 };
 
 const te: MessageTree = {
-  nav: { decode: "డీకోడ్", life: "లైఫ్", today: "ఈరోజు", timing: "టైమింగ్", ask: "అడగండి" },
+  nav: { decode: "మీరు", life: "జీవిత పటం", today: "ఈరోజు", timing: "టైమింగ్", ask: "అడగండి" },
   common: {
     loading: "లోడ్ అవుతోంది…",
     settings: "సెట్టింగ్స్",
@@ -717,7 +717,7 @@ const te: MessageTree = {
 };
 
 const hi: MessageTree = {
-  nav: { decode: "डिकोड", life: "लाइफ", today: "आज", timing: "टाइमिंग", ask: "पूछें" },
+  nav: { decode: "आप", life: "जीवन नक्शा", today: "आज", timing: "टाइमिंग", ask: "पूछें" },
   common: {
     loading: "लोड हो रहा है…",
     settings: "सेटिंग्स",

@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 export async function signInWithGoogle(next: string): Promise<string | null> {
   const supabase = createClient();
   if (!supabase) return "Sign-in is not available right now.";
-  const safeNext = next.startsWith("/") && !next.startsWith("//") ? next : "/decode";
+  const safeNext = next.startsWith("/") && !next.startsWith("//") ? next : "/you";
   const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`;
   const { error } = await supabase.auth.signInWithOAuth({
     provider: "google",

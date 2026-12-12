@@ -42,7 +42,7 @@ export function ShareLanding({
   async function google(from: string) {
     setBusy(true);
     logProduct("signin_click", { surface: "share", from, type });
-    const err = await signInWithGoogle("/decode");
+    const err = await signInWithGoogle("/you");
     if (err) setBusy(false);
   }
 

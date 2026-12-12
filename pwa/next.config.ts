@@ -16,6 +16,9 @@ const nextConfig: NextConfig = {
     "/api/card/sample": ["./assets/fonts/**/*"],
   },
   // Type errors fail the build again (scripts/ are Bun-only and excluded in tsconfig).
+  async redirects() {
+    return [{ source: "/decode", destination: "/you", permanent: true }];
+  },
   async headers() {
     return [
       {

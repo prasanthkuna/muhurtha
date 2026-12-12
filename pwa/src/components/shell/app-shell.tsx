@@ -28,7 +28,7 @@ import {
  *  This list is fixed: no flag, plan, locale, stored preference or route may drop a tab,
  *  and Decode must always be first (Free and Pro alike). */
 const tabKeys = [
-  { href: "/decode", key: "nav.decode", primary: true, Icon: NavIconDecode, also: [] as string[] },
+  { href: "/you", key: "nav.decode", primary: true, Icon: NavIconDecode, also: ["/decode"] as string[] },
   { href: "/life", key: "nav.life", Icon: NavIconLife, also: [] as string[] },
   { href: "/calendar", key: "nav.calendar", Icon: NavIconCalendar, also: ["/timing"] },
   { href: "/bond", key: "nav.bond", Icon: NavIconBond, also: [] as string[] },

@@ -7,7 +7,8 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ReadingLocale } from "./reading_v2.ts";
-import { type Chart } from "./vedic_core.ts";
+import { type Chart, TARA, taraOf } from "./vedic_core.ts";
+export { TARA, taraOf };
 import { buildGuide, chartForReading } from "./life_guide.ts";
 import { AVOID, TE_TAIL, voice } from "./plain_voice.ts";
 import { call, type Ctx } from "./v7.ts";
@@ -18,7 +19,6 @@ import { featureOn } from "./features.ts";
 
 export const SCREENS_PRO_VERSION = "pro1";
 const NAK = ["Ashwini", "Bharani", "Krittika", "Rohini", "Mrigashira", "Ardra", "Punarvasu", "Pushya", "Ashlesha", "Magha", "Purva Phalguni", "Uttara Phalguni", "Hasta", "Chitra", "Swati", "Vishakha", "Anuradha", "Jyeshtha", "Mula", "Purva Ashadha", "Uttara Ashadha", "Shravana", "Dhanishta", "Shatabhisha", "Purva Bhadrapada", "Uttara Bhadrapada", "Revati"];
-export const TARA = ["Janma", "Sampat", "Vipat", "Kshema", "Pratyak", "Sadhana", "Naidhana", "Mitra", "Parama Mitra"];
 const TARA_GOOD = new Set(["Sampat", "Kshema", "Sadhana", "Mitra", "Parama Mitra"]);
 const CHANDRA_GOOD = new Set([1, 3, 6, 7, 10, 11]);
 const AREA_EN = ["Self", "Family and savings", "Courage and siblings", "Home and mother", "Children and study", "Daily work and health", "Partner", "Sudden changes", "Luck and teachers", "Career", "Income and friends", "Rest and far places"];
@@ -27,7 +27,6 @@ const S = { type: "string" };
 const A = (i: unknown, n?: number) => ({ type: "array", items: i, ...(n ? { minItems: n, maxItems: n } : {}) });
 
 /** Tara bala: count from the birth star to the day's star, in nines. */
-export const taraOf = (birthNak: number, dayNak: number) => TARA[(((dayNak - birthNak) % 27) + 27) % 27 % 9];
 
 /** Code-only day table from the 1st of this month, n days. No scores shown; each factor is named. */
 export function proDays(c: Chart, from: string, n: number, onNow: Set<number>) {

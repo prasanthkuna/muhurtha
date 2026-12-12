@@ -21,6 +21,9 @@ export const V7_VERSION = "v7.2";
 /** Owner-only rollout: profile ids allowed to get v7 content (and see the v7 screens). */
 /** v7 writer gate: on for every user (t199u); kill switch V7=off (features.ts). */
 import { featureOn } from "./features.ts";
+import { chartForReading } from "./life_guide.ts";
+import { classicalFacts, type Fact } from "./classical.ts";
+import { type RemedyPlan, selectRemedies } from "./remedy_engine.ts";
 export const v7Allowed = (profileId: string | null | undefined) => !!profileId && featureOn("V7");
 
 type Line = { text: string; basis: string[]; why?: string[] };
@@ -299,6 +302,7 @@ export type V7 = {
     gift: Line; trap: { text: string; fix: string; basis: string[]; why?: string[] }; share: Line;
     topics: { topic_id: string; name: string; text: string; basis: string[]; why?: string[] }[]; top: string[];
     lucky: ReturnType<typeof luckyFromChart>;
+    balance?: RemedyPlan;
   };
   life: {
     chapters: { chapter_id: number; title?: string; text: string; basis: string[]; why?: string[]; tense?: string; kind?: string; age_from?: number; age_to?: number; start_iso?: string; end_iso?: string; md?: string; ad?: string; topics?: string[]; sheet?: Sheet }[];
@@ -312,7 +316,7 @@ export type V7 = {
 };
 
 // ---------------------------------------------------------------- screen builders
-function decodeUser(c: Cards, sig: ReturnType<typeof signatures>, f: V2Facts) {
+function decodeUser(c: Cards, sig: ReturnType<typeof signatures>, f: V2Facts, deep: Fact[] = []) {
   const ll = lagnaLordOf(c);
   const arch = ((f.natal as Record<string, unknown>)?.archetype ?? null) as Record<string, string> | null;
   return [
@@ -333,6 +337,9 @@ function decodeUser(c: Cards, sig: ReturnType<typeof signatures>, f: V2Facts) {
     arch ? `MINOR NOTE (birth-star style, use at most as colour, never for the title): ${arch.core}; ${arch.strength}.` : "",
     "",
     "FACTS (id: fact):", factsList(c),
+    ...(deep.length ? ["", "DEEPER SIGNALS (classical read; rare for other people, so these make the lines unmistakable; never quote their wording or name any technique; turn each into a plain everyday observation):",
+      ...deep.map((x) => `- [${x.kind}] ${x.en}`),
+      "USE THEM: misread (seen_as and really) must be built on a [jaimini] signal when one is given (the gap between how people see them and who they are). gift and trap must use a [jaimini] or [avastha] signal about their core talent. One force line may carry an [avastha] texture. Keep the basis ids from FACTS as usual."] : []),
   ].join("\n");
 }
 const DECODE_SCHEMA = (sig: string[]) => O({
@@ -513,7 +520,15 @@ export async function writeV7(admin: SupabaseClient | null, readingId: string, o
 
   const tDec = Date.now();
   if (screens.has("decode")) {
-    const p1 = await call(ctx, system(L, "Decode (who you are)"), decodeUser(c, sig, f), "v7_decode", DECODE_SCHEMA(sigP), 16000);
+    // V2: classical signal layer + remedy engine from the real chart (pure code, never model-chosen).
+    let deep: Fact[] = [], balance: RemedyPlan | undefined;
+    try {
+      const { data: bi } = admin ? await admin.from("readings").select("birth_input_id").eq("id", r.id).maybeSingle() : { data: null };
+      const bid = (bi as { birth_input_id?: string } | null)?.birth_input_id;
+      const vc = admin && bid ? await chartForReading(admin, bid) : null;
+      if (vc) { const now = Date.now(); deep = classicalFacts(vc, now).filter((x) => x.hero).slice(0, 8); balance = selectRemedies(vc, now, L === "hi" ? "hi" : L === "te" ? "te" : "en"); }
+    } catch (e) { console.log("[v7] classical skipped", String(e).slice(0, 120)); }
+    const p1 = await call(ctx, system(L, "Decode (who you are)"), decodeUser(c, sig, f, deep), "v7_decode", DECODE_SCHEMA(sigP), 16000);
     if (!p1.out) return { ok: false, error: "decode_failed", cost_usd: ctx.tot.cost, calls: ctx.tot.calls };
     const d = p1.out as unknown as V7["decode"] & { forces: { planet: Planet; text: string; basis: string[] }[] };
     const said = [d.title.text, d.hook.text, d.sides.outer.text, d.sides.inner.text, d.sides.core.text, d.misread.really, ...d.forces.map((x) => x.text), d.gift.text, d.trap.text].map((t) => `- ${t}`).join("\n");
@@ -534,6 +549,7 @@ export async function writeV7(admin: SupabaseClient | null, readingId: string, o
       gift: withWhy(d.gift, c, L), trap: withWhy(d.trap, c, L), share: withWhy(d.share, c, L),
       topics: ts.map((t) => withWhy({ topic_id: t.topic_id, name: topicName(t.topic_id), text: t.text, basis: t.basis }, c, L)), top,
       lucky: luckyFromChart(c, L),
+      ...(balance ? { balance } : {}),
     };
   }
   timings.decode = Date.now() - tDec;

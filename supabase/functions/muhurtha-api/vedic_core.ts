@@ -61,6 +61,9 @@ export function natFriend(viewer: P, other: P): Friend {
 
 // ---------------------------------------------------------------- small helpers
 const norm = (d: number) => ((d % 360) + 360) % 360;
+/** Tara bala (moved to core for the remedy engine and screens): count from the birth star to the day's star, in nines. */
+export const TARA = ["Janma", "Sampat", "Vipat", "Kshema", "Pratyak", "Sadhana", "Naidhana", "Mitra", "Parama Mitra"];
+export const taraOf = (birthNak: number, dayNak: number) => TARA[(((dayNak - birthNak) % 27) + 27) % 27 % 9];
 export const nth = (from: number, to: number) => ((to - from + 12) % 12) + 1;
 export type Dignity = "exalted" | "moolatrikona" | "own" | "friendly" | "neutral" | "enemy" | "debilitated" | "";
 export function dignity(p: P, lon: number): Dignity {

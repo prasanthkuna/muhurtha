@@ -147,7 +147,7 @@ export function WelcomeScreen({ panchang }: { panchang: PublicPanchang | null })
   const router = useRouter();
   // Read the query in an effect (not useSearchParams) so the whole screen is prerendered as
   // static HTML: real copy and the Google button paint before any JS runs.
-  const [next, setNext] = useState("/decode");
+  const [next, setNext] = useState("/you");
   useEffect(() => {
     const n = new URLSearchParams(window.location.search).get("next");
     if (n && n.startsWith("/") && !n.startsWith("//")) setNext(n);
@@ -187,7 +187,7 @@ export function WelcomeScreen({ panchang }: { panchang: PublicPanchang | null })
       const { data } = await supabase.auth.getSession();
       if (!data.session) return;
       const n = new URLSearchParams(window.location.search).get("next");
-      const dest = n && n.startsWith("/") && !n.startsWith("//") ? n : "/decode";
+      const dest = n && n.startsWith("/") && !n.startsWith("//") ? n : "/you";
       router.replace(await resolveInitialAppPath(supabase, dest));
     })();
   }, [router]);
