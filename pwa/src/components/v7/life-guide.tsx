@@ -63,12 +63,18 @@ const TONE_CLS: Record<V7ProTone, string> = {
 const BAR_CLS: Record<V7ProTone, string> = { support: "bg-emerald-600/70", mixed: "bg-gold-accent/70", cost: "bg-rose-600/60" };
 type C = (k: string, v?: Record<string, string | number>) => string;
 
+/** Audit P0 #91-#94: past / current / future always from the real clock, never the tense stored at generation time. */
+const liveTense = (x: { start_iso: string; end_iso: string }, now = Date.now()) => { const s = Date.parse(x.start_iso), e = Date.parse(x.end_iso); return e <= now ? "past" : s > now ? "future" : "current"; };
+const STALE = { en: "This chapter began after your reading was written. It refreshes with your next reading.", te: "మీ రీడింగ్ రాసిన తర్వాత ఈ దశ మొదలైంది. తదుపరి రీడింగ్‌తో ఇది కొత్తగా వస్తుంది.", hi: "यह अध्याय आपकी रीडिंग लिखे जाने के बाद शुरू हुआ। अगली रीडिंग के साथ यह नया हो जाएगा।" } as const;
 function useG(g: V7Guide4) {
   useLocale();
   const lang = (g.locale === "te" ? "te" : "en") as "en" | "te";
   const c: C = (k, v = {}) => fill(COPY[lang][k] ?? COPY.en[k] ?? k, v);
   const pn = (p: string) => (lang === "en" ? p : grahaName(p, lang as L) || p);
-  const mon = (iso: string) => new Date(iso).toLocaleDateString(lang === "te" ? "te-IN" : "en-IN", { month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
+  // Audit P0 #19/#20: when the birth time is not exact and the sub-chapter is not settled, show years only.
+  // Audit P1 #97: dates in the reader's own time zone, not a hardcoded IST.
+  const approxDates = (g as { dates_exact?: boolean }).dates_exact === false && (g as { dasha_stable?: boolean | null }).dasha_stable !== true;
+  const mon = (iso: string) => new Date(iso).toLocaleDateString(lang === "te" ? "te-IN" : "en-IN", approxDates ? { year: "numeric" } : { month: "short", year: "numeric" });
   const yr = (iso: string) => new Date(iso).getUTCFullYear();
   const at = (h: number) => AREA_T[lang][h - 1] ?? "";
   return { c, pn, mon, yr, at };
@@ -202,7 +208,7 @@ function LifeAreas({ g }: { g: V7Guide4 }) {
   const label = useV7Label();
   const xs = g.life_areas ?? [];
   const now = Date.parse(nowIso());
-  const curAd = g.mds.flatMap((m) => m.ads).find((a) => a.tense === "current");
+  const curAd = g.mds.flatMap((m) => m.ads).find((a) => liveTense(a) === "current");
   const first = curAd?.areas?.[0]?.id ?? xs[0]?.id;
   const [sel, setSel] = useState<string | undefined>(first);
   const [past, setPast] = useState(false);
@@ -242,7 +248,7 @@ function LifeAreas({ g }: { g: V7Guide4 }) {
           {shown.map((w) => {
             const cur = Date.parse(w.start_iso) <= now && now < Date.parse(w.end_iso);
             return (
-              <li key={w.start_iso} className={cn("flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5", cur ? "border-gold-accent bg-paper" : "border-line/60", w.tense === "past" ? "opacity-70" : "")}>
+              <li key={w.start_iso} className={cn("flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5", cur ? "border-gold-accent bg-paper" : "border-line/60", liveTense(w) === "past" ? "opacity-70" : "")}>
                 <span className="min-w-0 text-[12px] font-semibold text-ink-secondary">
                   {cur ? <span className="mr-1.5 rounded-full bg-gold-accent px-1.5 py-0.5 text-[11px] text-paper">{c("now")}</span> : null}
                   {mon(w.start_iso)} – {mon(w.end_iso)} · {pn(w.md)}{w.ad !== w.md ? ` › ${pn(w.ad)}` : ""}
@@ -262,10 +268,12 @@ function LifeAreas({ g }: { g: V7Guide4 }) {
 
 function AdRow({ a, g, md }: { a: V7GAd; g: V7Guide4; md: string }) {
   const { c, pn, mon } = useG(g);
-  const cur = a.tense === "current";
+  const { locale } = useLocale();
+  const cur = liveTense(a) === "current";
   const [open, setOpen] = useState(cur);
   return (
-    <li id={cur ? "current-chapter" : undefined} className={cn("rounded-2xl border", cur ? "border-gold-accent bg-gold-wash/25" : "border-line bg-paper", a.tense === "past" ? "opacity-90" : "")} data-testid={`guide-ad-${a.id}`}>
+    <li id={cur ? "current-chapter" : undefined} className={cn("rounded-2xl border", cur ? "border-gold-accent bg-gold-wash/25" : "border-line bg-paper", liveTense(a) === "past" ? "opacity-90" : "")} data-testid={`guide-ad-${a.id}`}>
+      {cur && a.tense !== "current" ? <p className="px-3 pt-2 text-[11px] text-ink-tertiary" data-testid="guide-stale">{STALE[(locale === "te" || locale === "hi" ? locale : "en") as keyof typeof STALE]}</p> : null}
       <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-start gap-3 px-3 py-3 text-left" aria-expanded={open}>
         <IconMedallion kind="force" id={a.planet} size="md" active={cur} className="mt-0.5" />
         <span className="min-w-0 flex-1">
@@ -292,7 +300,7 @@ function AdRow({ a, g, md }: { a: V7GAd; g: V7Guide4; md: string }) {
               <p className="text-[14px] font-medium leading-relaxed text-ink">{a.suggestion}</p>
             </div>
           ) : null}
-          {a.tense === "future" && a.tip ? <Fact label={c("tip")}>{a.tip}</Fact> : null}
+          {liveTense(a) === "future" && a.tip ? <Fact label={c("tip")}>{a.tip}</Fact> : null}
           <Fact label={c("along", { p: pn(md) })}>{a.along}</Fact>
           <Sky xs={a.sky} c={c} />
           {cur && a.slices.length ? (
@@ -300,8 +308,8 @@ function AdRow({ a, g, md }: { a: V7GAd; g: V7Guide4; md: string }) {
               <p className="text-[12px] font-semibold text-gold-text">{c("slices")}</p>
               <ol className="mt-2 space-y-2">
                 {a.slices.map((s) => (
-                  <li key={s.id} className={cn("flex gap-2.5 rounded-xl border px-3 py-2", s.tense === "current" ? "border-gold-accent bg-paper" : "border-line/70", s.tense === "past" ? "opacity-70" : "")} data-testid={`guide-slice-${s.id}`}>
-                    <IconMedallion kind="force" id={s.planet} size="xs" active={s.tense === "current"} className="mt-0.5" />
+                  <li key={s.id} className={cn("flex gap-2.5 rounded-xl border px-3 py-2", liveTense(s) === "current" ? "border-gold-accent bg-paper" : "border-line/70", liveTense(s) === "past" ? "opacity-70" : "")} data-testid={`guide-slice-${s.id}`}>
+                    <IconMedallion kind="force" id={s.planet} size="xs" active={liveTense(s) === "current"} className="mt-0.5" />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center justify-between gap-2">
                         <span className="text-[12px] font-semibold text-ink-secondary">{mon(s.start_iso)} – {mon(s.end_iso)} · {pn(s.planet)}</span>
@@ -324,7 +332,7 @@ function AdRow({ a, g, md }: { a: V7GAd; g: V7Guide4; md: string }) {
 
 function MdCard({ m, g }: { m: V7GMd; g: V7Guide4 }) {
   const { c, pn, mon } = useG(g);
-  const cur = m.section === "current";
+  const cur = liveTense(m) === "current";
   const [open, setOpen] = useState(cur);
   return (
     <section className={cn("rounded-2xl border", cur ? "border-gold-accent/60 bg-gradient-to-br from-paper via-paper to-gold-wash/40" : "border-line bg-paper")} data-testid={`guide-md-${m.id}`}>
@@ -371,8 +379,8 @@ export function LifeGuide({ g }: { g: V7Guide4 }) {
   const hasPhases = !!g.phases?.length;
   const [full, setFull] = useState(!hasPhases);
   const fullLabel = g.locale === "te" ? "పూర్తి కాలక్రమం" : g.locale === "hi" ? "पूरी समयरेखा" : "Your full timeline";
-  const curMd = g.mds.find((m) => m.section === "current");
-  const curAd = curMd?.ads.find((a) => a.tense === "current");
+  const curMd = g.mds.find((m) => liveTense(m) === "current");
+  const curAd = curMd?.ads.find((a) => liveTense(a) === "current");
   const earlyMds = g.mds.filter((m) => m.section === "early");
   const pastMds = g.mds.filter((m) => m.section === "recent");
   const futMds = g.mds.filter((m) => m.section === "next" || m.section === "later");

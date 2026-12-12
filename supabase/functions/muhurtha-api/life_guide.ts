@@ -1,3 +1,4 @@
+import { DateTime } from "luxon";
 /**
  * MUH-16 Life map "Vedic Guide", guide5 (t183u; guide4 rules + natal promise -> dasha activation -> transit timing). One pipeline:
  *   birth input -> vedic_core.buildChart (every Vedic fact, chart-generic)
@@ -64,7 +65,10 @@ function mdTone(c: Chart, p: P) {
 const MON_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", "Oct", "Nov", "Dec"];
 const MON_HI = ["जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"];
 const MON_TE = ["జనవరి", "ఫిబ్రవరి", "మార్చి", "ఏప్రిల్", "మే", "జూన్", "జులై", "ఆగస్టు", "సెప్టెంబర్", "అక్టోబర్", "నవంబర్", "డిసెంబర్"];
-const ist = (t: number) => new Date(t + 5.5 * 3600000);
+// Audit P1 #97: month labels in the chart's own zone (the birth / user zone), not a hardcoded IST offset.
+let GUIDE_ZONE = "Asia/Kolkata";
+export const setGuideZone = (z: string | null | undefined) => { GUIDE_ZONE = z && DateTime.local().setZone(z).isValid ? z : "Asia/Kolkata"; };
+const ist = (t: number) => { const d = DateTime.fromMillis(t, { zone: GUIDE_ZONE }); return new Date(Date.UTC(d.year, d.month - 1, d.day, d.hour, d.minute)); };
 export const monYr = (t: number, L: ReadingLocale = "en") => { const d = ist(t); return `${(L === "te" ? MON_TE : (L as string) === "hi" ? MON_HI : MON_EN)[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
 const yr = (t: number) => ist(t).getUTCFullYear();
 const span = (a: number, b: number, L: ReadingLocale = "en") => monYr(a, L) === monYr(b, L) ? monYr(a, L) : `${monYr(a, L)} – ${monYr(b, L)}`;
@@ -111,7 +115,9 @@ export function buildGuide(c: Chart, nowMs: number) {
   const planets = DASHA_ORDER.slice().sort((a, b) => ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"].indexOf(a) - ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"].indexOf(b)).map((p) => planetSheet(c, p));
   const yogas = c.yogas.filter((y) => YOGA[y.key.split(":")[0]]).map((y) => { const t = YOGA[y.key.split(":")[0]]; return { key: y.key, name: y.name, planets: y.planets, title: t.title, gloss: t.gloss, weak: y.weak ? YOGA_WEAK : null }; });
   // events per card
-  const evs: Sky[] = c.events.map((x) => ({ k: x.k, s: x.s, when: evWhen(x, "en"), when_te: evWhen(x, "te"), event: EV[x.k].name, meaning: EV[x.k].mean, grade: x.grade, prio: EV[x.k].prio } as Sky & { when_te: string }));
+  // Audit P0 #43: Moon-sign-based sky events and double-transit windows only when the Moon sign is settled.
+  const moonSure = c.exact || (c.resolution?.plausibleSigns.length ?? 1) === 1;
+  const evs: Sky[] = (moonSure ? c.events : []).map((x) => ({ k: x.k, s: x.s, when: evWhen(x, "en"), when_te: evWhen(x, "te"), event: EV[x.k].name, meaning: EV[x.k].mean, grade: x.grade, prio: EV[x.k].prio } as Sky & { when_te: string }));
   // guide5: natal promise per area -> dasha activation -> transit timing; top areas only, plain meanings from code.
   const prom = areaPromises(c);
   const seedIx: Record<number, number> = {};
@@ -155,7 +161,7 @@ export function buildGuide(c: Chart, nowMs: number) {
       for (const ar of DT_AREAS) {
         if (win) break;
         const lk = Math.max(...ar.H.map((H) => link(c, a.lord, H) + 0.5 * link(c, m.lord, H)));
-        if (lk < 1) continue;
+        if (lk < 1 || !moonSure) continue;
         for (let tt = as + 15 * DAY; tt < a.e; tt += 30 * DAY) {
           if (age(tt) < ar.minAge) continue;
           if (ar.H.some((H) => doubleOn(c, H, tt))) { win = { k: "double", s: tt, when: monYr(tt), event: `Big push on ${ar.name}`, meaning: doubleMean(`${ar.key}|${tt}`).en, grade: "", prio: 2, area: ar.key, when_te: monYr(tt, "te"), event_te: `${ar.te} మీద పెద్ద కదలిక`, meaning_te: doubleMean(`${ar.key}|${tt}`).te } as Sky; break; }
@@ -327,6 +333,8 @@ export function assemble(g: Guide, L: ReadingLocale, outs: Out[]) {
     version: GUIDE_VERSION, locale: L, at: new Date().toISOString(), now_iso: iso(g.nowMs), age_now: g.ageNow, exact: g.exact,
     // Audit P0: no rising sign unless time + place are known, no star/pada claimed when the birth day allows several.
     lagna: g.c.exact ? g.lagna : null, lagna_known: g.c.exact, birth_state: g.c.resolution?.state ?? null,
+    // Audit P0 #19/#20: dates are marked approximate unless the time is exact; Antardasha stability across the window.
+    dates_exact: g.c.exact, dasha_stable: g.c.exact ? true : (g.c.resolution?.window?.dasha?.adStable ?? null), chandra_lagna: !g.c.exact,
     moon_sign: (g.c.resolution?.plausibleSigns.length ?? 1) > 1 ? null : g.moon_sign, star: (g.c.resolution?.plausibleNaks.length ?? 1) > 1 ? null : g.star,
     pada: g.c.exact || (g.c.resolution?.plausiblePadas.length ?? 1) === 1 ? g.pada : null, atmakaraka: g.c.exact ? g.atmakaraka : null,
     planets: g.planets.map((p) => ({ planet: p.p, one_line: T(p.one_line), job: T(p.job), nature: T(p.nature), rows: p.rows.map((r) => ({ k: r.k, v: T(r.v) })), gist: pl.get(p.p) ?? "", func: p.func })),
@@ -368,6 +376,7 @@ export async function chartForReading(admin: SupabaseClient, birthInputId: strin
   const { natal: n, exact, res } = resolveBirth(bi as never, (bi as BioRow).birth_timezone ?? "Asia/Kolkata");
   const c = buildChart({ grahas: n.grahas, lagnaLon: exact ? n.lagna?.lon ?? null : null, exact, birth: Date.parse(n.at) });
   c.resolution = res;
+  setGuideZone((bi as BioRow).birth_timezone ?? "Asia/Kolkata");
   return c;
 }
 /** Light checks on the finished guide (logged, never rewritten): wrong script, semicolons, chart words in prose. */
@@ -380,7 +389,7 @@ export function guideChecks(guide: LifeGuide, L: ReadingLocale): Flag[] {
   const V = L === "te" ? "te" : "en";
   const walk = (v: unknown, at: string) => {
     if (typeof v === "string") {
-      if (/(_iso|^k$|\.k$|planets\.\d+|(^|\.)(md|ad|at)|planet|id|tone|tense|section|locale|version|outcome|strength|ages|lagna|moon_sign|star|atmakaraka|best|heavy|key|when)$/.test(at)) return;
+      if (/(_iso|^k$|\.k$|planets\.\d+|(^|\.)(md|ad|at)|planet|id|tone|tense|section|locale|version|outcome|strength|ages|lagna|moon_sign|star|atmakaraka|best|heavy|key|when|birth_state|geo|category|kind|dates_exact)$/.test(at)) return;
       if (!v.trim()) return;
       if (v.includes(";")) out.push({ at, reason: "semicolon" });
       const j = v.match(GUIDE_JARGON[V]); if (j) out.push({ at, reason: "jargon", hit: j[0] });

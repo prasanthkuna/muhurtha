@@ -1,3 +1,4 @@
+import { vimshottariTree } from "./vimshottari.ts";
 /**
  * MUH-16 guide4 (t180u): ONE chart-generic Vedic fact engine. Works for any Lagna and any chart; nothing here
  * knows about a particular person. Input = sidereal (Lahiri) natal positions from grahas.ts (MEAN node) plus
@@ -136,6 +137,8 @@ export type Md = Seg & { ads: (Seg & { pds: Seg[] })[] };
 export type Stay = { s: number; e: number };
 export type TEvent = { k: "sade_sati" | "ashtama" | "ardhashtama" | "s_return" | "j_return"; who: "Saturn" | "Jupiter"; s: number; e: number; breaks: Stay[]; revisit: Stay | null; signs: number[]; bindus: number[]; grade: "hard" | "mixed" | "soft" };
 export type Chart = {
+  /** false when the Ashtakavarga has no Lagna row (time/place unknown): bindu totals run one lower at most. */
+  avLagna?: boolean;
   /** Canonical birth resolution (audit P0): what is known vs inferred. Absent on synthetic/test charts. */
   resolution?: import("./birth_resolution.ts").BirthResolution;
   exact: boolean; lagna: number; lagnaDeg: number; ref: "lagna" | "moon"; birth: number; planets: Record<P, PlanetFacts>; lords: Record<number, P>;
@@ -251,34 +254,20 @@ export function buildChart(n: NatalIn, horizonAge = 90): Chart {
   const sav = Array(12).fill(0);
   for (const p of SEVEN) {
     const row = Array(12).fill(0);
-    REFS.forEach((r, i) => { for (const k of BAV_T[p][i]) row[(refSign(r) + k - 1) % 12]++; });
+    REFS.forEach((r, i) => { if (r === "Lagna" && !exact) return; for (const k of BAV_T[p][i]) row[(refSign(r) + k - 1) % 12]++; }); // audit P0 #26: no Moon stand-in for an unknown Lagna
     bav[p] = row; row.forEach((v, i) => sav[i] += v);
   }
   // Vimshottari
   const span = 360 / 27, el = (moonLon % span) / span, nk0 = Math.floor(moonLon / span);
-  const first = DASHA_ORDER[nk0 % 9];
-  let t = n.birth - el * DASHA_YEARS[first] * YR;
-  const mds: Md[] = [];
-  const endAge = n.birth + horizonAge * YR;
-  for (let k = 0; t < endAge - 5 * YR && k < 12; k++) {
-    const lord = DASHA_ORDER[(DASHA_ORDER.indexOf(first) + k) % 9], len = DASHA_YEARS[lord] * YR;
-    const md: Md = { lord, s: t, e: t + len, ads: [] };
-    let ta = t;
-    for (let j = 0; j < 9; j++) {
-      const al = DASHA_ORDER[(DASHA_ORDER.indexOf(lord) + j) % 9], alen = len * DASHA_YEARS[al] / 120;
-      const ad = { lord: al, s: ta, e: ta + alen, pds: [] as Seg[] };
-      let tp = ta;
-      for (let q = 0; q < 9; q++) { const pl = DASHA_ORDER[(DASHA_ORDER.indexOf(al) + q) % 9], plen = alen * DASHA_YEARS[pl] / 120; ad.pds.push({ lord: pl, s: tp, e: tp + plen }); tp += plen; }
-      md.ads.push(ad); ta += alen;
-    }
-    mds.push(md); t += len;
-  }
+  void el;
+  // Audit P0 #16: the canonical Vimshottari tree (vimshottari.ts) is the only dasha implementation.
+  const mds: Md[] = vimshottariTree(n.birth, moonLon, n.birth + horizonAge * YR - 5 * YR, 12) as unknown as Md[];
   const horizon = mds[mds.length - 1].e;
   const stays = { Jupiter: staysOf("Jupiter", n.birth, horizon), Saturn: staysOf("Saturn", n.birth, horizon) };
   const events = transitEvents(stays, planets, moonSign, bav, n.birth);
   const lord10 = lords[10];
   const d10 = exact ? { lord10, sign: planets[lord10].d10, dig: d10Dig(lord10, planets[lord10].d10) } : null;
-  return { exact, lagna: lag, lagnaDeg: exact ? n.lagnaLon! % 30 : 0, ref: exact ? "lagna" : "moon", birth: n.birth, planets, lords, moonSign, moonNak: nk0, moonPada: planets.Moon.pada, yogas, atmakaraka: kar[0], amatyakaraka: kar[1], bav, sav, mds, stays, events, d10 };
+  return { avLagna: exact, exact, lagna: lag, lagnaDeg: exact ? n.lagnaLon! % 30 : 0, ref: exact ? "lagna" : "moon", birth: n.birth, planets, lords, moonSign, moonNak: nk0, moonPada: planets.Moon.pada, yogas, atmakaraka: kar[0], amatyakaraka: kar[1], bav, sav, mds, stays, events, d10 };
 }
 function d10Dig(p: P, s: number) {
   const ex = EXALT[p];

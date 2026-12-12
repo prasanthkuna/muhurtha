@@ -150,7 +150,7 @@ export function keyWindows(c: Chart, s: number, e: number) {
 
 // ---------------------------------------------------------------- facts + rarity filter
 /** Typed classical fact (audit P1): stable id usable as a claim source, with tradition/version, assumptions and precision. */
-export type Fact = { id: string; key: string; kind: string; tradition: string; version: string; precision: "exact_time" | "moon_based" | "date_only"; assumptions: string[];
+export type Fact = { hi?: string; id: string; key: string; kind: string; tradition: string; version: string; precision: "exact_time" | "moon_based" | "date_only"; assumptions: string[];
   planet?: P; en: string; te: string; rarity: number | null; hero: boolean; exactOnly: boolean };
 export const CLASSICAL_VERSION = "classical2";
 const TRADITION: Record<string, string> = { geo: "Parashari dasha geometry", avastha: "Parashari avastha (BPHS)", varga: "Parashari varga", jaimini: "Jaimini padas / karakamsha", bcp: "Bhrigu Chakra Paddhati", nadi: "Bhrigu Nandi Nadi", window: "Gochara with Ashtakavarga bindus" };

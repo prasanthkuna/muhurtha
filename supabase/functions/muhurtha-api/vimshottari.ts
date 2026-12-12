@@ -84,10 +84,11 @@ export function vimshottariMahadashas(
   pada: number | null,
   fractionThroughNakshatra: number | null = null,
 ): MdSegment[] {
-  const padaN = Math.min(4, Math.max(1, pada ?? 2));
+  // Audit P0 #18: never invent pada 2. A known pada uses its midpoint; an unknown pada uses the nakshatra midpoint and
+  // the main paths now always pass a real fraction from the birth resolver.
   const thruNak = fractionThroughNakshatra != null
     ? Math.min(0.999999, Math.max(0, fractionThroughNakshatra))
-    : (padaN - 0.5) / 4;
+    : pada != null ? (Math.min(4, Math.max(1, pada)) - 0.5) / 4 : 0.5;
   let lordIdx = nakshatraIdx % 9;
   let cursor = new Date(birthDate.getTime());
   const segments: MdSegment[] = [];
@@ -113,21 +114,16 @@ export function vimshottariMahadashas(
 export function antardashasInMahadasha(md: MdSegment): AdSegment[] {
   const mdLordIdx = ORDER.findIndex((x) => x === md.lord);
   if (mdLordIdx < 0) throw new Error(`Unknown mahadasha lord: ${md.lord}`);
-  const durationMs = md.end.getTime() - md.start.getTime();
+  // Audit P0 #17: Antardashas run from the FULL theoretical Mahadasha start (for the birth Mahadasha that is before
+  // birth); only those ending after md.start are returned, the first one clipped to md.start.
+  const fullMs = MAHADASHA_YEARS[md.lord] * VIM_YEAR_MS;
   const out: AdSegment[] = [];
-  let cursor = md.start.getTime();
+  let cursor = md.end.getTime() - fullMs;
   for (let k = 0; k < 9; k++) {
     const adLord = ORDER[(mdLordIdx + k) % 9] as string;
-    const frac = MAHADASHA_YEARS[adLord] / 120;
-    const adMs = durationMs * frac;
-    let end = cursor + adMs;
+    let end = cursor + fullMs * MAHADASHA_YEARS[adLord] / 120;
     if (k === 8) end = md.end.getTime();
-    out.push({
-      mdLord: md.lord,
-      adLord,
-      start: new Date(cursor),
-      end: new Date(end),
-    });
+    if (end > md.start.getTime()) out.push({ mdLord: md.lord, adLord, start: new Date(Math.max(cursor, md.start.getTime())), end: new Date(end) });
     cursor = end;
   }
   return out;
@@ -216,4 +212,40 @@ export function journeyMahadashas(
   const filtered = segments.filter((s) => s.start.getTime() < now.getTime());
   if (filtered.length <= cap) return filtered;
   return filtered.slice(-cap);
+}
+
+
+// ---------------------------------------------------------------- canonical Vimshottari (audit P0 #16/#17/#21)
+/** The ONE year constant every dasha path uses. */
+export const VIM_YEAR_MS = 365.2425 * 86400000;
+export type VimSeg = { lord: string; s: number; e: number };
+export type VimMd = VimSeg & { ads: (VimSeg & { pds: VimSeg[] })[] };
+/** Full Vimshottari tree from the Moon's sidereal longitude at birth. Each Mahadasha starts at its THEORETICAL start
+ *  (the first one before birth), so Antardashas/Pratyantars are cut from the full period, never squeezed into the
+ *  balance. Callers filter what falls after birth. */
+export function vimshottariTree(birthMs: number, moonLon: number, untilMs: number, maxMds = 12): VimMd[] {
+  const span = 360 / 27, lon = ((moonLon % 360) + 360) % 360, el = (lon % span) / span, nk = Math.floor(lon / span);
+  const i0 = nk % 9;
+  let t = birthMs - el * MAHADASHA_YEARS[ORDER[i0] as string] * VIM_YEAR_MS;
+  const out: VimMd[] = [];
+  for (let k = 0; t < untilMs && k < maxMds; k++) {
+    const lord = ORDER[(i0 + k) % 9] as string, len = MAHADASHA_YEARS[lord] * VIM_YEAR_MS;
+    const md: VimMd = { lord, s: t, e: t + len, ads: [] };
+    let ta = t;
+    for (let j = 0; j < 9; j++) {
+      const al = ORDER[(ORDER.indexOf(lord as never) + j) % 9] as string, alen = len * MAHADASHA_YEARS[al] / 120;
+      const ad = { lord: al, s: ta, e: ta + alen, pds: [] as VimSeg[] };
+      let tp = ta;
+      for (let q = 0; q < 9; q++) { const pl = ORDER[(ORDER.indexOf(al as never) + q) % 9] as string, plen = alen * MAHADASHA_YEARS[pl] / 120; ad.pds.push({ lord: pl, s: tp, e: tp + plen }); tp += plen; }
+      md.ads.push(ad); ta += alen;
+    }
+    out.push(md); t += len;
+  }
+  return out;
+}
+/** Current Mahadasha + Antardasha (lords and boundaries) at instant now, from the canonical tree. */
+export function vimshottariAt(birthMs: number, moonLon: number, now: number) {
+  const md = vimshottariTree(birthMs, moonLon, now + VIM_YEAR_MS, 30).find((m) => m.s <= now && now < m.e) ?? null;
+  const ad = md?.ads.find((a) => a.s <= now && now < a.e) ?? null;
+  return { md, ad };
 }

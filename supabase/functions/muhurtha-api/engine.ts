@@ -1,3 +1,5 @@
+import { resolveWindow } from "./birth_resolution.ts";
+import { nakshatraMetaFromSiderealLon as nakMetaBR } from "./ephemeris.ts";
 import { sweepDecode6 } from "./decode_v6.ts";
 import { ASK_PRO_RULES, askProAllowed, askProSheet, chartForBio } from "./ask_pro.ts";
 import { type AiAnswer, ASK_AI_VERSION, askAiCacheKey, askAiEnabled, normalizeAskQuestion, readAskAiCache, runAskAi, writeAskAiCache } from "./ask_ai.ts";
@@ -3250,13 +3252,22 @@ function partOfDay(hhmm: string): string {
 }
 
 /** Natal chart for the rule engine: exact instant + birth place when known, else local noon (no Lagna). */
+/** Middle of the plausible birth window from the shared resolver (never a guessed clock time shown to anyone). */
+export function resolvedInstant(bi: BioRow, zone: string): Date {
+  const date = String(bi.date_of_birth).slice(0, 10);
+  const w = resolveWindow({ date, zone, bucket: bi.time_bucket ?? null, nak: nakshatraIndex(bi.janma_nakshatra), pada: bi.nakshatra_pada ?? null });
+  const pool = w.samples.length ? w.samples : resolveWindow({ date, zone, bucket: bi.time_bucket ?? null }).samples;
+  return pool.length ? new Date(pool[Math.floor(pool.length / 2)].t) : DateTime.fromISO(date + "T12:00:00", { zone }).toUTC().toJSDate();
+}
 export function natalChartFor(bi: BioRow, tz: string) {
   const zone = resolveBirthZone(bi, tz);
   const exact = birthInstantUtc(bi, zone);
   const lat = bi.birth_lat != null ? Number(bi.birth_lat) : null;
   const lng = bi.birth_lng != null ? Number(bi.birth_lng) : null;
   const precise = Boolean(exact) && resolveEngineMode(bi) === "full_chart" && lat != null && lng != null;
-  const at = exact ?? DateTime.fromISO(`${String(bi.date_of_birth).slice(0, 10)}T12:00:00`, { zone }).toUTC().toJSDate();
+  // Audit P0 #5/#7: no local-noon chart; without an exact time the instant comes from the shared Birth Resolver
+  // (rough window intersected with the entered star), so Ask, Today and every engine screen agree with the Life Map.
+  const at = exact ?? resolvedInstant(bi, zone);
   return natalGrahas(at, lat, lng, precise);
 }
 
@@ -4428,6 +4439,12 @@ function computeTimeline(
 ): { segments: MdSegment[]; nk: number | null; moonFraction: number | null; estimate?: TimelineEstimate } {
   const zone = resolveBirthZone(bi, profileTimezone);
   const est = timelineEstimateFor(bi, zone);
+  if (!birthInstantUtc(bi, zone)) {
+    // Audit P0 #5/#18: no exact time -> the shared resolver's window (and entered star) gives the Moon, so the stored
+    // star is never paired with an invented pada 2 and the timeline matches the Life Map.
+    const at = resolvedInstant(bi, zone), lon = moonSiderealLongitudeDeg(at), m = nakMetaBR(lon);
+    return { segments: vimshottariMahadashas(at, m.idx, m.pada, m.withinFraction), nk: m.idx, moonFraction: m.withinFraction, ...(est ? { estimate: est.estimate } : {}) };
+  }
   if (est) return { segments: est.segments, nk: est.nk, moonFraction: est.moonFraction, estimate: est.estimate };
   const epoch = vimshottariEpochUtc(bi, zone);
   const moonUtc = birthInstantUtc(bi, zone);

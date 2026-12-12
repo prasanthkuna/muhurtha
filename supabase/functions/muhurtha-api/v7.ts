@@ -500,7 +500,7 @@ function withWhy<T extends { basis: string[] }>(x: T, c: Cards, L: ReadingLocale
   const salt = String(r.text ?? r.title ?? r.label ?? r.name ?? "");
   // Audit P1: typed classical facts are valid sources, their link is persisted in basis and explained in why.
   const cl = (c as unknown as { cl?: Map<string, Fact> }).cl;
-  const why = (b: string) => b.startsWith("cl:") ? (cl?.get(b) ? (L === "te" ? cl.get(b)!.te : cl.get(b)!.en) : null) : whyLine(b, c, L, salt);
+  const why = (b: string) => b.startsWith("cl:") ? (cl?.get(b) ? (L === "te" ? cl.get(b)!.te : (L as string) === "hi" ? (cl.get(b)!.hi ?? null) : cl.get(b)!.en) : null) : whyLine(b, c, L, salt);
   return { ...x, basis: x.basis.filter((b) => c.ids.has(b)), why: [...new Set(x.basis.map(why).filter(Boolean) as string[])].slice(0, 3) };
 }
 

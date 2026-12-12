@@ -466,7 +466,7 @@ export default function CalendarPage() {
                   ))}
                 </div>
                 <p className="text-center text-xs text-ink-secondary" data-testid="calp-count">{favCount ? fill(t("calp.count"), { n: favCount }) : t("calp.none")}</p>
-                <PurposeRemind month={pdata.month} purpose={purpose} />
+                <PurposeRemind month={pdata.month} purpose={purpose} watched={(pdata as { watched?: boolean }).watched} />
                 {pickedPurposeDay ? <PurposeDetail d={pickedPurposeDay} purpose={purpose} today={pdata.today} /> : null}
                 <p className="text-center text-[11px] text-ink-tertiary">{t("calp.engineNote")}</p>
               </>

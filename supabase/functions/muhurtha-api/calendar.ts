@@ -390,7 +390,7 @@ const PURPOSE_RULES: Record<Purpose, { naks: number[]; days: number[]; shuklaPlu
 /** Yogas avoided for auspicious starts. */
 const BAD_YOGAS = new Set(["vishkambha", "atiganda", "shula", "shoola", "ganda", "vyaghata", "vajra", "vyatipata", "parigha", "vaidhriti"]);
 
-export type PurposeChecks = { tithi: boolean; vara: boolean; nakshatra: boolean; yoga: boolean; karana: boolean | null; tara: boolean | null; chandra: boolean | null };
+export type PurposeChecks = { tithi: boolean; vara: boolean; nakshatra: boolean; yoga: boolean | null; karana: boolean | null; tara: boolean | null; chandra: boolean | null };
 export type PurposeDay = {
   /** Audit P0: explicit per-limb verdicts, and an honest label (a shortlist, never a ceremony muhurta). */
   verdicts?: Record<string, "pass" | "fail" | "unknown" | "not_applicable">;
@@ -414,7 +414,8 @@ export function purposeDay(q: QuickDayFacts, purpose: Purpose): PurposeDay {
   const rikta = [4, 9, 14].includes(tnum) && !amavasya;
   const ch8 = q.chandraHouse === 8;
   const tithiOk = (ti: number) => { const tn = (ti % 15) + 1; return ti !== 29 && ![4, 9, 14].includes(tn) && (!r.shuklaPlus || ti < 15 || tn <= 5); };
-  const yogaOk = (y: string | null | undefined) => !BAD_YOGAS.has(String(y ?? "").toLowerCase().replace(/[^a-z]/g, ""));
+  // Audit P0 #56: an unknown / empty yoga is UNKNOWN, never a pass.
+  const yogaOk = (y: string | null | undefined) => { const k = String(y ?? "").toLowerCase().replace(/[^a-z]/g, ""); return !k || k === "unknown" ? null : !BAD_YOGAS.has(k); };
   const checks: PurposeChecks = {
     tithi: !amavasya && !rikta && (!r.shuklaPlus || q.tithiIndex < 15 || tnum <= 5),
     vara: r.days.includes(q.weekday),
@@ -441,7 +442,11 @@ export function purposeDay(q: QuickDayFacts, purpose: Purpose): PurposeDay {
   const verdicts: Record<string, Verdict> = { tithi: v(checks.tithi), vara: v(checks.vara), nakshatra: v(checks.nakshatra), yoga: v(checks.yoga), karana: v(checks.karana), tara: v(checks.tara), chandra: v(checks.chandra), lagna: "not_applicable", ceremony: "not_applicable" };
   const level: PurposeDay["level"] = checks.tara == null || checks.chandra == null ? "general_shortlist" : "personal_shortlist";
   // Slot = the part of a good daylight slot where the limbs that passed at sunrise STILL pass (split at real boundaries).
-  const slotOk = (ti: number, nk: number, ka: string, yo: string) => (!checks.tithi || tithiOk(ti)) && (!checks.nakshatra || r.naks.includes(nk)) && ka !== "Vishti" && (!checks.yoga || yogaOk(yo));
+  // Audit P0 #52/#53: Tarabala and Chandrabala are recomputed AT THE SLOT when the Moon's star or sign changed after sunrise.
+  const taraAt = (nk: number) => q.natalNakIdx == null ? null : ![2, 4, 6].includes(((nk - q.natalNakIdx + 27) % 27) % 9);
+  const chandraAt = (rs: number) => { if (q.birthSignIdx == null) return null; const h = ((rs - q.birthSignIdx + 12) % 12) + 1; return [1, 3, 6, 7, 10, 11].includes(h); };
+  const slotOk = (ti: number, nk: number, ka: string, yo: string, rs?: number) => (!checks.tithi || tithiOk(ti)) && (!checks.nakshatra || r.naks.includes(nk)) && ka !== "Vishti" && (!checks.yoga || yogaOk(yo) === true)
+    && (checks.tara == null || taraAt(nk) !== false) && (checks.chandra == null || rs == null || chandraAt(rs) !== false);
   const slot = tone === "caution" ? null : pickSlot(q, slotOk);
   if (ch8) why = "chandrashtama";
   else if (amavasya) why = "amavasya";
@@ -454,11 +459,11 @@ export function purposeDay(q: QuickDayFacts, purpose: Purpose): PurposeDay {
 }
 export type Verdict = "pass" | "fail" | "unknown" | "not_applicable";
 /** Split each good slot at the day's limb changes and keep the first piece (at least 24 minutes) where the rules still hold. */
-export function pickSlot(q: QuickDayFacts, ok: (ti: number, nk: number, ka: string, yo: string) => boolean): { start: string; end: string } | null {
+export function pickSlot(q: QuickDayFacts, ok: (ti: number, nk: number, ka: string, yo: string, rs?: number) => boolean): { start: string; end: string } | null {
   const mins = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
   const hm = (m: number) => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
   const ch = (q.changes ?? []).map((c) => ({ m: mins(c.at), c }));
-  const at = (m: number) => { let st = { ti: q.tithiIndex, nk: q.nakIndex, ka: q.karana ?? "", yo: String(q.yoga ?? "") }; for (const x of ch) if (x.m <= m) st = { ti: x.c.tithiIndex, nk: x.c.nakIndex, ka: x.c.karana, yo: x.c.yoga }; return st; };
+  const at = (m: number) => { let st = { ti: q.tithiIndex, nk: q.nakIndex, ka: q.karana ?? "", yo: String(q.yoga ?? ""), rs: q.moonRashiIdx as number | undefined }; for (const x of ch) if (x.m <= m) st = { ti: x.c.tithiIndex, nk: x.c.nakIndex, ka: x.c.karana, yo: x.c.yoga, rs: x.c.moonRashi }; return st; };
   const best = pickBest(q, false);
   const order = best ? [best, ...q.good.filter((w) => w.start !== best.start)] : q.good;
   for (const w of order) {
@@ -466,7 +471,7 @@ export function pickSlot(q: QuickDayFacts, ok: (ti: number, nk: number, ka: stri
     const cuts = [a, ...ch.map((x) => x.m).filter((m) => m > a && m < z), z];
     for (let i = 0; i + 1 < cuts.length; i++) {
       const s = at(cuts[i]);
-      if (cuts[i + 1] - cuts[i] >= 24 && ok(s.ti, s.nk, s.ka, s.yo)) return { start: hm(cuts[i]), end: hm(cuts[i + 1]) };
+      if (cuts[i + 1] - cuts[i] >= 24 && ok(s.ti, s.nk, s.ka, s.yo, s.rs)) return { start: hm(cuts[i]), end: hm(cuts[i + 1]) };
     }
   }
   return null;
@@ -485,10 +490,22 @@ export function purposeMonth(month: string, places: CalPlace[], purpose: Purpose
     const days = places.map((p) => dayFacts(iso, p)).filter((q): q is QuickDayFacts => q != null).map((q) => purposeDay(q, purpose));
     if (!days.length) continue;
     const first = days[0];
+    // Audit P0 #54/#55: a window is shown only where it holds for EVERY plausible star (intersection), never candidate 0's.
+    const window = commonWindow(days.map((x) => x.window));
     if (days.some((x) => x.tone !== first.tone)) {
       const anyCaution = days.some((x) => x.tone === "caution");
-      out.push({ ...first, tone: "mixed", why: "stars_disagree", stars_disagree: true, window: anyCaution ? null : first.window });
-    } else out.push(first);
+      out.push({ ...first, tone: "mixed", why: "stars_disagree", stars_disagree: true, window: anyCaution ? null : window });
+    } else out.push(days.length > 1 ? { ...first, window } : first);
   }
   return out;
+}
+
+/** Intersection of every candidate's slot ("HH:mm"); null when any candidate has none or the overlap is under 24 minutes. */
+export function commonWindow(ws: ({ start: string; end: string } | null)[]): { start: string; end: string } | null {
+  if (!ws.length || ws.some((w) => !w)) return null;
+  const m = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
+  const a = Math.max(...ws.map((w) => m(w!.start))), z = Math.min(...ws.map((w) => m(w!.end)));
+  if (z - a < 24) return null;
+  const hm = (x: number) => String(Math.floor(x / 60)).padStart(2, "0") + ":" + String(x % 60).padStart(2, "0");
+  return { start: hm(a), end: hm(z) };
 }

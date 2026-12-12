@@ -48,7 +48,7 @@ export function YourBalance({ b }: { b: V7Balance }) {
   );
 }
 
-const fmt = (iso: string, locale: string) => { try { return new Date(iso).toLocaleDateString(locale === "te" ? "te-IN" : locale === "hi" ? "hi-IN" : "en-IN", { month: "short", year: "numeric", timeZone: "Asia/Kolkata" }); } catch { return iso.slice(0, 7); } };
+const fmt = (iso: string, locale: string) => { try { return new Date(iso).toLocaleDateString(locale === "te" ? "te-IN" : locale === "hi" ? "hi-IN" : "en-IN", { month: "short", year: "numeric" }); } catch { return iso.slice(0, 7); } };
 
 export function PhaseSwitcher({ g }: { g: V7Guide4 }) {
   const c = useC();

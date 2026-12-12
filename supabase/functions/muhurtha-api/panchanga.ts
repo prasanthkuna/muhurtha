@@ -167,6 +167,10 @@ export function evaluateDay(args: {
 export type QuickDayFacts = {
   /** Limb changes during daylight (sunrise values are in the fields above). */
   changes?: LimbChange[];
+  /** Indices so a slot later in the day can recompute Tarabala / Chandrabala (audit P0 #52/#53). */
+  natalNakIdx?: number | null;
+  birthSignIdx?: number | null;
+  moonRashiIdx?: number;
   date: string;
   weekday: number;
   tithi: string;
@@ -247,14 +251,17 @@ export function quickDayFacts(args: {
     nakIndex: n.nakshatra,
     natalNakIndex: natalNak >= 0 ? natalNak : null,
     changes: limbChanges(sun.sunrise, sun.sunset, args.zone),
+    natalNakIdx: natalNak >= 0 ? natalNak : null,
+    birthSignIdx: birthSign >= 0 ? birthSign : null,
+    moonRashiIdx: n.moonRashi,
   };
 }
 
 /** Audit P0: every tithi / nakshatra / karana / yoga change between sunrise and sunset, to the minute (local HH:mm),
  *  with the limbs that hold from that minute on. Slots are split at these so no rule is judged on sunrise values only. */
-export type LimbChange = { at: string; atIso: string; tithiIndex: number; nakIndex: number; karana: string; yoga: string };
+export type LimbChange = { at: string; atIso: string; tithiIndex: number; nakIndex: number; karana: string; yoga: string; moonRashi: number };
 export function limbChanges(sunrise: Date, sunset: Date, zone: string): LimbChange[] {
-  const key = (t: number) => { const n = indices(new Date(t)); return { n, k: n.tithi + "|" + n.nakshatra + "|" + n.karana + "|" + n.yoga }; };
+  const key = (t: number) => { const n = indices(new Date(t)); return { n, k: n.tithi + "|" + n.nakshatra + "|" + n.karana + "|" + n.yoga + "|" + n.moonRashi }; };
   const out: LimbChange[] = [];
   const a0 = sunrise.getTime(), z = sunset.getTime(), step = 20 * 60e3;
   let prev = key(a0);
@@ -264,7 +271,7 @@ export function limbChanges(sunrise: Date, sunset: Date, zone: string): LimbChan
       let lo = tt - step, hi = tt;
       while (hi - lo > 30e3) { const mid = (lo + hi) / 2; if (key(mid).k === prev.k) lo = mid; else hi = mid; }
       const n = key(hi).n, dt = DateTime.fromMillis(hi, { zone });
-      out.push({ at: dt.toFormat("HH:mm"), atIso: dt.toISO()!, tithiIndex: n.tithi, nakIndex: n.nakshatra, karana: karana(n.karana), yoga: YOGAS[n.yoga] ?? "Unknown" });
+      out.push({ at: dt.toFormat("HH:mm"), atIso: dt.toISO()!, tithiIndex: n.tithi, nakIndex: n.nakshatra, karana: karana(n.karana), yoga: YOGAS[n.yoga] ?? "Unknown", moonRashi: n.moonRashi });
       prev = key(hi);
     }
     if (tt === z) break;

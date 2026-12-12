@@ -177,25 +177,44 @@ function exactUtc(bi: BioLite, zone: string): Date | null {
   return dt.isValid ? dt.toUTC().toJSDate() : null;
 }
 
+/** Audit P0 #105/#106: compatibility over EVERY plausible birth-scenario pair; the range is reported, never one guess. */
+export function matchFactsRange(a: BondPerson, b: BondPerson, locale: Parameters<typeof matchFacts>[2], kind?: string) {
+  const f = matchFacts(a, b, locale, kind);
+  const ca = a.candidates?.length ? a.candidates : [a.star], cb = b.candidates?.length ? b.candidates : [b.star];
+  if (ca.length * cb.length <= 1) return f;
+  const totals: number[] = [];
+  for (const x of ca.slice(0, 8)) for (const y of cb.slice(0, 8)) totals.push(matchFacts({ ...a, star: x, candidates: undefined }, { ...b, star: y, candidates: undefined }, locale, kind).total);
+  return { ...f, approximate: true, total_range: [Math.min(...totals), Math.max(...totals)] as [number, number], scenarios: totals.length };
+}
 export function personFrom(bi: BioLite, name: string, base: Omit<CalPlace, "natalNakshatra" | "natalRashi">): BondPerson {
   const zone = bi.birth_timezone ?? base.zone ?? DEFAULT_ZONE;
   const exact = exactUtc(bi, zone);
-  const noon = DateTime.fromISO(`${String(bi.date_of_birth).slice(0, 10)}T12:00:00`, { zone }).toUTC().toJSDate();
-  const meta = siderealMetaFromNameOrMoon(bi.janma_nakshatra, bi.nakshatra_pada, exact ? moonSiderealLongitudeDeg(exact) : null);
+  // Audit P0 #4/#105/#106: one canonical resolution. Exact time -> the ephemeris. Otherwise the shared resolver gives
+  // every plausible (star, pada) of the window / entered star; all of them are kept as candidates (no guessed pada 2).
   let star: MoonStar;
   let approx = false;
-  if (meta) star = { nak: meta.idx, pada: meta.pada };
-  else {
-    // No exact time and no star: the same majority-star estimate the Life timeline uses
-    // (sampled across the birth-time range), so every screen agrees on one star.
-    const est = estimateTimeline(String(bi.date_of_birth).slice(0, 10), zone, bi.time_bucket ?? null);
-    star = est ? { nak: est.estimate.nak, pada: est.estimate.pada } : starFromLon(moonSiderealLongitudeDeg(noon));
-    approx = true;
+  let candidates: MoonStar[] = [];
+  let at: Date;
+  if (exact) {
+    at = exact;
+    star = starFromLon(moonSiderealLongitudeDeg(exact));
+  } else {
+    const date = String(bi.date_of_birth).slice(0, 10);
+    const w = resolveWindow({ date, zone, bucket: bi.time_bucket ?? null, nak: nakIndexOf(bi.janma_nakshatra), pada: bi.nakshatra_pada ?? null });
+    const pool = w.samples.length ? w.samples : resolveWindow({ date, zone, bucket: bi.time_bucket ?? null }).samples;
+    const mid = pool[Math.floor(pool.length / 2)];
+    at = new Date(mid.t);
+    star = { nak: mid.nak, pada: mid.pada };
+    const seen = new Map<string, MoonStar>();
+    for (const x of pool) seen.set(x.nak + ":" + x.pada, { nak: x.nak, pada: x.pada });
+    candidates = [...seen.values()];
+    approx = nakIndexOf(bi.janma_nakshatra) == null || candidates.length > 1;
   }
+  void siderealMetaFromNameOrMoon; void estimateTimeline;
   const lat = bi.birth_lat != null ? Number(bi.birth_lat) : null;
   const lng = bi.birth_lng != null ? Number(bi.birth_lng) : null;
-  const natal = natalGrahas(exact ?? noon, lat, lng, Boolean(exact) && lat != null && lng != null);
-  return { name, star, starApprox: approx, natal, place: placeFor(star, base) };
+  const natal = natalGrahas(at, lat, lng, Boolean(exact) && lat != null && lng != null);
+  return { name, star, starApprox: approx, natal, place: placeFor(star, base), ...(candidates.length > 1 ? { candidates } : {}) };
 }
 
 /** Places to score for purpose muhurta: the star, plus the runner-up when it is below 70%. */
@@ -775,11 +794,13 @@ export async function handleBondAction(
     let days = purposeMonth(month, places, purpose);
     // Remember the purpose the user looks at, for the gentle "favourable day coming" push.
     // Audit B5: browsing is read-only. A watch is only set by an explicit "Remind me" (watch: true) and removed by watch: "off".
-    if (body.watch === "off") await admin.from("purpose_watches").delete().eq("profile_id", profileId).eq("purpose", purpose).then(() => {}, () => {});
-    if (body.watch === true) await admin.from("purpose_watches").upsert({ profile_id: profileId, purpose, updated_at: new Date().toISOString() }, { onConflict: "profile_id,purpose" }).then(() => {}, () => {});
+    // Audit P1 #140/#141: the reminder state lives on the server, a failed save is an error the UI shows.
+    if (body.watch === "off") { const { error } = await admin.from("purpose_watches").delete().eq("profile_id", profileId).eq("purpose", purpose); if (error) throw new BondError("watch_failed", "Could not save the reminder", 500); }
+    if (body.watch === true) { const { error } = await admin.from("purpose_watches").upsert({ profile_id: profileId, purpose, updated_at: new Date().toISOString() }, { onConflict: "profile_id,purpose" }); if (error) throw new BondError("watch_failed", "Could not save the reminder", 500); }
+    const watched = await admin.from("purpose_watches").select("purpose").eq("profile_id", profileId).eq("purpose", purpose).maybeSingle().then((r) => r.error ? null : Boolean(r.data), () => null);
     const tomorrow = DateTime.fromISO(today).plus({ days: 1 }).toISODate()!;
     if (!pro) days = days.filter((d) => d.date === today || d.date === tomorrow);
-    return { locked: !pro, month, today, purpose, days, certainty, stars_checked: places.length, version: "cal-p1" };
+    return { locked: !pro, month, today, purpose, days, certainty, stars_checked: places.length, watched, version: "cal-p1" };
   }
 
   if (action === "calendar_month_get" || action === "calendar_year_get") {
@@ -887,7 +908,7 @@ export async function handleBondAction(
     const isPro = await deps.isPro(profileId);
     if (!found) return { link: null, access, isPro, today };
     const pair = await loadPair(admin, prof, found);
-    const f = matchFacts(pair.viewer, pair.other, locale, found.link.relationship_kind);
+    const f = matchFactsRange(pair.viewer, pair.other, locale, found.link.relationship_kind);
     const match = await findLive(admin, pair.pairKey, "match", "", locale);
     return {
       link: linkView(found.link, found.role, pair.otherProfile),
@@ -925,7 +946,7 @@ export async function handleBondAction(
   const pair = await loadPair(admin, prof, found);
 
   if (action === "match_get") {
-    const f = matchFacts(pair.viewer, pair.other, locale, found.link.relationship_kind);
+    const f = matchFactsRange(pair.viewer, pair.other, locale, found.link.relationship_kind);
     let row = await ensurePair(admin, { link: found.link, pairKey: pair.pairKey, kind: "match", period: "", locale, facts: f, requestedBy: profileId, start: body.start !== false });
     if (row?.status === "generating") row = await advancePair(admin, row);
     if (row?.status === "failed" && body.retry === true) {

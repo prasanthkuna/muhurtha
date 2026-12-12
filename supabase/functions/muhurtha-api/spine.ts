@@ -11,6 +11,8 @@ import { periodAt, selectRemedies } from "./remedy_engine.ts";
 export const SPINE_VERSION = "spine1";
 export type Spine = {
   version: string;
+  /** Audit P0 #116: birth precision carried into every model call. */
+  precision?: { exact: boolean; plausibleNaks: number[] | null; plausibleSigns: number[] | null; conflict: boolean; state: string | null; dashaStable: boolean | null; bhuktiStable: boolean | null };
   portrait: { key: string; kind: string; en: string; te: string }[];
   chapter: { md: P; ad: P; start_iso: string; end_iso: string; when_en: string; when_te: string; feel_en: string; feel_te: string; open_en: string | null; open_te: string | null; heavy_en: string | null; heavy_te: string | null } | null;
   balance_planets: P[];
@@ -26,13 +28,17 @@ export function buildSpine(c: Chart, now: number): Spine {
       open_en: r.open?.en ?? null, open_te: r.open?.te ?? null, heavy_en: r.heavy?.en ?? null, heavy_te: r.heavy?.te ?? null };
   }
   const plan = selectRemedies(c, now, "en");
-  return { version: SPINE_VERSION, portrait, chapter, balance_planets: [...new Set([...plan.lifelong, ...plan.phase].map((x) => x.planet))] };
+  const rs = c.resolution;
+  const precision = { exact: c.exact, plausibleNaks: rs?.plausibleNaks ?? null, plausibleSigns: rs?.plausibleSigns ?? null, conflict: rs?.state === "conflict", state: rs?.state ?? null,
+    dashaStable: c.exact ? true : (rs?.window?.dasha?.mdStable ?? null), bhuktiStable: c.exact ? true : (rs?.window?.dasha?.adStable ?? null) };
+  return { version: SPINE_VERSION, precision, portrait, chapter, balance_planets: [...new Set([...plan.lifelong, ...plan.phase].map((x) => x.planet))] };
 }
 /** The shared block every screen prompt carries (English, internal; the writer never quotes it). */
 export function spineText(s: Spine | null | undefined): string {
   if (!s) return "";
   const out = ["", "ONE BRAIN SPINE (shared by every screen of this person; stay consistent with it, never quote its wording, never name a technique):", "CORE PORTRAIT:"];
   for (const p of s.portrait) out.push("- " + p.en);
+  out.push(...precisionLines(s.precision));
   if (s.chapter) {
     out.push("ACTIVE CHAPTER (" + s.chapter.when_en + "): " + s.chapter.feel_en + ".");
     if (s.chapter.open_en) out.push("Best window in this chapter: " + s.chapter.open_en + ".");
@@ -40,4 +46,20 @@ export function spineText(s: Spine | null | undefined): string {
   }
   out.push("Every line you write must fit this portrait and this chapter. Do not repeat a portrait sentence; show it through a fresh everyday situation instead.");
   return out.join("\n");
+}
+
+/** Audit P0 #116/#27/#6: the precision rules every writer gets. */
+export function precisionLines(p: Spine["precision"] | undefined): string[] {
+  if (!p) return [];
+  const out = ["BIRTH PRECISION:"];
+  if (p.exact) out.push("- Birth time is exact: rising sign and month dates may be used.");
+  else {
+    out.push("- Birth time is NOT exact: never name a rising sign, never give an exact day or month as certain; say 'around' with a season or range.");
+    out.push("- Life areas are counted from the Moon (Chandra lagna), not from a rising sign; never call them rising-sign houses.");
+  }
+  if ((p.plausibleNaks?.length ?? 1) > 1) out.push("- More than one birth star is possible: never name a single birth star or Moon sign; keep star-based lines general.");
+  if ((p.plausibleSigns?.length ?? 1) > 1) out.push("- More than one Moon sign is possible: no Moon-sign based claims.");
+  if (p.dashaStable === false || p.bhuktiStable === false) out.push("- The current life chapter or sub-chapter is not settled for this birth window: describe it as a likely chapter, no dates.");
+  if (p.conflict) out.push("- The family-recorded star and the calculated star disagree: do not name either, keep every personal claim general.");
+  return out;
 }

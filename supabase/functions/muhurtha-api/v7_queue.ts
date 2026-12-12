@@ -40,14 +40,12 @@ type Job = { locale?: string | null; reading_id: string; steps: string[] | null;
 /** One tick: claim one job, run its next step, and keep going only while the tick is young (one generation at a time). */
 export async function v7QueueTick(admin: SupabaseClient, opts: { youngMs?: number } = {}) {
   if (!featureOn("V7_PIPELINE")) return { ok: true, skipped: "V7_PIPELINE off" };
+  // Audit P1 #126: the repair scan runs on EVERY tick (small batch), so a busy queue never starves missing jobs.
+  const repair = await v7RepairScan(admin, { limit: 3 }).catch((e) => ({ ok: false, error: String(e).slice(0, 120) }));
   const { data, error } = await admin.rpc("v7_job_claim");
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: error.message, repair };
   const job = ((data ?? []) as Job[])[0];
-  if (!job) {
-    // Audit B1: idle ticks run the repair scan (jobs missing for eligible ready readings).
-    const repair = await v7RepairScan(admin, { limit: 5 }).catch((e) => ({ ok: false, error: String(e).slice(0, 120) }));
-    return { ok: true, idle: true, repair };
-  }
+  if (!job) return { ok: true, idle: true, repair };
   const t0 = Date.now();
   let steps = job.steps ?? [];
   {
@@ -82,9 +80,10 @@ export async function v7QueueTick(admin: SupabaseClient, opts: { youngMs?: numbe
       return await finish(admin, job, { status: dead ? "failed" : "queued", steps, step: i, cost_usd: cost, ms, log, last_error: String(res.error ?? "failed").slice(0, 200), not_before: new Date(Date.now() + tries * 120_000).toISOString() });
     }
     i++;
-    const { error: upErr } = await admin.from("v7_jobs").update({ steps, step: i, attempts: 1, cost_usd: cost, ms, log, updated_at: new Date().toISOString() }).eq("reading_id", job.reading_id);
-    // Audit B1: a failed progress write stops the tick (the step will be re-run, never silently lost).
-    if (upErr) return { ok: false, reading_id: job.reading_id, error: "progress_write:" + upErr.message.slice(0, 120) };
+    // Audit P1 #125: the completed step is persisted with retries; if every write fails the job is RELEASED at the next
+    // step via finish(), so an expired lock never re-runs (and re-bills) a step that already succeeded.
+    const upErr = await persistProgress(admin, job.reading_id, { steps, step: i, attempts: 1, cost_usd: cost, ms, log });
+    if (upErr) return await finish(admin, job, { status: "queued", steps, step: i, attempts: 0, cost_usd: cost, ms, log, last_error: "progress_write:" + upErr.slice(0, 120), not_before: new Date(Date.now() + 30_000).toISOString() });
   } while (i < steps.length && Date.now() - t0 < (opts.youngMs ?? 90_000));
   if (i >= steps.length) return await finish(admin, job, { status: "done", steps, step: i, cost_usd: cost, ms, log, last_error: null, finished_at: new Date().toISOString() });
   return await finish(admin, job, { status: "queued", steps, step: i, attempts: 0, cost_usd: cost, ms, log, not_before: new Date().toISOString() });
@@ -110,4 +109,16 @@ export async function v7RepairScan(admin: SupabaseClient, opts: { limit?: number
   const { error: insErr } = await admin.from("v7_jobs").upsert(ids.map((x) => ({ reading_id: x.reading_id, locale: x.locale, status: "queued" })), { onConflict: "reading_id", ignoreDuplicates: true });
   if (insErr) return { ok: false, error: "enqueue:" + insErr.message, missing: ids.length };
   return { ok: true, missing: ids.length, queued: ids.length };
+}
+
+/** Write job progress up to 3 times; returns the last error message, or null on success. */
+export async function persistProgress(admin: SupabaseClient, readingId: string, patch: Record<string, unknown>, tries = 3): Promise<string | null> {
+  let last: string | null = null;
+  for (let k = 0; k < tries; k++) {
+    const { error } = await admin.from("v7_jobs").update({ ...patch, updated_at: new Date().toISOString() }).eq("reading_id", readingId);
+    if (!error) return null;
+    last = error.message;
+    await new Promise((r) => setTimeout(r, 300 * (k + 1)));
+  }
+  return last;
 }

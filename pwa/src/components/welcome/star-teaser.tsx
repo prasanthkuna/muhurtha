@@ -51,7 +51,9 @@ export function StarTeaser({
     const line = res.dasha_label && res.dasha_end_year
       ? fill(t("welcome.result.line"), { star: res.nakshatra_label, rashi: res.rashi_label, lord: res.dasha_label, year: res.dasha_end_year })
       : fill(t("welcome.result.lineNoYear"), { star: res.nakshatra_label, rashi: res.rashi_label });
-    const shareText = `${fill(t("welcome.result.shareText"), { star: res.nakshatra_label })} ${shareUrl}`;
+    // Audit P1 #128: no single star in a share text when the star is not settled.
+    const starSure = res.star_stable !== false && !res.conflict;
+    const shareText = `${starSure ? fill(t("welcome.result.shareText"), { star: res.nakshatra_label }) : t("welcome.result.shareTextGeneric")} ${shareUrl}`;
     return (
       <section className="rounded-2xl border border-gold-accent/45 bg-gradient-to-br from-paper via-paper to-gold-wash/40 px-5 py-5 shadow-[0_10px_32px_rgba(119,84,31,0.10)]" data-testid="teaser-result">
         <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-gold-text">{t("welcome.result.eyebrow")}</p>

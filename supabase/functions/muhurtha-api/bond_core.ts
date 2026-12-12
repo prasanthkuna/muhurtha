@@ -23,6 +23,8 @@ export type BondPerson = {
   star: MoonStar;
   /** true when the Moon star comes from a noon estimate (no birth time, no star given) */
   starApprox: boolean;
+  /** Every plausible (star, pada) when the birth window or entered star leaves more than one (audit P0 #106). */
+  candidates?: MoonStar[];
   natal: NatalGrahas;
   place: CalPlace;
 };
@@ -49,6 +51,9 @@ export type MatchFacts = {
   total: number;
   band: MatchResult["band"];
   approximate: boolean;
+  /** min-max total across all plausible birth-scenario pairs (present only when more than one scenario exists). */
+  total_range?: [number, number];
+  scenarios?: number;
   kootas: { id: string; points: number; max: number; code: string; dosha?: boolean; dosha_cancelled?: boolean; cancel_rule?: string }[];
   kuja: { pair: string; note_code: string; a: { status: string; cancellations: string[]; approximate: boolean }; b: { status: string; cancellations: string[]; approximate: boolean } };
   a: { name: string; nakshatra: string; pada: number; moon_sign: string; gana: string; nadi: string; yoni: string; love: LoveStyle };
