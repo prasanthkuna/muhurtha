@@ -366,6 +366,9 @@ export function LifeGuide({ g }: { g: V7Guide4 }) {
   const { c, pn, mon } = useG(g);
   const label = useV7Label();
   const [early, setEarly] = useState(false);
+  const hasPhases = !!g.phases?.length;
+  const [full, setFull] = useState(!hasPhases);
+  const fullLabel = g.locale === "te" ? "పూర్తి కాలక్రమం" : g.locale === "hi" ? "पूरी समयरेखा" : "Your full timeline";
   const curMd = g.mds.find((m) => m.section === "current");
   const curAd = curMd?.ads.find((a) => a.tense === "current");
   const earlyMds = g.mds.filter((m) => m.section === "early");
@@ -381,8 +384,7 @@ export function LifeGuide({ g }: { g: V7Guide4 }) {
         <p className="mt-2 text-[13px] text-ink-secondary">{g.locale === "te" ? c("chart", { l: SIGN_TE[g.lagna] ?? g.lagna, m: SIGN_TE[g.moon_sign] ?? g.moon_sign, s: NAK_TE[g.star] ?? g.star }) : c("chart", { l: g.lagna, m: g.moon_sign, s: g.star })}</p>
         {g.atmakaraka ? <p className="mt-0.5 text-[13px] text-ink-secondary">{c("ak", { p: pn(g.atmakaraka) })}</p> : null}
       </section>
-      <Timeline g={g} />
-      {curMd && curAd ? (
+      {curMd && curAd && !hasPhases ? (
         <ShareUnit source="life" title={curAd.title || c("nowCard")} line={curAd.story || curAd.title || ""} planet={curAd.planet}>
         <a href="#current-chapter" className="block rounded-2xl border border-gold-accent/40 bg-gradient-to-br from-paper via-paper to-gold-wash/40 px-5 py-5" data-testid="guide-now">
           <div className="flex items-center gap-3">
@@ -404,7 +406,14 @@ export function LifeGuide({ g }: { g: V7Guide4 }) {
       <Planets g={g} />
       <Yogas g={g} />
       <LifeAreas g={g} />
-      <div className="space-y-3" data-testid="guide-flow">
+      {hasPhases ? (
+        <button type="button" onClick={() => setFull(!full)} aria-expanded={full} className="flex w-full items-center justify-between rounded-2xl border border-line bg-paper px-4 py-3 text-left" data-testid="guide-full-toggle">
+          <span className="font-serif text-[18px] text-ink">{fullLabel}</span>
+          <ChevronRight className={cn("h-4 w-4 shrink-0 text-gold-text transition-transform", full ? "rotate-90" : "")} aria-hidden />
+        </button>
+      ) : null}
+      {full ? <Timeline g={g} /> : null}
+      {full ? <div className="space-y-3" data-testid="guide-flow">
         {earlyMds.length ? (
           <section className="rounded-2xl border border-line bg-paper" data-testid="guide-early">
             <button type="button" onClick={() => setEarly(!early)} className="flex w-full items-center gap-3 px-4 py-3 text-left" aria-expanded={early}>
@@ -424,7 +433,7 @@ export function LifeGuide({ g }: { g: V7Guide4 }) {
         {curMd ? <MdCard m={curMd} g={g} /> : null}
         {futMds.length ? <p className={`${label} pt-1`}>{c("future")}</p> : null}
         {futMds.map((m) => <MdCard key={m.id} m={m} g={g} />)}
-      </div>
+      </div> : null}
     </div>
   );
 }

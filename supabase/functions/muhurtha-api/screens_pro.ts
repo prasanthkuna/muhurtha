@@ -16,6 +16,7 @@ import { moonSiderealLongitudeDeg } from "./ephemeris.ts";
 import { starName } from "./engine_copy.ts";
 import { TARA_MEANING } from "./meanings.ts";
 import { featureOn } from "./features.ts";
+import { spineText } from "./spine.ts";
 
 export const SCREENS_PRO_VERSION = "pro1";
 const NAK = ["Ashwini", "Bharani", "Krittika", "Rohini", "Mrigashira", "Ardra", "Punarvasu", "Pushya", "Ashlesha", "Magha", "Purva Phalguni", "Uttara Phalguni", "Hasta", "Chitra", "Swati", "Vishakha", "Anuradha", "Jyeshtha", "Mula", "Purva Ashadha", "Uttara Ashadha", "Shravana", "Dhanishta", "Shatabhisha", "Purva Bhadrapada", "Uttara Bhadrapada", "Revati"];
@@ -70,7 +71,7 @@ export function buildScreensPro(c: Chart, nowMs: number) {
 }
 
 export function screensRequests(x: ReturnType<typeof buildScreensPro>, L: ReadingLocale, bondShown = "") {
-  const S0 = sys(L), tail = L === "te" ? `\n\n${TE_TAIL}` : "";
+  const S0 = sys(L), tail = spineText(x.g.spine) + (L === "te" ? `\n\n${TE_TAIL}` : "");
   const months = [...new Set(x.days.map((d) => d.date.slice(0, 7)))];
   const reqs = [
     // Today is split into two halves of six areas: shorter outputs keep the Telugu script steady (prompt structure only, no output filtering)

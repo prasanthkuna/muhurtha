@@ -5,6 +5,7 @@ import { cn } from "@/components/ui/cn";
 import { grahaName } from "@/design-system/graha";
 import type { V7ProDay, V7View } from "@/lib/v7";
 import { useV7Label, v7Tile } from "./why";
+import { ShareUnit } from "@/components/share/share-unit";
 
 /** MUH-16 pro1 (owner-only keys): Today / Calendar / Bond on the shared Life-map engine. Rendered only when the key exists. */
 type Lg = "en" | "te" | "hi";
@@ -39,6 +40,7 @@ export function TodayPro({ v, date }: { v: V7View; date: string }) {
   const a = tp.areas.find((x) => x.h === d.h);
   const card = a?.cards[variantFor(cp.days, date)] ?? a?.cards[0];
   return (
+    <ShareUnit source="today" title={card?.title || t.today} line={card?.text || card?.title || ""}>
     <section className={v7Tile} data-testid="pro-today">
       <p className={label}>{t.today}</p>
       {card ? <h2 className="mt-1 font-serif text-[22px] leading-snug text-ink">{card.title}</h2> : null}
@@ -52,6 +54,7 @@ export function TodayPro({ v, date }: { v: V7View; date: string }) {
       </tbody></table>
       {tp.tara[d.tara] ? <p className="mt-2 text-[13px] leading-relaxed text-ink-secondary first-letter:uppercase">{tp.tara[d.tara]}</p> : null}
     </section>
+    </ShareUnit>
   );
 }
 
@@ -64,6 +67,7 @@ export function CalendarPro({ v, month }: { v: V7View; month: string }) {
   const rows = cp.days.filter((d) => d.date.startsWith(month) && d.best);
   if (!m && !rows.length) return null;
   return (
+    <ShareUnit source="calendar" title={t.cal} line={m?.gist || t.cal}>
     <section className={v7Tile} data-testid="pro-calendar">
       <p className={label}>{t.cal}</p>
       {m?.gist ? <p className="mt-2 text-[15px] leading-relaxed text-ink">{m.gist}</p> : null}
@@ -77,6 +81,7 @@ export function CalendarPro({ v, month }: { v: V7View; month: string }) {
         ))}</tbody>
       </table>
     </section>
+    </ShareUnit>
   );
 }
 
@@ -90,6 +95,7 @@ export function BondPro({ v }: { v: V7View }) {
   const l = lg(bp.locale), t = T[l];
   const sw = (s: string) => (s === "strong" ? t.strong : s === "weak" ? t.weakS : t.mixed);
   return (
+    <ShareUnit source="bond" title={t.bond} line={bp.headline || bp.needs || t.bond}>
     <section className={v7Tile} data-testid="pro-bond">
       <p className={label}>{t.bond}</p>
       {bp.headline ? <h2 className="mt-1 font-serif text-[20px] leading-snug text-ink">{bp.headline}</h2> : null}
@@ -104,5 +110,6 @@ export function BondPro({ v }: { v: V7View }) {
         </tr>
       ))}</tbody></table>
     </section>
+    </ShareUnit>
   );
 }

@@ -24,6 +24,7 @@ import { featureOn } from "./features.ts";
 import { chartForReading } from "./life_guide.ts";
 import { classicalFacts, type Fact } from "./classical.ts";
 import { type RemedyPlan, selectRemedies } from "./remedy_engine.ts";
+import { buildSpine, type Spine, spineText } from "./spine.ts";
 export const v7Allowed = (profileId: string | null | undefined) => !!profileId && featureOn("V7");
 
 type Line = { text: string; basis: string[]; why?: string[] };
@@ -313,6 +314,7 @@ export type V7 = {
   calendar: { days: { date: string; house: number; from_moon: number }[]; purposes: Record<number, { icon: string; label: string }>; months: { key: string; text: string; runs?: { house: number; from: number; to: number }[] }[] };
   bond: { headline: Line; needs: Line; click: { label: string; text: string; basis: string[]; why?: string[] }[]; rub: { label: string; text: string; fix: string; basis: string[]; why?: string[] } };
   stats: Record<string, { lines: number; grounded: number; share: number }> & { flags?: string[]; cost_usd?: number };
+  spine?: Spine;
 };
 
 // ---------------------------------------------------------------- screen builders
@@ -518,21 +520,24 @@ export async function writeV7(admin: SupabaseClient | null, readingId: string, o
   const missing: string[] = [];
   const topicName = (id: string) => TOPICS.find((t) => t.id === id)?.[L] ?? id;
 
+  // V2 One Brain: one real chart + one shared Spine for every screen written in this call.
+  let vc: Awaited<ReturnType<typeof chartForReading>> = null, spine: Spine | null = null;
+  try {
+    const { data: bi } = admin ? await admin.from("readings").select("birth_input_id").eq("id", r.id).maybeSingle() : { data: null };
+    const bid = (bi as { birth_input_id?: string } | null)?.birth_input_id;
+    vc = admin && bid ? await chartForReading(admin, bid) : null;
+    if (vc) { spine = buildSpine(vc, Date.now()); v.spine = spine; }
+  } catch (e) { console.log("[v7] spine skipped", String(e).slice(0, 120)); }
   const tDec = Date.now();
   if (screens.has("decode")) {
     // V2: classical signal layer + remedy engine from the real chart (pure code, never model-chosen).
     let deep: Fact[] = [], balance: RemedyPlan | undefined;
-    try {
-      const { data: bi } = admin ? await admin.from("readings").select("birth_input_id").eq("id", r.id).maybeSingle() : { data: null };
-      const bid = (bi as { birth_input_id?: string } | null)?.birth_input_id;
-      const vc = admin && bid ? await chartForReading(admin, bid) : null;
-      if (vc) { const now = Date.now(); deep = classicalFacts(vc, now).filter((x) => x.hero).slice(0, 8); balance = selectRemedies(vc, now, L === "hi" ? "hi" : L === "te" ? "te" : "en"); }
-    } catch (e) { console.log("[v7] classical skipped", String(e).slice(0, 120)); }
-    const p1 = await call(ctx, system(L, "Decode (who you are)"), decodeUser(c, sig, f, deep), "v7_decode", DECODE_SCHEMA(sigP), 16000);
+    if (vc) { const now = Date.now(); deep = classicalFacts(vc, now).filter((x) => x.hero).slice(0, 8); balance = selectRemedies(vc, now, L === "hi" ? "hi" : L === "te" ? "te" : "en"); }
+    const p1 = await call(ctx, system(L, "Decode (who you are)"), decodeUser(c, sig, f, deep) + spineText(spine), "v7_decode", DECODE_SCHEMA(sigP), 16000);
     if (!p1.out) return { ok: false, error: "decode_failed", cost_usd: ctx.tot.cost, calls: ctx.tot.calls };
     const d = p1.out as unknown as V7["decode"] & { forces: { planet: Planet; text: string; basis: string[] }[] };
     const said = [d.title.text, d.hook.text, d.sides.outer.text, d.sides.inner.text, d.sides.core.text, d.misread.really, ...d.forces.map((x) => x.text), d.gift.text, d.trap.text].map((t) => `- ${t}`).join("\n");
-    const p2 = await call(ctx, system(L, "Decode life topics"), topicsUser(c, said), "v7_topics", TOPICS_SCHEMA, 5000);
+    const p2 = await call(ctx, system(L, "Decode life topics"), topicsUser(c, said) + spineText(spine), "v7_topics", TOPICS_SCHEMA, 5000);
     if (!p2.out) return { ok: false, error: "topics_failed", cost_usd: ctx.tot.cost, calls: ctx.tot.calls };
     const ts = (p2.out.topics as { topic_id: string; text: string; basis: string[] }[]).sort((a, b) => TOPIC_IDS.indexOf(a.topic_id) - TOPIC_IDS.indexOf(b.topic_id));
     // Topics a signature force lives in open first (top 4), then the rest.
@@ -554,14 +559,14 @@ export async function writeV7(admin: SupabaseClient | null, readingId: string, o
   }
   timings.decode = Date.now() - tDec;
   const runToday = async () => { if (screens.has("today")) await timed("today", async () => {
-    const p = await call(ctx, system(L, "Today"), todayUser(c, alreadySaid({ decode: v.decode })), "v7_today", TODAY_SCHEMA, 8000);
+    const p = await call(ctx, system(L, "Today"), todayUser(c, alreadySaid({ decode: v.decode })) + spineText(spine), "v7_today", TODAY_SCHEMA, 8000);
     if (p.out) {
       const weeks = (p.out.weeks as Line[]).map((x) => withWhy(x, c, L));
       v.today = { days: (p.out.days as V7["today"]["days"]).sort((a, b) => a.house - b.house || (a.variant ?? 0) - (b.variant ?? 0)).map((x) => withWhy(x, c, L)), period: weeks[0], weeks };
     } else missing.push("today");
   }); };
   const runBond = async () => { if (screens.has("bond")) await timed("bond", async () => {
-    const p = await call(ctx, system(L, "Bond (relationships)"), bondUser(c, alreadySaid({ decode: v.decode })), "v7_bond", BOND_SCHEMA, 5000);
+    const p = await call(ctx, system(L, "Bond (relationships)"), bondUser(c, alreadySaid({ decode: v.decode })) + spineText(spine), "v7_bond", BOND_SCHEMA, 5000);
     if (p.out) {
       const b = p.out as unknown as V7["bond"];
       v.bond = { headline: withWhy(b.headline, c, L), needs: withWhy(b.needs, c, L), click: b.click.map((x) => withWhy(x, c, L)), rub: withWhy(b.rub, c, L) };

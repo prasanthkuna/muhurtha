@@ -15,6 +15,7 @@ import { featureOn } from "./features.ts";
 import { alongLine, AREA_SHORT, type Bi, bestHeavyLine, comfortText, doubleMean, EV_TEXT, gradeText, jobLine, KARAKA, natureText, notesText, PLANET_TE, PROMISE, SOUL, workLine, YOGA, YOGA_WEAK } from "./guide_text.ts";
 import { AVOID as AVOID_WORDS, EXAMPLES, LANG, PLAIN, TE_TAIL as TAIL } from "./plain_voice.ts";
 import { heroFacts, stretchRead } from "./classical.ts";
+import { buildSpine, spineText } from "./spine.ts";
 import { stretchRemedies } from "./remedy_engine.ts";
 import { activation, AREA_PROMISE, areaPromises, buildChart, type Chart, DASHA_ORDER, doubleOn, eventHouses, link, type Md, NAK_EN, natFriend, nth, type P, type Seg, SIGN_EN, type TEvent, YR } from "./vedic_core.ts";
 
@@ -203,7 +204,7 @@ export function buildGuide(c: Chart, nowMs: number) {
     promise: AREA_PROMISE[p.strength][p.h - 1], promise_te: PROMISE[p.strength][p.h - 1].te, why: p.why.slice(0, 3), windows: (win[p.h] ?? []).map((w) => ({ ...w, when: span(w.s, w.e), tense: tense(w.s, w.e) })) }));
   return {
     c, ageNow, nowMs, lagna: SIGN_EN[c.lagna], moon_sign: SIGN_EN[c.moonSign], star: NAK_EN[c.moonNak], pada: c.moonPada, atmakaraka: c.atmakaraka, amatyakaraka: c.amatyakaraka,
-    exact: c.exact, planets, yogas, timeline, mds, d10: d10Line(c), life_areas, phases: phasesOf(c, mds, nowMs), hero: heroFacts(c, nowMs, 6),
+    exact: c.exact, planets, yogas, timeline, mds, d10: d10Line(c), life_areas, phases: phasesOf(c, mds, nowMs), hero: heroFacts(c, nowMs, 6), spine: buildSpine(c, nowMs),
   };
 }
 const stage = (a: number) => a < 5 ? "early childhood: home, care and play only" : a < 15 ? "school-age years: home, learning, friends and play" : a < 22 ? "youth: studies, first choices" : a < 40 ? "building years: work, home, family" : a < 60 ? "middle years: responsibility and harvest" : "later years: wisdom, health and legacy";
@@ -259,7 +260,7 @@ function sys(L: ReadingLocale) {
 const Sx = { type: "string" };
 const O = (props: Record<string, unknown>) => ({ type: "object", additionalProperties: false, required: Object.keys(props), properties: props });
 const A = (item: Record<string, unknown>) => ({ type: "array", items: item });
-const head = (g: Guide) => `PERSON: ${SIGN_EN[g.c.lagna]} rising, Moon in ${g.moon_sign}, birth star ${g.star}; age now ${g.ageNow}; today ${monYr(g.nowMs)}.`;
+const head = (g: Guide) => `PERSON: ${SIGN_EN[g.c.lagna]} rising, Moon in ${g.moon_sign}, birth star ${g.star}; age now ${g.ageNow}; today ${monYr(g.nowMs)}.` + spineText(g.spine);
 export function buildRequests(g: Guide, L: ReadingLocale) {
   const reqs: { name: string; system: string; user: string; schema: Record<string, unknown> }[] = [];
   const S = sys(L);

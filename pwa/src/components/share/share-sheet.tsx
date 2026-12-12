@@ -103,7 +103,9 @@ export function ShareSheet({
       } else if (navigator.share) {
         await navigator.share({ title: "Muhūrta", text: share.caption, url: link });
       } else {
+        // No Web Share (desktop browsers): save the card and open WhatsApp with the caption + link.
         downloadFile(file);
+        window.open("https://wa.me/?text=" + encodeURIComponent(share.caption + (share.caption.includes(link) ? "" : "\n" + link)), "_blank", "noopener");
         setNote({ text: t("shareCard.saved"), tone: "ok" });
       }
     } catch (e) {

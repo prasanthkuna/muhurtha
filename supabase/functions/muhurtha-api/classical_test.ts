@@ -4,6 +4,7 @@ import { avastha, baladi, bcpHouse, charaKarakas, classicalFacts, dashaGeo, hero
 import { activeTransits, affliction, periodAt, roles, selectRemedies, strengthenEligible, strengthLite, stretchRemedies } from "./remedy_engine.ts";
 import { REMEDY_TABLE } from "./remedy_tables.ts";
 import { taraOf } from "./screens_pro.ts";
+import { buildSpine, spineText } from "./spine.ts";
 
 // Synthetic Capricorn-rising fixture (sign-level pattern only, invented epoch; not anyone's birth data).
 const LON: Record<P, number> = { Sun: 187.0, Moon: 166.0, Mars: 86.5, Mercury: 209.6, Jupiter: 159.0, Venus: 221.5, Saturn: 288.0, Rahu: 240.4, Ketu: 60.4 };
@@ -128,3 +129,14 @@ Deno.test("Telugu remedy tables: polite form, no banned loanwords", () => {
   assert(!/[;]/.test(te));
 });
 Deno.test("taraOf moved to core, still re-exported", () => { assertEquals(taraOf(0, 1), "Sampat"); });
+
+Deno.test("One Brain spine: portrait of rare facts, active chapter, shared prompt block", () => {
+  const s = buildSpine(c, NOW);
+  assert(s.portrait.length <= 6 && s.portrait.every((p) => p.kind !== "window"));
+  assert(s.chapter && s.chapter.when_en.length > 4 && s.chapter.when_te.length > 4);
+  const txt = spineText(s);
+  assert(txt.includes("ONE BRAIN SPINE") && txt.includes("ACTIVE CHAPTER"));
+  assertEquals(spineText(null), "");
+  const a = buildSpine(cApprox, NOW);
+  assert(a.portrait.every((p) => p.kind !== "jaimini" && p.kind !== "bcp"));
+});
