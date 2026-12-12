@@ -43,17 +43,24 @@ export async function v7QueueTick(admin: SupabaseClient, opts: { youngMs?: numbe
   const { data, error } = await admin.rpc("v7_job_claim");
   if (error) return { ok: false, error: error.message };
   const job = ((data ?? []) as Job[])[0];
-  if (!job) return { ok: true, idle: true };
+  if (!job) {
+    // Audit B1: idle ticks run the repair scan (jobs missing for eligible ready readings).
+    const repair = await v7RepairScan(admin, { limit: 5 }).catch((e) => ({ ok: false, error: String(e).slice(0, 120) }));
+    return { ok: true, idle: true, repair };
+  }
   const t0 = Date.now();
   let steps = job.steps ?? [];
   {
     // A reading replaced by a newer one (birth details edited, language switched) is not worth any model call.
-    const { data: st } = await admin.from("readings").select("status").eq("id", job.reading_id).maybeSingle();
+    const { data: st, error: stErr } = await admin.from("readings").select("status").eq("id", job.reading_id).maybeSingle();
+    // Audit B1: a read error is NOT a missing reading. Release the job for a later tick instead of skipping it.
+    if (stErr) return await finish(admin, job, { status: "queued", last_error: "db_read:" + stErr.message.slice(0, 120), not_before: new Date(Date.now() + 60_000).toISOString() });
     const status = (st as { status?: string } | null)?.status;
     if (status === "superseded" || status === "failed" || !status) return await finish(admin, job, { status: "skipped", last_error: `reading_${status ?? "missing"}`, finished_at: new Date().toISOString() });
   }
   if (!steps.length) {
-    const { data: r } = await admin.from("readings").select("facts, locale").eq("id", job.reading_id).maybeSingle();
+    const { data: r, error: rErr } = await admin.from("readings").select("facts, locale").eq("id", job.reading_id).maybeSingle();
+    if (rErr) return await finish(admin, job, { status: "queued", last_error: "db_read:" + rErr.message.slice(0, 120), not_before: new Date(Date.now() + 60_000).toISOString() });
     const f = (r as { facts?: V2Facts | null } | null)?.facts;
     if (!f) return await finish(admin, job, { status: "failed", last_error: "no_facts" });
     if ((f as { is_child?: boolean }).is_child) return await finish(admin, job, { status: "skipped", last_error: "child_chart" });
@@ -69,17 +76,38 @@ export async function v7QueueTick(admin: SupabaseClient, opts: { youngMs?: numbe
     cost += c; ms += d;
     log.push({ s, ok: !!res.ok, ms: d, cost: Number(c.toFixed(5)), ...(res.ok ? {} : { err: String(res.error ?? "failed").slice(0, 120) }) });
     if (!res.ok) {
-      const dead = job.attempts >= MAX_ATTEMPTS;
-      return await finish(admin, job, { status: dead ? "failed" : "queued", steps, step: i, cost_usd: cost, ms, log, last_error: String(res.error ?? "failed").slice(0, 200), not_before: new Date(Date.now() + job.attempts * 120_000).toISOString() });
+      // Audit B1: per-step retry budget (counted from this step's failures in the log), not one shared counter.
+      const tries = stepFailures(log, s);
+      const dead = tries >= MAX_STEP_ATTEMPTS || job.attempts >= MAX_ATTEMPTS * steps.length;
+      return await finish(admin, job, { status: dead ? "failed" : "queued", steps, step: i, cost_usd: cost, ms, log, last_error: String(res.error ?? "failed").slice(0, 200), not_before: new Date(Date.now() + tries * 120_000).toISOString() });
     }
     i++;
-    await admin.from("v7_jobs").update({ steps, step: i, attempts: 1, cost_usd: cost, ms, log, updated_at: new Date().toISOString() }).eq("reading_id", job.reading_id);
+    const { error: upErr } = await admin.from("v7_jobs").update({ steps, step: i, attempts: 1, cost_usd: cost, ms, log, updated_at: new Date().toISOString() }).eq("reading_id", job.reading_id);
+    // Audit B1: a failed progress write stops the tick (the step will be re-run, never silently lost).
+    if (upErr) return { ok: false, reading_id: job.reading_id, error: "progress_write:" + upErr.message.slice(0, 120) };
   } while (i < steps.length && Date.now() - t0 < (opts.youngMs ?? 90_000));
   if (i >= steps.length) return await finish(admin, job, { status: "done", steps, step: i, cost_usd: cost, ms, log, last_error: null, finished_at: new Date().toISOString() });
   return await finish(admin, job, { status: "queued", steps, step: i, attempts: 0, cost_usd: cost, ms, log, not_before: new Date().toISOString() });
 }
 
 async function finish(admin: SupabaseClient, job: Job, patch: Record<string, unknown>) {
-  await admin.from("v7_jobs").update({ ...patch, locked_until: null, updated_at: new Date().toISOString() }).eq("reading_id", job.reading_id);
+  const { error } = await admin.from("v7_jobs").update({ ...patch, locked_until: null, updated_at: new Date().toISOString() }).eq("reading_id", job.reading_id);
+  // Audit B1: a completion write that fails is reported, never treated as done (the lock expires and the job is re-claimed).
+  if (error) return { ok: false, reading_id: job.reading_id, error: "finish_write:" + error.message.slice(0, 120), wanted: patch.status };
   return { ok: patch.status !== "failed", reading_id: job.reading_id, ...patch, log: undefined };
+}
+export const MAX_STEP_ATTEMPTS = 3;
+export function stepFailures(log: unknown[], step: string) {
+  return log.filter((x) => (x as { s?: string; ok?: boolean })?.s === step && (x as { ok?: boolean }).ok === false).length;
+}
+/** Audit B1 repair scan: eligible ready own-chart readings (created after the pipeline start) that have no job get one.
+ *  Read errors and enqueue errors are returned, never swallowed. Never touches existing jobs. */
+export async function v7RepairScan(admin: SupabaseClient, opts: { limit?: number; dryRun?: boolean } = {}) {
+  const { data, error } = await admin.rpc("v7_missing_jobs", { lim: opts.limit ?? 20 });
+  if (error) return { ok: false, error: "scan:" + error.message };
+  const ids = ((data ?? []) as { reading_id: string; locale: string | null }[]);
+  if (opts.dryRun || !ids.length) return { ok: true, missing: ids.length, queued: 0, dry_run: !!opts.dryRun };
+  const { error: insErr } = await admin.from("v7_jobs").upsert(ids.map((x) => ({ reading_id: x.reading_id, locale: x.locale, status: "queued" })), { onConflict: "reading_id", ignoreDuplicates: true });
+  if (insErr) return { ok: false, error: "enqueue:" + insErr.message, missing: ids.length };
+  return { ok: true, missing: ids.length, queued: ids.length };
 }

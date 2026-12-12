@@ -1,3 +1,5 @@
+import { resolveWindow, nakIndexOf as nakshatraIndex } from "./birth_resolution.ts";
+const mode = (xs: number[]) => { const m = new Map<number, number>(); for (const x of xs) m.set(x, (m.get(x) ?? 0) + 1); return [...m.entries()].sort((a, b) => b[1] - a[1])[0][0]; };
 /**
  * Public birth-star teaser (Welcome screen, shared-link landing). No sign-in, nothing stored,
  * zero LLM: Moon nakshatra + pada + rashi from the date (and rough time), the current Vimshottari
@@ -129,30 +131,43 @@ export function starTeaser(body: Record<string, unknown>) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new StarInputError("Need a date of birth");
   const zone = typeof body.timezone === "string" && body.timezone ? body.timezone : "Asia/Kolkata";
   const exact = typeof body.time === "string" && /^\d{1,2}:\d{2}$/.test(body.time) ? body.time.padStart(5, "0") : null;
-  const bucket = typeof body.time_bucket === "string" ? BUCKET_TIME[body.time_bucket] : undefined;
-  const clock = exact ?? bucket ?? "12:00";
-  const dt = DateTime.fromISO(`${date}T${clock}:00`, { zone });
+  void BUCKET_TIME;
+  const bucket = typeof body.time_bucket === "string" ? body.time_bucket : null;
+  const dt = DateTime.fromISO(`${date}T${exact ?? "00:00"}:00`, { zone });
   if (!dt.isValid) throw new StarInputError("Invalid date");
   const now = DateTime.now();
-  if (dt > now || dt.year < 1900) throw new StarInputError("Date out of range");
-  const birth = dt.toUTC().toJSDate();
+  if (dt.startOf("day") > now || dt.year < 1900) throw new StarInputError("Date out of range");
+  // Shared Birth Resolver: the whole rough window (or whole day) is checked, never a guessed clock time.
+  const w = resolveWindow({ date, zone: typeof body.timezone === "string" ? body.timezone : null, exactTime: exact, bucket, nak: nakshatraIndex(typeof body.nakshatra === "string" ? body.nakshatra : null) });
+  const pick = w.stable.nak ?? (w.samples.length ? mode(w.samples.map((s) => s.nak)) : null);
+  if (pick == null) throw new StarInputError("Star does not fit this date");
+  const at = w.samples.find((s) => s.nak === pick) ?? w.samples[0];
+  const birth = new Date(at.t);
   const lon = moonSiderealLongitudeDeg(birth);
   const meta = nakshatraMetaFromSiderealLon(lon);
   const rashiKey = rashiKeyFromSiderealLon(lon);
   const mds = vimshottariMahadashas(birth, meta.idx, meta.pada, meta.withinFraction);
   const current = segmentAt(mds, new Date());
+  const mdStable = w.stable.md != null;
   return {
-    nakshatra: NAK.en[meta.idx],
-    nakshatra_label: NAK[loc][meta.idx],
-    nak_index: meta.idx,
-    pada: exact ? meta.pada : null,
-    rashi_key: rashiKey,
-    rashi_label: rashiDisplay(rashiKey, loc).label,
-    dasha_lord: current?.lord ?? null,
-    dasha_label: current ? LORD[loc][current.lord] ?? current.lord : null,
-    dasha_end_year: current ? current.end.getUTCFullYear() : null,
+    nakshatra: NAK.en[pick],
+    nakshatra_label: NAK[loc][pick],
+    nak_index: pick,
+    star_stable: w.stable.nak != null,
+    possible_stars: w.plausibleNaks.map((i) => NAK[loc][i]),
+    pada: w.stable.pada,
+    rashi_key: w.stable.rashi != null ? rashiKey : null,
+    rashi_label: w.stable.rashi != null ? rashiDisplay(rashiKey, loc).label : null,
+    dasha_lord: mdStable ? current?.lord ?? null : null,
+    dasha_label: mdStable && current ? LORD[loc][current.lord] ?? current.lord : null,
+    dasha_end_year: mdStable && w.mdEndYears && w.mdEndYears[0] === w.mdEndYears[1] ? w.mdEndYears[0] : null,
+    dasha_end_years: mdStable ? w.mdEndYears : null,
     approximate: !exact,
-    line: STAR_LINES[loc][meta.idx],
+    window_fixed_star: w.windowFixedStar,
+    conflict: w.conflict,
+    zone_assumed: w.zoneAssumed,
+    resolution: { combo: w.combo, varies: w.varies, conflict: w.conflict, family: w.family, calculated: w.calculated },
+    line: STAR_LINES[loc][pick],
   };
 }
 

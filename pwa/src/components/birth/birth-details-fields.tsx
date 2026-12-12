@@ -125,8 +125,8 @@ export function BirthDetailsFields({
           value={values.timeMode}
           onChange={(id) => onChange({ timeMode: id as BirthTimeMode })}
           options={[
-            { id: "bucket", label: t("onboarding.timeWindow") },
             { id: "exact", label: t("onboarding.exactTime") },
+            { id: "bucket", label: t("onboarding.timeWindow") },
             { id: "unknown", label: t("onboarding.dontKnow") },
           ]}
         />

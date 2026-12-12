@@ -33,7 +33,8 @@ export type V7Balance = { lifelong: V7RemedyItem[]; phase: V7RemedyItem[]; daily
 export type V7Phase = { key: "previous" | "current" | "next"; ad_id: string; md: string; ad: string; start_iso: string; end_iso: string; geo: string; open: { start_iso: string; end_iso: string; label: string } | null; heavy: { start_iso: string; end_iso: string; label: string } | null; remedies: V7RemedyItem[] };
 export type V7Guide4 = {
   version: "guide4" | "guide5"; locale: string; at: string; now_iso: string; age_now: number; exact: boolean;
-  lagna: string; moon_sign: string; star: string; pada: number; atmakaraka: string;
+  /** null when the birth time/place is unknown (audit P0: never a guessed rising sign). */
+  lagna: string | null; moon_sign: string; star: string; pada: number | null; atmakaraka: string | null; lagna_known?: boolean; birth_state?: string | null;
   planets: V7GPlanet[]; yogas: { key: string; planets: string[]; name: string; gloss: string; cond?: string; weak: string | null }[]; d10: string | null;
   timeline: { planet: string; start_iso: string; end_iso: string; tone: V7ProTone; current: boolean }[]; mds: V7GMd[]; life_areas?: V7GLifeArea[]; phases?: V7Phase[];
 };

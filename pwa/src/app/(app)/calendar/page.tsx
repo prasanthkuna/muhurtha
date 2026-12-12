@@ -18,6 +18,7 @@ import { Dot, MoonPhase, NakshatraMark } from "@/components/celestial/marks";
 import { calWhyLine, tithiIndex, tithiLabel } from "@/lib/cal-text";
 import { upcomingWindows } from "@/lib/day-dedupe";
 
+import { PurposeRemind } from "@/components/calendar/purpose-remind";
 import { cachedMonth, cachedPurpose, cachedYear, fetchMonth, fetchPurpose, fetchYear, PURPOSE_IDS, type MonthResp, type PurposeDay, type PurposeId, type PurposeResp, type YearResp } from "@/lib/cal-cache";
 import { CertaintyLine } from "@/components/birth/certainty-line";
 import { listSavedPlans, savePlan, syncSavedPlans } from "@/lib/saved-plans";
@@ -465,6 +466,7 @@ export default function CalendarPage() {
                   ))}
                 </div>
                 <p className="text-center text-xs text-ink-secondary" data-testid="calp-count">{favCount ? fill(t("calp.count"), { n: favCount }) : t("calp.none")}</p>
+                <PurposeRemind month={pdata.month} purpose={purpose} />
                 {pickedPurposeDay ? <PurposeDetail d={pickedPurposeDay} purpose={purpose} today={pdata.today} /> : null}
                 <p className="text-center text-[11px] text-ink-tertiary">{t("calp.engineNote")}</p>
               </>

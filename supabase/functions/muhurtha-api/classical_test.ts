@@ -61,13 +61,13 @@ Deno.test("windows tile the span with no gaps and valid grades; key windows are 
   for (const x of [k.open, k.heavy]) if (x) assert(x.s >= s && x.e <= e);
 });
 Deno.test("rarity filter: hero facts never exceed the 30% baseline; approx-time charts drop Jaimini facts", () => {
-  for (const f of heroFacts(c, NOW, 20)) assert(f.rarity <= RARITY_MAX, f.key);
+  for (const f of heroFacts(c, NOW, 20)) assert(f.rarity != null && f.rarity <= RARITY_MAX, f.key);
   assert(classicalFacts(cApprox, NOW).every((f) => !f.exactOnly));
   assert(classicalFacts(cApprox, NOW).every((f) => f.kind !== "jaimini" && f.kind !== "bcp"));
 });
 Deno.test("monthSpan formats in EN and TE", () => {
-  assertEquals(monthSpan(Date.parse("2027-02-01T00:00:00Z"), Date.parse("2027-07-01T00:00:00Z")), "Feb–Jun 2027");
-  assertEquals(monthSpan(Date.parse("2027-02-01T00:00:00Z"), Date.parse("2027-07-01T00:00:00Z"), "te"), "ఫిబ్రవరి–జూన్ 2027");
+  assertEquals(monthSpan(Date.parse("2027-02-01T00:00:00+05:30"), Date.parse("2027-07-01T00:00:00+05:30")), "Feb–Jun 2027");
+  assertEquals(monthSpan(Date.parse("2027-02-01T00:00:00+05:30"), Date.parse("2027-07-01T00:00:00+05:30"), "te"), "ఫిబ్రవరి–జూన్ 2027");
 });
 Deno.test("stretchRead carries geometry, avastha and windows in both languages", () => {
   const r = stretchRead(c, "Jupiter", "Saturn", Date.parse("2025-03-01"), Date.parse("2027-10-01"), NOW);
@@ -75,15 +75,15 @@ Deno.test("stretchRead carries geometry, avastha and windows in both languages",
 });
 
 // ---------------- remedy engine (Parashari safety gate)
-Deno.test("roles: Capricorn rising -> badhaka is the 11th lord (Mars), marakas exclude the lagna lord", () => {
+Deno.test("roles: Capricorn rising -> badhaka is the 11th lord (Mars), marakas include the lagna lord (audit P1: no bypass)", () => {
   const r = roles(c);
   assertEquals(r.lagnaLord, "Saturn"); assertEquals(r.badhaka, "Mars");
-  assert(r.maraka.includes("Moon") && !r.maraka.includes("Saturn"));
+  assert(r.maraka.includes("Moon") && r.maraka.includes("Saturn"));
   assert(r.dusthana.includes("Jupiter") && r.dusthana.includes("Mercury") && r.dusthana.includes("Sun"));
 });
-Deno.test("strict gate: no strengthening for 6/8/12 lords, marakas, badhaka, nodes; yes for lagna lord and yogakaraka", () => {
-  for (const p of ["Jupiter", "Mercury", "Sun", "Mars", "Moon", "Rahu", "Ketu"] as P[]) assertEquals(strengthenEligible(c, p).ok, false, p);
-  assert(strengthenEligible(c, "Saturn").ok); assert(strengthenEligible(c, "Venus").ok);
+Deno.test("strict gate: no strengthening for 6/8/12 lords, marakas, badhaka, nodes; lagna lord barred when it is a maraka (audit P1), yes for yogakaraka", () => {
+  for (const p of ["Jupiter", "Mercury", "Sun", "Mars", "Moon", "Rahu", "Ketu", "Saturn"] as P[]) assertEquals(strengthenEligible(c, p).ok, false, p);
+  assert(strengthenEligible(c, "Venus").ok);
   for (const p of ["Saturn", "Venus"] as P[]) assertEquals(strengthenEligible(cApprox, p).ok, false);
 });
 Deno.test("selectRemedies on the fixture: never a yellow sapphire, never a stone/colour for a blocked planet", () => {

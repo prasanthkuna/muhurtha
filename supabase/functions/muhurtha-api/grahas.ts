@@ -68,7 +68,8 @@ export function meanNodeTropical(utc: Date): number {
 
 function pos(lon: number, retro = false): GrahaPos {
   const l = norm(lon);
-  return { lon: Number(l.toFixed(4)), sign: Math.floor(l / 30), deg: Number((l % 30).toFixed(2)), retro };
+  // Audit P1: keep full precision for every classification; deg is floored (never rounds up into the next sign) and is display-only.
+  return { lon: l, sign: Math.floor(l / 30), deg: Math.floor((l % 30) * 100) / 100, retro };
 }
 
 export function siderealLon(key: GrahaKey, utc: Date): number {

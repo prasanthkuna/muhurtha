@@ -55,15 +55,21 @@ export function PhaseSwitcher({ g }: { g: V7Guide4 }) {
   const label = useV7Label();
   const { locale } = useLocale();
   const phases = (g.phases ?? []) as V7Phase[];
+  // Audit B2: "Now" comes from the real clock, not from when the reading was written. If the stored "current"
+  // stretch has ended, the labels shift and the old stretch's remedies are hidden (they belonged to that stretch).
+  const nowMs = Date.now();
+  const liveIdx = phases.findIndex((x) => Date.parse(x.start_iso) <= nowMs && nowMs < Date.parse(x.end_iso));
+  const keyOf = (i: number): "previous" | "current" | "next" => liveIdx < 0 ? phases[i].key : i < liveIdx ? "previous" : i === liveIdx ? "current" : "next";
+  const view = phases.map((x, i) => ({ ...x, key: keyOf(i), remedies: x.key === keyOf(i) ? x.remedies : [] })).filter((x, i, a) => a.findIndex((y) => y.key === x.key) === i);
   const [k, setK] = useState<string>("current");
-  if (!phases.length) return null;
-  const p = phases.find((x) => x.key === k) ?? phases.find((x) => x.key === "current") ?? phases[0];
+  if (!view.length) return null;
+  const p = view.find((x) => x.key === k) ?? view.find((x) => x.key === "current") ?? view[0];
   const ad = g.mds.flatMap((m) => m.ads).find((a) => a.id === p.ad_id);
   return (
-    <section className="rounded-2xl border border-gold-accent/40 bg-gradient-to-br from-paper via-paper to-gold-wash/40 px-4 py-4" data-testid="life-phases">
+    <section id="now" className="scroll-mt-20 rounded-2xl border border-gold-accent/40 bg-gradient-to-br from-paper via-paper to-gold-wash/40 px-4 py-4" data-testid="life-phases">
       <p className={label}>{c("phases")}</p>
       <div className="mt-3 grid grid-cols-3 gap-1 rounded-full border border-line bg-canvas p-1" role="tablist">
-        {phases.map((x) => (
+        {view.map((x) => (
           <button key={x.key} type="button" role="tab" aria-selected={x.key === p.key} onClick={() => setK(x.key)} data-testid={"phase-tab-" + x.key}
             className={"min-h-10 rounded-full text-[14px] font-semibold " + (x.key === p.key ? "bg-gold-button text-paper" : "text-ink-secondary")}>{c(x.key)}</button>
         ))}

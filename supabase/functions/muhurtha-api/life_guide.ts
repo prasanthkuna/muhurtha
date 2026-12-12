@@ -7,6 +7,7 @@
  * Telugu (MUH-25): every code-written line is written natively in both languages (guide_text.ts), so there is no
  * translation call; the stories are written natively in Telugu. On for every user (features.ts LIFE_GUIDE); never for a child chart. Rollback: v7_life_guide_remove.
  */
+import { resolveBirth } from "./birth_resolution.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ReadingLocale } from "./reading_v2.ts";
 import { type BioRow, natalChartFor } from "./engine.ts";
@@ -61,9 +62,10 @@ function mdTone(c: Chart, p: P) {
 
 // ---------------------------------------------------------------- dates
 const MON_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", "Oct", "Nov", "Dec"];
+const MON_HI = ["जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"];
 const MON_TE = ["జనవరి", "ఫిబ్రవరి", "మార్చి", "ఏప్రిల్", "మే", "జూన్", "జులై", "ఆగస్టు", "సెప్టెంబర్", "అక్టోబర్", "నవంబర్", "డిసెంబర్"];
 const ist = (t: number) => new Date(t + 5.5 * 3600000);
-export const monYr = (t: number, L: ReadingLocale = "en") => { const d = ist(t); return `${(L === "te" ? MON_TE : MON_EN)[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
+export const monYr = (t: number, L: ReadingLocale = "en") => { const d = ist(t); return `${(L === "te" ? MON_TE : (L as string) === "hi" ? MON_HI : MON_EN)[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
 const yr = (t: number) => ist(t).getUTCFullYear();
 const span = (a: number, b: number, L: ReadingLocale = "en") => monYr(a, L) === monYr(b, L) ? monYr(a, L) : `${monYr(a, L)} – ${monYr(b, L)}`;
 const iso = (t: number) => new Date(t).toISOString();
@@ -260,7 +262,7 @@ function sys(L: ReadingLocale) {
 const Sx = { type: "string" };
 const O = (props: Record<string, unknown>) => ({ type: "object", additionalProperties: false, required: Object.keys(props), properties: props });
 const A = (item: Record<string, unknown>) => ({ type: "array", items: item });
-const head = (g: Guide) => `PERSON: ${SIGN_EN[g.c.lagna]} rising, Moon in ${g.moon_sign}, birth star ${g.star}; age now ${g.ageNow}; today ${monYr(g.nowMs)}.` + spineText(g.spine);
+const head = (g: Guide) => `PERSON: ${g.c.exact ? SIGN_EN[g.c.lagna] + " rising" : "Moon-based reading, ascendant not calculated (never mention a rising sign)"}, Moon in ${g.moon_sign}, birth star ${g.star}; age now ${g.ageNow}; today ${monYr(g.nowMs)}.` + spineText(g.spine);
 export function buildRequests(g: Guide, L: ReadingLocale) {
   const reqs: { name: string; system: string; user: string; schema: Record<string, unknown> }[] = [];
   const S = sys(L);
@@ -323,7 +325,10 @@ export function assemble(g: Guide, L: ReadingLocale, outs: Out[]) {
   };
   return {
     version: GUIDE_VERSION, locale: L, at: new Date().toISOString(), now_iso: iso(g.nowMs), age_now: g.ageNow, exact: g.exact,
-    lagna: g.lagna, moon_sign: g.moon_sign, star: g.star, pada: g.pada, atmakaraka: g.atmakaraka,
+    // Audit P0: no rising sign unless time + place are known, no star/pada claimed when the birth day allows several.
+    lagna: g.c.exact ? g.lagna : null, lagna_known: g.c.exact, birth_state: g.c.resolution?.state ?? null,
+    moon_sign: (g.c.resolution?.plausibleSigns.length ?? 1) > 1 ? null : g.moon_sign, star: (g.c.resolution?.plausibleNaks.length ?? 1) > 1 ? null : g.star,
+    pada: g.c.exact || (g.c.resolution?.plausiblePadas.length ?? 1) === 1 ? g.pada : null, atmakaraka: g.c.exact ? g.atmakaraka : null,
     planets: g.planets.map((p) => ({ planet: p.p, one_line: T(p.one_line), job: T(p.job), nature: T(p.nature), rows: p.rows.map((r) => ({ k: r.k, v: T(r.v) })), gist: pl.get(p.p) ?? "", func: p.func })),
     yogas: g.yogas.map((y) => ({ key: y.key, planets: y.planets, name: T(y.title), gloss: T(y.gloss), cond: "", weak: T(y.weak) })),
     d10: g.d10 ? T(g.d10) : null,
@@ -359,8 +364,11 @@ type Row = { id: string; profile_id: string; locale: ReadingLocale; status: stri
 export async function chartForReading(admin: SupabaseClient, birthInputId: string) {
   const { data: bi } = await admin.from("birth_inputs").select("*").eq("id", birthInputId).maybeSingle();
   if (!bi) return null;
-  const n = natalChartFor(bi as BioRow, (bi as BioRow).birth_timezone ?? "Asia/Kolkata");
-  return buildChart({ grahas: n.grahas, lagnaLon: n.lagna?.lon ?? null, exact: n.exact, birth: Date.parse(n.at) });
+  // Audit P0: one canonical resolution (entered star respected, conflicts surfaced, Lagna only with time + place).
+  const { natal: n, exact, res } = resolveBirth(bi as never, (bi as BioRow).birth_timezone ?? "Asia/Kolkata");
+  const c = buildChart({ grahas: n.grahas, lagnaLon: exact ? n.lagna?.lon ?? null : null, exact, birth: Date.parse(n.at) });
+  c.resolution = res;
+  return c;
 }
 /** Light checks on the finished guide (logged, never rewritten): wrong script, semicolons, chart words in prose. */
 const GUIDE_JARGON: Record<"en" | "te", RegExp> = {

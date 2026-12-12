@@ -390,8 +390,12 @@ const PURPOSE_RULES: Record<Purpose, { naks: number[]; days: number[]; shuklaPlu
 /** Yogas avoided for auspicious starts. */
 const BAD_YOGAS = new Set(["vishkambha", "atiganda", "shula", "shoola", "ganda", "vyaghata", "vajra", "vyatipata", "parigha", "vaidhriti"]);
 
-export type PurposeChecks = { tithi: boolean; vara: boolean; nakshatra: boolean; yoga: boolean; karana: boolean; tara: boolean | null; chandra: boolean | null };
+export type PurposeChecks = { tithi: boolean; vara: boolean; nakshatra: boolean; yoga: boolean; karana: boolean | null; tara: boolean | null; chandra: boolean | null };
 export type PurposeDay = {
+  /** Audit P0: explicit per-limb verdicts, and an honest label (a shortlist, never a ceremony muhurta). */
+  verdicts?: Record<string, "pass" | "fail" | "unknown" | "not_applicable">;
+  level?: "personal_shortlist" | "general_shortlist";
+  kind?: "shortlist";
   date: string;
   tone: PurposeTone;
   checks: PurposeChecks;
@@ -409,26 +413,36 @@ export function purposeDay(q: QuickDayFacts, purpose: Purpose): PurposeDay {
   const amavasya = q.tithiIndex === 29;
   const rikta = [4, 9, 14].includes(tnum) && !amavasya;
   const ch8 = q.chandraHouse === 8;
+  const tithiOk = (ti: number) => { const tn = (ti % 15) + 1; return ti !== 29 && ![4, 9, 14].includes(tn) && (!r.shuklaPlus || ti < 15 || tn <= 5); };
+  const yogaOk = (y: string | null | undefined) => !BAD_YOGAS.has(String(y ?? "").toLowerCase().replace(/[^a-z]/g, ""));
   const checks: PurposeChecks = {
     tithi: !amavasya && !rikta && (!r.shuklaPlus || q.tithiIndex < 15 || tnum <= 5),
     vara: r.days.includes(q.weekday),
     nakshatra: r.naks.includes(q.nakIndex),
-    yoga: !BAD_YOGAS.has(String(q.yoga ?? "").toLowerCase().replace(/[^a-z]/g, "")),
-    karana: q.karana !== "Vishti",
+    yoga: yogaOk(q.yoga),
+    // Audit P0: a missing karana is unknown, never a pass. Vishti is a fail.
+    karana: q.karana ? q.karana !== "Vishti" : null,
     tara: q.taraSupport == null ? null : q.taraSupport >= 0,
     chandra: q.chandraSupport == null ? null : q.chandraSupport >= 0 && !ch8,
   };
   let why: PurposeDay["why"] = "all_clear";
   let tone: PurposeTone;
   const hard = ch8 || amavasya;
-  const softFails = [!checks.tithi, !checks.yoga, !checks.karana, checks.tara === false, !checks.nakshatra, !checks.vara].filter(Boolean).length;
+  const softFails = [!checks.tithi, !checks.yoga, checks.karana === false, checks.tara === false, !checks.nakshatra, !checks.vara].filter(Boolean).length;
   // Favourable: the core limbs pass (purpose star, tithi, tarabala, chandrabala) with at most one
   // minor limb (weekday, yoga, karana) off. Caution: Chandrashtama, Amavasya, or most limbs failing.
-  const core = checks.nakshatra && checks.tithi && checks.tara !== false && checks.chandra !== false;
-  const minorFails = [!checks.vara, !checks.yoga, !checks.karana].filter(Boolean).length;
+  // Audit P0: favourable needs every core limb to PASS (unknown tara/chandra/karana never counts as a pass) and Vishti never passes.
+  const core = checks.nakshatra && checks.tithi && checks.tara === true && checks.chandra === true && checks.karana === true;
+  const minorFails = [!checks.vara, !checks.yoga].filter(Boolean).length;
   if (hard || (rikta && checks.tara === false) || softFails >= 4) tone = "caution";
   else if (core && minorFails <= 1) tone = "favourable";
   else tone = "mixed";
+  const v = (x: boolean | null) => (x == null ? "unknown" : x ? "pass" : "fail") as Verdict;
+  const verdicts: Record<string, Verdict> = { tithi: v(checks.tithi), vara: v(checks.vara), nakshatra: v(checks.nakshatra), yoga: v(checks.yoga), karana: v(checks.karana), tara: v(checks.tara), chandra: v(checks.chandra), lagna: "not_applicable", ceremony: "not_applicable" };
+  const level: PurposeDay["level"] = checks.tara == null || checks.chandra == null ? "general_shortlist" : "personal_shortlist";
+  // Slot = the part of a good daylight slot where the limbs that passed at sunrise STILL pass (split at real boundaries).
+  const slotOk = (ti: number, nk: number, ka: string, yo: string) => (!checks.tithi || tithiOk(ti)) && (!checks.nakshatra || r.naks.includes(nk)) && ka !== "Vishti" && (!checks.yoga || yogaOk(yo));
+  const slot = tone === "caution" ? null : pickSlot(q, slotOk);
   if (ch8) why = "chandrashtama";
   else if (amavasya) why = "amavasya";
   else if (rikta) why = "rikta";
@@ -436,7 +450,26 @@ export function purposeDay(q: QuickDayFacts, purpose: Purpose): PurposeDay {
   else if (!checks.yoga || !checks.karana) why = "yoga";
   else if (!checks.nakshatra) why = "nakshatra";
   else if (!checks.vara) why = "weekday";
-  return { date: q.date, tone, checks, window: tone === "caution" ? null : pickBest(q, false), sunrise: q.sunrise ?? null, why };
+  return { date: q.date, tone, checks, verdicts, level, kind: "shortlist", window: slot, sunrise: q.sunrise ?? null, why };
+}
+export type Verdict = "pass" | "fail" | "unknown" | "not_applicable";
+/** Split each good slot at the day's limb changes and keep the first piece (at least 24 minutes) where the rules still hold. */
+export function pickSlot(q: QuickDayFacts, ok: (ti: number, nk: number, ka: string, yo: string) => boolean): { start: string; end: string } | null {
+  const mins = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
+  const hm = (m: number) => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+  const ch = (q.changes ?? []).map((c) => ({ m: mins(c.at), c }));
+  const at = (m: number) => { let st = { ti: q.tithiIndex, nk: q.nakIndex, ka: q.karana ?? "", yo: String(q.yoga ?? "") }; for (const x of ch) if (x.m <= m) st = { ti: x.c.tithiIndex, nk: x.c.nakIndex, ka: x.c.karana, yo: x.c.yoga }; return st; };
+  const best = pickBest(q, false);
+  const order = best ? [best, ...q.good.filter((w) => w.start !== best.start)] : q.good;
+  for (const w of order) {
+    const a = mins(w.start), z = mins(w.end);
+    const cuts = [a, ...ch.map((x) => x.m).filter((m) => m > a && m < z), z];
+    for (let i = 0; i + 1 < cuts.length; i++) {
+      const s = at(cuts[i]);
+      if (cuts[i + 1] - cuts[i] >= 24 && ok(s.ti, s.nk, s.ka, s.yo)) return { start: hm(cuts[i]), end: hm(cuts[i + 1]) };
+    }
+  }
+  return null;
 }
 
 /**

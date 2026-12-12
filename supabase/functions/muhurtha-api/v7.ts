@@ -304,6 +304,8 @@ export type V7 = {
     topics: { topic_id: string; name: string; text: string; basis: string[]; why?: string[] }[]; top: string[];
     lucky: ReturnType<typeof luckyFromChart>;
     balance?: RemedyPlan;
+    evidence?: { id: string; kind: string; tradition: string; version: string; precision: string; assumptions: string[]; rarity: number | null; text: string }[];
+    precision?: { lagna_known: boolean; birth_state: string | null; label: string | null } | null;
   };
   life: {
     chapters: { chapter_id: number; title?: string; text: string; basis: string[]; why?: string[]; tense?: string; kind?: string; age_from?: number; age_to?: number; start_iso?: string; end_iso?: string; md?: string; ad?: string; topics?: string[]; sheet?: Sheet }[];
@@ -340,8 +342,8 @@ function decodeUser(c: Cards, sig: ReturnType<typeof signatures>, f: V2Facts, de
     "",
     "FACTS (id: fact):", factsList(c),
     ...(deep.length ? ["", "DEEPER SIGNALS (classical read; rare for other people, so these make the lines unmistakable; never quote their wording or name any technique; turn each into a plain everyday observation):",
-      ...deep.map((x) => `- [${x.kind}] ${x.en}`),
-      "USE THEM: misread (seen_as and really) must be built on a [jaimini] signal when one is given (the gap between how people see them and who they are). gift and trap must use a [jaimini] or [avastha] signal about their core talent. One force line may carry an [avastha] texture. Keep the basis ids from FACTS as usual."] : []),
+      ...deep.map((x) => `- [id: ${x.id}] [${x.kind}] ${x.en}`),
+      "USE THEM: misread (seen_as and really) must be built on a [jaimini] signal when one is given (the gap between how people see them and who they are). gift and trap must use a [jaimini] or [avastha] signal about their core talent. One force line may carry an [avastha] texture. Keep the basis ids from FACTS as usual, and when a line is built on a deeper signal ALSO put its cl: id in that line's basis (max 4 ids in total)."] : []),
   ].join("\n");
 }
 const DECODE_SCHEMA = (sig: string[]) => O({
@@ -496,7 +498,10 @@ function withWhy<T extends { basis: string[] }>(x: T, c: Cards, L: ReadingLocale
   // Vary the why wording per card so the same chart fact does not read the same everywhere.
   const r = x as unknown as Record<string, unknown>;
   const salt = String(r.text ?? r.title ?? r.label ?? r.name ?? "");
-  return { ...x, basis: x.basis.filter((b) => c.ids.has(b)), why: [...new Set(x.basis.map((b) => whyLine(b, c, L, salt)).filter(Boolean) as string[])].slice(0, 3) };
+  // Audit P1: typed classical facts are valid sources, their link is persisted in basis and explained in why.
+  const cl = (c as unknown as { cl?: Map<string, Fact> }).cl;
+  const why = (b: string) => b.startsWith("cl:") ? (cl?.get(b) ? (L === "te" ? cl.get(b)!.te : cl.get(b)!.en) : null) : whyLine(b, c, L, salt);
+  return { ...x, basis: x.basis.filter((b) => c.ids.has(b)), why: [...new Set(x.basis.map(why).filter(Boolean) as string[])].slice(0, 3) };
 }
 
 export type V7Screen = "decode" | "today" | "bond" | "calendar";
@@ -533,6 +538,8 @@ export async function writeV7(admin: SupabaseClient | null, readingId: string, o
     // V2: classical signal layer + remedy engine from the real chart (pure code, never model-chosen).
     let deep: Fact[] = [], balance: RemedyPlan | undefined;
     if (vc) { const now = Date.now(); deep = classicalFacts(vc, now).filter((x) => x.hero).slice(0, 8); balance = selectRemedies(vc, now, L === "hi" ? "hi" : L === "te" ? "te" : "en"); }
+    for (const x of deep) { c.ids.add(x.id); ctx.ids.push(x.id); }
+    (c as unknown as { cl?: Map<string, Fact> }).cl = new Map(deep.map((x) => [x.id, x]));
     const p1 = await call(ctx, system(L, "Decode (who you are)"), decodeUser(c, sig, f, deep) + spineText(spine), "v7_decode", DECODE_SCHEMA(sigP), 16000);
     if (!p1.out) return { ok: false, error: "decode_failed", cost_usd: ctx.tot.cost, calls: ctx.tot.calls };
     const d = p1.out as unknown as V7["decode"] & { forces: { planet: Planet; text: string; basis: string[] }[] };
@@ -555,6 +562,9 @@ export async function writeV7(admin: SupabaseClient | null, readingId: string, o
       topics: ts.map((t) => withWhy({ topic_id: t.topic_id, name: topicName(t.topic_id), text: t.text, basis: t.basis }, c, L)), top,
       lucky: luckyFromChart(c, L),
       ...(balance ? { balance } : {}),
+      // Audit P1: the typed classical facts behind cl: ids in any basis (tradition, version, precision, assumptions).
+      ...(deep.length ? { evidence: deep.map((x) => ({ id: x.id, kind: x.kind, tradition: x.tradition, version: x.version, precision: x.precision, assumptions: x.assumptions, rarity: x.rarity, text: L === "te" ? x.te : x.en })) } : {}),
+      precision: vc ? { lagna_known: vc.exact, birth_state: vc.resolution?.state ?? null, label: vc.exact ? null : "moon_based" } : null,
     };
   }
   timings.decode = Date.now() - tDec;

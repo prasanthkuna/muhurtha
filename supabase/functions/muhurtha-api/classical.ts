@@ -1,3 +1,4 @@
+import { DateTime } from "luxon";
 /**
  * V2 Classical Vedic Signal Layer (pure math, no I/O). Built on vedic_core.ts.
  * Sources: BPHS (dasha phala, avastha adhyaya ch. 45, varga adhyaya), Phaladeepika (dasha geometry),
@@ -96,11 +97,19 @@ export function bnnLinks(c: Chart, p: P) {
 }
 /** BCP: running year n of life activates house ((n-1) mod 12)+1 from the lagna (switches on the birthday). */
 export function bcpHouse(c: Chart, t: number) {
-  const run = Math.floor((t - c.birth) / (365.2425 * DAY)) + 1;
+  const run = birthdaysPassed(c.birth, t, c.resolution?.zone ?? "Asia/Kolkata") + 1;
   const house = ((run - 1) % 12) + 1;
   return { house, sign: (c.lagna + house - 1) % 12, next: (house % 12) + 1 };
 }
 
+/** Completed birthdays at instant t, counted on the calendar in the birth zone (audit P2). A Feb 29 birthday
+ *  falls on Feb 28 in common years (luxon's plus({years}) clamps), so the year never switches late. */
+export function birthdaysPassed(birth: number, t: number, zone: string) {
+  const b = DateTime.fromMillis(birth, { zone }), now = DateTime.fromMillis(t, { zone });
+  let k = Math.max(0, now.year - b.year - 1);
+  while (b.startOf("day").plus({ years: k + 1 }).toMillis() <= now.toMillis()) k++;
+  return k;
+}
 // ---------------------------------------------------------------- bindu-scored double transit windows
 export type Grade = "open" | "steady" | "heavy";
 export type Window = { s: number; e: number; grade: Grade; jup: { sign: number; fromMoon: number; bav: number }; sat: { sign: number; fromMoon: number; bav: number }; sav: number; double: number[]; score: number };
@@ -118,13 +127,16 @@ export function monthScore(c: Chart, t: number) {
   return { grade, score, jup: { sign: js, fromMoon: jm, bav: jb }, sat: { sign: ss, fromMoon: sm, bav: sb }, sav: c.sav[js], double };
 }
 /** Month-level windows inside [s, e): consecutive months with the same grade and transit signs merge. */
+/** Broad transit themes inside [s, e) (audit P1): spans are cut at the real Jupiter/Saturn sign ingresses,
+ *  retrograde re-entries included (c.stays), never at sampled month edges. Same grade + same signs merge. */
 export function windows(c: Chart, s: number, e: number): Window[] {
-  const out: Window[] = [];
-  for (let t = s; t < e; t += 30.44 * DAY) {
-    const m = monthScore(c, Math.min(t + 15 * DAY, e - DAY)), last = out[out.length - 1];
-    const tEnd = Math.min(t + 30.44 * DAY, e);
-    if (last && last.grade === m.grade && last.jup.sign === m.jup.sign && last.sat.sign === m.sat.sign) { last.e = tEnd; continue; }
-    out.push({ s: t, e: tEnd, ...m });
+  const cuts = new Set<number>([s, e]);
+  for (const p of ["Jupiter", "Saturn"] as const) for (const x of c.stays[p]) for (const b of [x.s, x.e]) if (b > s && b < e) cuts.add(b);
+  const pts = [...cuts].sort((a, b) => a - b), out: Window[] = [];
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const a = pts[i], z = pts[i + 1], m = monthScore(c, a + (z - a) / 2), last = out[out.length - 1];
+    if (last && last.grade === m.grade && last.jup.sign === m.jup.sign && last.sat.sign === m.sat.sign) { last.e = z; continue; }
+    out.push({ s: a, e: z, ...m });
   }
   return out;
 }
@@ -137,13 +149,19 @@ export function keyWindows(c: Chart, s: number, e: number) {
 }
 
 // ---------------------------------------------------------------- facts + rarity filter
-export type Fact = { key: string; kind: string; planet?: P; en: string; te: string; rarity: number; hero: boolean; exactOnly: boolean };
+/** Typed classical fact (audit P1): stable id usable as a claim source, with tradition/version, assumptions and precision. */
+export type Fact = { id: string; key: string; kind: string; tradition: string; version: string; precision: "exact_time" | "moon_based" | "date_only"; assumptions: string[];
+  planet?: P; en: string; te: string; rarity: number | null; hero: boolean; exactOnly: boolean };
+export const CLASSICAL_VERSION = "classical2";
+const TRADITION: Record<string, string> = { geo: "Parashari dasha geometry", avastha: "Parashari avastha (BPHS)", varga: "Parashari varga", jaimini: "Jaimini padas / karakamsha", bcp: "Bhrigu Chakra Paddhati", nadi: "Bhrigu Nandi Nadi", window: "Gochara with Ashtakavarga bindus" };
 export const RARITY_MAX = 0.3;
 const MON_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", "Oct", "Nov", "Dec"];
+const MON_HI = ["जन", "फ़र", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अग", "सित", "अक्टू", "नव", "दिस"];
 const MON_TE = ["జనవరి", "ఫిబ్రవరి", "మార్చి", "ఏప్రిల్", "మే", "జూన్", "జులై", "ఆగస్టు", "సెప్టెంబర్", "అక్టోబర్", "నవంబర్", "డిసెంబర్"];
 const ist = (t: number) => new Date(t + 5.5 * 3600e3);
 export function monthSpan(s: number, e: number, L: "en" | "te" | "hi" = "en") {
-  const M = L === "te" ? MON_TE : MON_EN, a = ist(s), b = ist(e - DAY);
+  // Inclusive end (audit P2): the last instant inside [s, e), so an end exactly on the 1st never borrows a month.
+  const M = L === "te" ? MON_TE : L === "hi" ? MON_HI : MON_EN, a = ist(s), b = ist(Math.max(s, e - 1));
   const A = M[a.getUTCMonth()], B = M[b.getUTCMonth()];
   if (a.getUTCFullYear() === b.getUTCFullYear()) return A === B ? A + " " + a.getUTCFullYear() : A + "–" + B + " " + b.getUTCFullYear();
   return A + " " + a.getUTCFullYear() + "–" + B + " " + b.getUTCFullYear();
@@ -180,8 +198,13 @@ export function classicalFacts(c: Chart, now: number): Fact[] {
   const f: Fact[] = [];
   const add = (key: string, kind: string, en: string, te: string, exactOnly = false, planet?: P) => {
     if (exactOnly && !c.exact) return;
-    const rarity = RARITY_BASELINE[key] ?? RARITY_BASELINE[key.replace(/:[^:]+$/, ":*")] ?? 0.15;
-    f.push({ key, kind, planet, en, te, rarity, hero: rarity <= RARITY_MAX, exactOnly });
+    // Unknown rarity stays unknown (audit P2): never defaulted, never a hero, never quoted as "only X%".
+    const raw = RARITY_BASELINE[key] ?? RARITY_BASELINE[key.replace(/:[^:]+$/, ":*")];
+    const rarity = typeof raw === "number" ? raw : null;
+    const precision = c.exact ? "exact_time" : c.resolution?.state === "inferred" ? "date_only" : "moon_based";
+    const assumptions = ["Lahiri ayanamsha", "whole-sign houses", c.exact ? "ascendant from birth time and place" : "Moon used as reference, ascendant not calculated"];
+    if (kind === "window") assumptions.push("broad theme across real sign ingresses");
+    f.push({ id: "cl:" + key, key, kind, tradition: TRADITION[kind] ?? kind, version: CLASSICAL_VERSION, precision, assumptions, planet, en, te, rarity, hero: rarity != null && rarity <= RARITY_MAX, exactOnly });
   };
   const md = c.mds.find((m) => m.s <= now && now < m.e), ad = md?.ads.find((a) => a.s <= now && now < a.e);
   if (md && ad) {
@@ -190,12 +213,12 @@ export function classicalFacts(c: Chart, now: number): Fact[] {
     for (const [role, p] of [["md", md.lord], ["ad", ad.lord]] as const) {
       const av = avastha(c, p);
       if (av) {
-        if (["Mrita", "Vriddha", "Bala"].includes(av.baladi)) add("bal:" + av.baladi + ":" + role, "avastha", BAL_HINT[av.baladi][0], BAL_HINT[av.baladi][1], false, p);
-        for (const m of av.moods) if (MOOD_HINT[m]) add("mood:" + m + ":" + role, "avastha", MOOD_HINT[m]![0], MOOD_HINT[m]![1], false, p);
+        if (["Mrita", "Vriddha", "Bala"].includes(av.baladi)) add("bal:" + av.baladi + ":" + role, "avastha", BAL_HINT[av.baladi][0], BAL_HINT[av.baladi][1], true, p);
+        for (const m of av.moods) if (MOOD_HINT[m]) add("mood:" + m + ":" + role, "avastha", MOOD_HINT[m]![0], MOOD_HINT[m]![1], true, p);
       }
       const vd = vargaDelta(c, p);
-      if (vd.label === "ripens") add("vd:ripens:" + role, "varga", "looks weak on paper but its fruit is strong: the stretch builds more than it shows", "పైకి బలహీనంగా కనిపించినా ఫలితం బలంగా ఉంటుంది: కనిపించేదానికంటే ఎక్కువ కడుతుంది", false, p);
-      if (vd.label === "fades") add("vd:fades:" + role, "varga", "looks strong on paper but the fruit is thinner than expected", "పైకి బలంగా కనిపించినా ఫలితం అనుకున్నంత ఉండదు", false, p);
+      if (vd.label === "ripens") add("vd:ripens:" + role, "varga", "looks weak on paper but its fruit is strong: the stretch builds more than it shows", "పైకి బలహీనంగా కనిపించినా ఫలితం బలంగా ఉంటుంది: కనిపించేదానికంటే ఎక్కువ కడుతుంది", true, p);
+      if (vd.label === "fades") add("vd:fades:" + role, "varga", "looks strong on paper but the fruit is thinner than expected", "పైకి బలంగా కనిపించినా ఫలితం అనుకున్నంత ఉండదు", true, p);
       if (vd.career === "career_up") add("vd:career_up:" + role, "varga", "quietly strong for career standing", "వృత్తి పరంగా నిశ్శబ్దంగా బలం ఇస్తుంది", true, p);
       if (vd.home === "home_strain") add("vd:home_strain:" + role, "varga", "home and peace of mind take strain in this stretch", "ఈ సమయంలో ఇంటి మీద, మనశ్శాంతి మీద ఒత్తిడి", true, p);
     }
@@ -221,22 +244,24 @@ export function classicalFacts(c: Chart, now: number): Fact[] {
   if (sat.trine.includes("Jupiter")) add("bnn:sat_jup", "nadi", "work is tied to wisdom: you are trusted for judgement, not just output", "మీ పని మీ తెలివితో ముడిపడి ఉంది: పని కంటే మీ నిర్ణయాన్ని నమ్ముతారు");
   if (sat.trine.includes("Venus") || sat.prev.includes("Venus") || sat.next.includes("Venus")) add("bnn:sat_ven", "nadi", "work and money are joined: income rises with steady work, not windfalls", "పని, డబ్బు కలిసే ఉంటాయి: అదృష్టం కాదు, నిలకడైన పనితోనే ఆదాయం పెరుగుతుంది");
   if (sat.trine.includes("Moon")) add("bnn:sat_moon", "nadi", "the mind carries work home: switching off is hard", "పని మనసులోనే ఉంటుంది: ఇంటికి వచ్చినా ఆపడం కష్టం");
-  if (md && ad) {
+  if (md && ad && (c.resolution?.plausibleSigns.length ?? 1) === 1) {
     const kw = keyWindows(c, Math.max(ad.s, now - 30 * DAY), ad.e);
     if (kw.open && kw.open.jup.bav >= 6) add("win:peak", "window", "best window of the stretch: " + monthSpan(kw.open.s, kw.open.e, "en"), "ఈ సమయంలో అసలు తలుపు: " + monthSpan(kw.open.s, kw.open.e, "te"));
     if (kw.heavy) add("win:heavy", "window", "slow, heavy window: " + monthSpan(kw.heavy.s, kw.heavy.e, "en") + ", keep big signatures for later", "బరువైన సమయం: " + monthSpan(kw.heavy.s, kw.heavy.e, "te") + ", పెద్ద సంతకాలు ఆగండి");
   }
-  return f.sort((a, b) => a.rarity - b.rarity);
+  return f.sort((a, b) => (a.rarity ?? 2) - (b.rarity ?? 2));
 }
 /** Top hero facts only (rarity filter), for hero lines. */
 export function heroFacts(c: Chart, now: number, n = 6) { return classicalFacts(c, now).filter((x) => x.hero).slice(0, n); }
 
 /** One stretch (sub-period) with its classical read, for the Life map's Previous / Current / Next switcher. */
 export function stretchRead(c: Chart, md: P, ad: P, s: number, e: number, now: number) {
-  const g = dashaGeo(c, md, ad), av = avastha(c, ad), vd = vargaDelta(c, ad);
+  const g = dashaGeo(c, md, ad), av = c.exact ? avastha(c, ad) : null, vd0 = vargaDelta(c, ad);
+  const vd = c.exact ? vd0 : { ...vd0, label: "", career: "", home: "" };
+  const moonSure = (c.resolution?.plausibleSigns.length ?? 1) === 1;
   const from = e <= now ? s : Math.max(s, now - 30 * DAY);
-  const kw = keyWindows(c, from, e);
-  const win = (w: Window | null) => w ? { start_iso: new Date(w.s).toISOString(), end_iso: new Date(w.e).toISOString(), grade: w.grade, en: monthSpan(w.s, w.e, "en"), te: monthSpan(w.s, w.e, "te"), double: w.double } : null;
+  const kw = moonSure ? keyWindows(c, from, e) : { open: null, heavy: null };
+  const win = (w: Window | null) => w ? { start_iso: new Date(w.s).toISOString(), end_iso: new Date(w.e).toISOString(), grade: w.grade, en: monthSpan(w.s, w.e, "en"), te: monthSpan(w.s, w.e, "te"), hi: monthSpan(w.s, w.e, "hi"), broad: true, double: w.double } : null;
   return { md, ad, geo: g.kind, adRulesFromMd: g.adRulesFromMd, avastha: av, fruit: vd.label, career: vd.career, home: vd.home, open: win(kw.open), heavy: win(kw.heavy),
     hint_en: [GEO_HINT[g.kind][0], av ? BAL_HINT[av.baladi][0] : "", vd.label === "ripens" ? "it builds more than it shows" : vd.label === "fades" ? "the fruit is thinner than it looks" : ""].filter(Boolean).join(". "),
     hint_te: [GEO_HINT[g.kind][1], av ? BAL_HINT[av.baladi][1] : "", vd.label === "ripens" ? "కనిపించేదానికంటే ఎక్కువ కడుతుంది" : vd.label === "fades" ? "ఫలితం కనిపించినంత ఉండదు" : ""].filter(Boolean).join(". ") };

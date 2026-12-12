@@ -36,7 +36,7 @@ export type DayEvaluation = {
   best_windows: DayWindow[]; caution_windows: DayWindow[];
   rank: number;
 };
-function indices(at: Date) {
+export function indices(at: Date) {
   const moon = moonSiderealLongitudeDeg(at);
   const sun = sunSidereal(at);
   return {
@@ -165,6 +165,8 @@ export function evaluateDay(args: {
 }
 
 export type QuickDayFacts = {
+  /** Limb changes during daylight (sunrise values are in the fields above). */
+  changes?: LimbChange[];
   date: string;
   weekday: number;
   tithi: string;
@@ -244,5 +246,28 @@ export function quickDayFacts(args: {
     tithiIndex: n.tithi,
     nakIndex: n.nakshatra,
     natalNakIndex: natalNak >= 0 ? natalNak : null,
+    changes: limbChanges(sun.sunrise, sun.sunset, args.zone),
   };
+}
+
+/** Audit P0: every tithi / nakshatra / karana / yoga change between sunrise and sunset, to the minute (local HH:mm),
+ *  with the limbs that hold from that minute on. Slots are split at these so no rule is judged on sunrise values only. */
+export type LimbChange = { at: string; atIso: string; tithiIndex: number; nakIndex: number; karana: string; yoga: string };
+export function limbChanges(sunrise: Date, sunset: Date, zone: string): LimbChange[] {
+  const key = (t: number) => { const n = indices(new Date(t)); return { n, k: n.tithi + "|" + n.nakshatra + "|" + n.karana + "|" + n.yoga }; };
+  const out: LimbChange[] = [];
+  const a0 = sunrise.getTime(), z = sunset.getTime(), step = 20 * 60e3;
+  let prev = key(a0);
+  for (let t = a0 + step; t <= z + step; t += step) {
+    const tt = Math.min(t, z), cur = key(tt);
+    if (cur.k !== prev.k) {
+      let lo = tt - step, hi = tt;
+      while (hi - lo > 30e3) { const mid = (lo + hi) / 2; if (key(mid).k === prev.k) lo = mid; else hi = mid; }
+      const n = key(hi).n, dt = DateTime.fromMillis(hi, { zone });
+      out.push({ at: dt.toFormat("HH:mm"), atIso: dt.toISO()!, tithiIndex: n.tithi, nakIndex: n.nakshatra, karana: karana(n.karana), yoga: YOGAS[n.yoga] ?? "Unknown" });
+      prev = key(hi);
+    }
+    if (tt === z) break;
+  }
+  return out;
 }

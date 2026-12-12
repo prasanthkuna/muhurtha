@@ -1,3 +1,4 @@
+import { nakIndexOf, resolveWindow } from "./birth_resolution.ts";
 /**
  * Bond (partner match + monthly couple guide), couple streaks and the Tuning Calendar actions.
  * - Free: the guna total out of 36 + band (zero LLM) and today/tomorrow on the calendar.
@@ -201,11 +202,18 @@ export function personFrom(bi: BioLite, name: string, base: Omit<CalPlace, "nata
 export function purposePlacesFor(bi: BioLite, base: Omit<CalPlace, "natalNakshatra" | "natalRashi">) {
   const me = personFrom(bi, "", base);
   const certainty = birthCertainty(bi, base.zone);
-  const places = [me.place];
-  if (certainty.show_both && certainty.alt) {
-    const altIdx = NAKSHATRAS.indexOf(certainty.alt.nakshatra as never);
-    if (altIdx >= 0 && altIdx !== me.star.nak) places.push(placeFor({ nak: altIdx, pada: 2 }, base));
+  // Shared Birth Resolver: without an exact time, score the calendar for EVERY plausible (star, Moon sign) pair of
+  // the rough window / whole day (intersected with an entered star). A day is personal only when all of them agree,
+  // otherwise purposeMonth marks it mixed ("stars disagree") and the UI shows a city shortlist. Never a guessed pada.
+  let places = [me.place];
+  const exactT = typeof bi.exact_birth_time === "string" && /^\d{1,2}:\d{2}/.test(bi.exact_birth_time);
+  if (!exactT) {
+    const w = resolveWindow({ date: String(bi.date_of_birth).slice(0, 10), zone: bi.birth_timezone ?? null, bucket: bi.time_bucket ?? null, nak: nakIndexOf(bi.janma_nakshatra), pada: bi.nakshatra_pada ?? null });
+    const seen = new Map<string, { nak: number; pada: number }>();
+    for (const x of w.samples) { const k = x.nak + ":" + x.sign; if (!seen.has(k)) seen.set(k, { nak: x.nak, pada: x.pada }); }
+    if (seen.size) places = [...seen.values()].slice(0, 4).map((x) => placeFor(x, base));
   }
+  void NAKSHATRAS;
   return { me, places, certainty };
 }
 
@@ -766,7 +774,9 @@ export async function handleBondAction(
     const { places, certainty } = purposePlacesFor(bi, base);
     let days = purposeMonth(month, places, purpose);
     // Remember the purpose the user looks at, for the gentle "favourable day coming" push.
-    if (body.watch !== false) await admin.from("purpose_watches").upsert({ profile_id: profileId, purpose, updated_at: new Date().toISOString() }, { onConflict: "profile_id,purpose" }).then(() => {}, () => {});
+    // Audit B5: browsing is read-only. A watch is only set by an explicit "Remind me" (watch: true) and removed by watch: "off".
+    if (body.watch === "off") await admin.from("purpose_watches").delete().eq("profile_id", profileId).eq("purpose", purpose).then(() => {}, () => {});
+    if (body.watch === true) await admin.from("purpose_watches").upsert({ profile_id: profileId, purpose, updated_at: new Date().toISOString() }, { onConflict: "profile_id,purpose" }).then(() => {}, () => {});
     const tomorrow = DateTime.fromISO(today).plus({ days: 1 }).toISODate()!;
     if (!pro) days = days.filter((d) => d.date === today || d.date === tomorrow);
     return { locked: !pro, month, today, purpose, days, certainty, stars_checked: places.length, version: "cal-p1" };

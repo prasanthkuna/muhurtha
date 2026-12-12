@@ -2,22 +2,23 @@
  * V2 Vedic Remedy Engine (pure Parashari rules, no I/O, no model calls).
  * Strengthening remedies (stone, metal, colour) go ONLY to planets that pass strengthenEligible(): a functional benefic
  * for the lagna that rules no dusthana (6/8/12), is not a maraka (2nd/7th lord) or the badhaka lord, is not Rahu/Ketu,
- * and the birth time is exact. The lagna lord is the one exception to the maraka/dusthana bar (it is the chart itself).
+ * and the birth time is exact. Audit P1: no exception, the lagna lord is barred too when it rules a dusthana, a maraka
+ * or the badhaka house. Personalized gemstones are not recommended at all (stone stays null).
  * Everything else gets pacifying remedies only (daana, seva, mantra, micro-acts). The model never picks remedies.
  */
 import { type Chart, LORD, nth, type P, stayAt } from "./vedic_core.ts";
 import { siderealLon } from "./grahas.ts";
 import { avastha, vargaDelta } from "./classical.ts";
-import { type Loc, NO_STONE, NO_STONE_TIME, REMEDY_TABLE, type RemedyCategory, STONE_LINE, type Tri, WHY } from "./remedy_tables.ts";
+import { type Loc, NO_STONE, REMEDY_TABLE, type RemedyCategory, STONE_LINE, type Tri, WHY } from "./remedy_tables.ts";
 
 const NODES = new Set<P>(["Rahu", "Ketu"]);
 const MALEFIC = new Set<P>(["Sun", "Mars", "Saturn", "Rahu", "Ketu"]);
 export function badhakaHouse(lagna: number) { return [0, 3, 6, 9].includes(lagna) ? 11 : [1, 4, 7, 10].includes(lagna) ? 9 : 7; }
 export function roles(c: Chart) {
   const lagnaLord = c.lords[1];
-  const maraka = [...new Set([c.lords[2], c.lords[7]])].filter((p) => p !== lagnaLord);
+  const maraka = [...new Set([c.lords[2], c.lords[7]])];
   const badhaka = c.lords[badhakaHouse(c.lagna)];
-  const dusthana = [...new Set([c.lords[6], c.lords[8], c.lords[12]])].filter((p) => p !== lagnaLord);
+  const dusthana = [...new Set([c.lords[6], c.lords[8], c.lords[12]])];
   return { lagnaLord, maraka, badhaka, dusthana };
 }
 /** Strict gate for stones / metals / colours. */
@@ -25,7 +26,6 @@ export function strengthenEligible(c: Chart, p: P): { ok: boolean; reason: strin
   if (!c.exact) return { ok: false, reason: "no_exact_time" };
   if (NODES.has(p)) return { ok: false, reason: "node" };
   const r = roles(c), pl = c.planets[p];
-  if (p === r.lagnaLord) return p === r.badhaka ? { ok: false, reason: "badhaka" } : { ok: true, reason: "lagna_lord" };
   if (pl.rules.some((h) => [6, 8, 12].includes(h))) return { ok: false, reason: "dusthana_lord" };
   if (r.maraka.includes(p)) return { ok: false, reason: "maraka" };
   if (p === r.badhaka) return { ok: false, reason: "badhaka" };
@@ -99,7 +99,8 @@ export function selectRemedies(c: Chart, now: number, L: Loc = "en"): RemedyPlan
     if (g.ok && strengthLite(c, p) < 1) {
       lifelong.push({ planet: p, category: "mantra", kind: "strengthen", text: T(tb.mantra, L), why: T(WHY.strengthen, L), day: T(tb.weekday, L) });
       if (tb.colour.en) lifelong.push({ planet: p, category: "colour", kind: "strengthen", text: T(tb.colour, L), why: T(WHY.strengthen, L), day: T(tb.weekday, L) });
-      if (!stone && tb.stone && strengthLite(c, p) <= 0 && affliction(c, p).length) stone = { planet: p, text: T(STONE_LINE(tb.stone, tb.metal, tb.weekday), L) };
+      // Audit P1: gemstones are never personalized (safety).
+      void STONE_LINE;
     } else if (affliction(c, p).length) {
       lifelong.push({ planet: p, category: lifelong.length % 2 ? "seva" : "daana", kind: "pacify", text: T(lifelong.length % 2 ? tb.seva : tb.daana, L), why: T(WHY.pacify, L), day: T(tb.weekday, L) });
     } else continue;
@@ -120,7 +121,7 @@ export function selectRemedies(c: Chart, now: number, L: Loc = "en"): RemedyPlan
   }
   const dp = (ad?.lord ?? md?.lord ?? r.lagnaLord) as P;
   const daily: RemedyItem = { planet: dp, category: "micro", kind: "daily", text: T(REMEDY_TABLE[dp].micro, L), why: T(WHY.daily, L), day: "" };
-  return { lifelong: lifelong.slice(0, 3), phase: phase.slice(0, 2), daily, stone, stone_note: stone ? "" : T(c.exact ? NO_STONE : NO_STONE_TIME, L), version: REMEDY_VERSION };
+  return { lifelong: lifelong.slice(0, 3), phase: phase.slice(0, 2), daily, stone, stone_note: T(NO_STONE, L), version: REMEDY_VERSION };
 }
 /** Phase remedies for any stretch (Life map "What helps in this stretch"). */
 export function stretchRemedies(c: Chart, md: P, ad: P, L: Loc = "en"): RemedyItem[] {

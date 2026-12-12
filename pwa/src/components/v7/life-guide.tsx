@@ -102,6 +102,8 @@ function Sky({ xs, c }: { xs: V7GSky[]; c: C }) {
     </Fact>
   );
 }
+/** Audit B2: progress and months-left use the real clock, never the generation time. */
+const nowIso = () => new Date().toISOString();
 const monthsLeft = (end: string, now: string) => Math.max(0, Math.round((Date.parse(end) - Date.parse(now)) / (30.44 * 86400000)));
 const progress = (s: string, e: string, now: string) => Math.min(100, Math.max(0, ((Date.parse(now) - Date.parse(s)) / (Date.parse(e) - Date.parse(s))) * 100));
 
@@ -111,7 +113,7 @@ function Timeline({ g }: { g: V7Guide4 }) {
   const t = g.timeline;
   if (!t.length) return null;
   const s0 = Date.parse(t[0].start_iso), span = Date.parse(t[t.length - 1].end_iso) - s0;
-  const nowPct = ((Date.parse(g.now_iso) - s0) / span) * 100;
+  const nowPct = ((Date.parse(nowIso()) - s0) / span) * 100;
   return (
     <section className={v7Tile} data-testid="guide-timeline">
       <p className={label}>{c("timeline")}</p>
@@ -199,7 +201,7 @@ function LifeAreas({ g }: { g: V7Guide4 }) {
   const { c, pn, mon, yr, at } = useG(g);
   const label = useV7Label();
   const xs = g.life_areas ?? [];
-  const now = Date.parse(g.now_iso);
+  const now = Date.parse(nowIso());
   const curAd = g.mds.flatMap((m) => m.ads).find((a) => a.tense === "current");
   const first = curAd?.areas?.[0]?.id ?? xs[0]?.id;
   const [sel, setSel] = useState<string | undefined>(first);
@@ -232,7 +234,7 @@ function LifeAreas({ g }: { g: V7Guide4 }) {
         {a.promise ? <p className="mt-1 text-[14px] leading-relaxed text-ink-secondary">{a.promise}</p> : null}
         <div className="relative mt-3 h-4 overflow-hidden rounded-full border border-line/70 bg-paper">
           {a.windows.map((w) => <div key={w.start_iso} className={cn("absolute inset-y-0", BAR_CLS[OUT_TONE(w.outcome)])} style={{ left: `${pct(w.start_iso)}%`, width: `${Math.max(0.6, pct(w.end_iso) - pct(w.start_iso))}%` }} />)}
-          <div className="absolute inset-y-0 w-0.5 bg-ink" style={{ left: `${pct(g.now_iso)}%` }} aria-label={c("now")} />
+          <div className="absolute inset-y-0 w-0.5 bg-ink" style={{ left: `${pct(nowIso())}%` }} aria-label={c("now")} />
         </div>
         <div className="mt-1 flex justify-between text-[11px] font-semibold text-ink-secondary"><span>{yr(t[0].start_iso)}</span><span>{yr(t[t.length - 1].end_iso)}</span></div>
         {done.length && !past ? <button type="button" onClick={() => setPast(true)} className="mt-2 text-[12px] font-semibold text-gold-text">{c("earlier")} ({done.length})</button> : null}
@@ -381,7 +383,7 @@ export function LifeGuide({ g }: { g: V7Guide4 }) {
       <section className={v7Tile} data-testid="guide-explainer">
         <p className={label}>{c("how")}</p>
         <p className="mt-2 text-[15px] leading-relaxed text-ink">{c("howText")}</p>
-        <p className="mt-2 text-[13px] text-ink-secondary">{g.locale === "te" ? c("chart", { l: SIGN_TE[g.lagna] ?? g.lagna, m: SIGN_TE[g.moon_sign] ?? g.moon_sign, s: NAK_TE[g.star] ?? g.star }) : c("chart", { l: g.lagna, m: g.moon_sign, s: g.star })}</p>
+        <p className="mt-2 text-[13px] text-ink-secondary">{!g.lagna ? (g.locale === "te" ? "చంద్రుని ఆధారంగా చదివినది, జన్మ సమయం లేనందున ఉదయ రాశి లెక్కించలేదు" : g.locale === "hi" ? "चंद्र-आधारित पढ़ाई, लग्न की गणना नहीं हुई" : "Moon-based reading, ascendant not calculated") : g.locale === "te" ? c("chart", { l: SIGN_TE[g.lagna] ?? g.lagna, m: SIGN_TE[g.moon_sign] ?? g.moon_sign, s: NAK_TE[g.star] ?? g.star }) : c("chart", { l: g.lagna, m: g.moon_sign, s: g.star })}</p>
         {g.atmakaraka ? <p className="mt-0.5 text-[13px] text-ink-secondary">{c("ak", { p: pn(g.atmakaraka) })}</p> : null}
       </section>
       {curMd && curAd && !hasPhases ? (
@@ -397,8 +399,8 @@ export function LifeGuide({ g }: { g: V7Guide4 }) {
           {curAd.title ? <h2 className="mt-3 pr-8 font-serif text-[24px] leading-tight text-ink">{curAd.title}</h2> : null}
           <p className="mt-2 text-[15px] leading-relaxed text-ink-secondary">{curAd.story}</p>
           <div className="mt-4">
-            <div className="h-1.5 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-gold-accent" style={{ width: `${progress(curAd.start_iso, curAd.end_iso, g.now_iso)}%` }} /></div>
-            <p className="mt-1.5 text-[12px] font-semibold text-ink-secondary">{mon(curAd.start_iso)} – {mon(curAd.end_iso)} · {c("left", { n: monthsLeft(curAd.end_iso, g.now_iso) })}</p>
+            <div className="h-1.5 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-gold-accent" style={{ width: `${progress(curAd.start_iso, curAd.end_iso, nowIso())}%` }} /></div>
+            <p className="mt-1.5 text-[12px] font-semibold text-ink-secondary">{mon(curAd.start_iso)} – {mon(curAd.end_iso)} · {c("left", { n: monthsLeft(curAd.end_iso, nowIso()) })}</p>
           </div>
         </a>
         </ShareUnit>

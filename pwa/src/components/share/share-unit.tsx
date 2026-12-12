@@ -109,7 +109,12 @@ export function ShareUnit({
     }
   };
 
+  // Audit D3: a tap opens the visible "Preview & share" sheet. No public card is created until the user shares from it.
   const tap = async () => {
+    openSheet();
+  };
+  // Kept for reference by tests of the old one-tap flow; never called from the UI now.
+  const _directShare = async () => {
     if (busy) return;
     const q = quoteData();
     if (!q) return;
@@ -157,6 +162,7 @@ export function ShareUnit({
             return;
           }
           void tap();
+          void _directShare;
         }}
         onPointerDown={() => {
           long.current = false;

@@ -136,6 +136,8 @@ export type Md = Seg & { ads: (Seg & { pds: Seg[] })[] };
 export type Stay = { s: number; e: number };
 export type TEvent = { k: "sade_sati" | "ashtama" | "ardhashtama" | "s_return" | "j_return"; who: "Saturn" | "Jupiter"; s: number; e: number; breaks: Stay[]; revisit: Stay | null; signs: number[]; bindus: number[]; grade: "hard" | "mixed" | "soft" };
 export type Chart = {
+  /** Canonical birth resolution (audit P0): what is known vs inferred. Absent on synthetic/test charts. */
+  resolution?: import("./birth_resolution.ts").BirthResolution;
   exact: boolean; lagna: number; lagnaDeg: number; ref: "lagna" | "moon"; birth: number; planets: Record<P, PlanetFacts>; lords: Record<number, P>;
   moonSign: number; moonNak: number; moonPada: number; yogas: Yoga[]; atmakaraka: P; amatyakaraka: P;
   bav: Record<string, number[]>; sav: number[]; mds: Md[]; stays: Record<"Jupiter" | "Saturn", { sign: number; s: number; e: number }[]>; events: TEvent[];
@@ -199,7 +201,7 @@ const NB_TXT = (code: string): string => {
 };
 export function buildChart(n: NatalIn, horizonAge = 90): Chart {
   const L = n.grahas, exact = n.exact && n.lagnaLon != null;
-  const moonSign = Math.floor(L.Moon.lon / 30);
+  const moonLon = norm(L.Moon.lon), moonSign = Math.floor(moonLon / 30);
   const lag = exact ? Math.floor(n.lagnaLon! / 30) : moonSign;
   const lords: Record<number, P> = {};
   for (let h = 1; h <= 12; h++) lords[h] = LORD[(lag + h - 1) % 12];
@@ -253,7 +255,7 @@ export function buildChart(n: NatalIn, horizonAge = 90): Chart {
     bav[p] = row; row.forEach((v, i) => sav[i] += v);
   }
   // Vimshottari
-  const span = 360 / 27, el = (L.Moon.lon % span) / span, nk0 = Math.floor(L.Moon.lon / span);
+  const span = 360 / 27, el = (moonLon % span) / span, nk0 = Math.floor(moonLon / span);
   const first = DASHA_ORDER[nk0 % 9];
   let t = n.birth - el * DASHA_YEARS[first] * YR;
   const mds: Md[] = [];

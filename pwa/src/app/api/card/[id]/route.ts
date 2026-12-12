@@ -24,7 +24,9 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     headers: {
       "Content-Type": "image/png",
       // Content is immutable per id; a day at the edge keeps revocation reasonably prompt.
-      "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400",
+      // Audit D3: short cache so a revoked card disappears within minutes, never served stale for a day.
+      "Cache-Control": "public, max-age=300, s-maxage=600, stale-while-revalidate=60",
+      "X-Content-Type-Options": "nosniff",
       "Content-Disposition": `inline; filename="muhurta-${card.type}-${size}.png"`,
     },
   });

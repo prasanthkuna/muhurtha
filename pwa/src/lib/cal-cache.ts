@@ -167,3 +167,8 @@ export function clearBirthDerivedCache() {
     /* private mode */
   }
 }
+
+/** Audit B5: browsing never watches. Only an explicit "Remind me" sets a watch, and it can be removed. */
+export function setPurposeRemind(month: string, purpose: PurposeId, on: boolean) {
+  return bondPost("calendar_purpose_get", { month, purpose, watch: on ? true : "off" });
+}

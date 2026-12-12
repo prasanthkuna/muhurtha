@@ -4,6 +4,8 @@
 export const TEASER_KEY = "muh_teaser_v1";
 
 export type TeaserResult = {
+  /** Shared Birth Resolver flags (absent on older API responses). */
+  star_stable?: boolean; possible_stars?: string[]; window_fixed_star?: boolean; conflict?: string | null; zone_assumed?: boolean;
   nakshatra: string;
   nakshatra_label: string;
   nak_index: number;
