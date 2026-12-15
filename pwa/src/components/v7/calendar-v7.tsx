@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "@/components/celestial/muh-icon";
 import { useLocale } from "@/context/locale-context";
@@ -78,6 +79,9 @@ export function CalendarV7({ v, today }: { v: V7View; today: string }) {
               <IconMedallion kind="purpose" id={pd.house} size="xs" />{pp.label}
             </h2>
             <DayFactors key={pd.date} v={v} date={pd.date} />
+            <Link className="reading-link" href={"/timing?date=" + pd.date}>
+              {locale === "te" ? "ఈ తేదీకి ముహూర్తం చూడండి" : locale === "hi" ? "इस दिन का मुहूर्त देखें" : "Check a muhurtha for this date"} →
+            </Link>
           </section>
         ) : null}
         <details className="rounded-2xl border border-line bg-paper px-4 py-2 text-xs text-ink-secondary" data-testid="v7-cal-legend">

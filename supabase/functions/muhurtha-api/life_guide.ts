@@ -413,7 +413,7 @@ export function assemble(g: Guide, L: ReadingLocale, outs: Out[]) {
       heavy: p.cl.heavy ? { start_iso: p.cl.heavy.start_iso, end_iso: p.cl.heavy.end_iso, label: L === "te" ? p.cl.heavy.te : p.cl.heavy.en } : null,
       remedies: (L === "te" ? p.remedies.te : L === "hi" ? p.remedies.hi : p.remedies.en).map((x) => ({ planet: x.planet, category: x.category, kind: x.kind, text: x.text, why: x.why, day: x.day })) })),
     timeline: g.timeline.map((x) => ({ planet: x.planet, start_iso: iso(x.s), end_iso: iso(x.e), tone: x.tone, current: x.current })),
-    life_areas: g.life_areas.map((x) => ({ id: x.id, h: x.h, strength: x.strength, promise: L === "te" ? x.promise_te : x.promise, windows: x.windows.map((w) => ({ start_iso: iso(w.s), end_iso: iso(w.e), outcome: w.outcome, md: w.md, ad: w.ad, tense: w.tense })) })),
+    life_areas: g.life_areas.map((x) => ({ id: x.id, h: x.h, strength: x.strength, windows: x.windows.map((w) => ({ start_iso: iso(w.s), end_iso: iso(w.e), outcome: w.outcome, md: w.md, ad: w.ad, tense: w.tense })) })),
     mds: g.mds.map((m) => {
       const o = (outs.find((x) => x.__name === `md_${m.planet.toLowerCase()}`) ?? {}) as { title?: string; gist?: string; opening?: string; turning?: string; ending?: string; now_suggestion?: string; ads?: { id: string; title: string; story: string; tip: string }[] };
       const at = new Map((o.ads ?? []).map((x) => [x.id, x]));
@@ -424,7 +424,7 @@ export function assemble(g: Guide, L: ReadingLocale, outs: Out[]) {
         ads: m.ads.map((a) => {
           const w = at.get(a.id);
           return {
-            id: a.id, planet: a.planet, start_iso: iso(a.s), end_iso: iso(a.e), tense: a.tense, tone: a.tone, areas: a.areas.map((x) => ({ id: x.id, h: x.h, outcome: x.outcome })), along: L === "te" ? a.along_te : a.along, sky: a.sky.map(evOut),
+            id: a.id, planet: a.planet, start_iso: iso(a.s), end_iso: iso(a.e), tense: a.tense, tone: a.tone, areas: a.areas.map((x) => ({ id: x.id, h: x.h, outcome: x.outcome })), sky: a.sky.map(evOut),
             title: w?.title ?? "", story: editorialProse(w?.story), tip: a.tense === "future" ? editorialProse(w?.tip, w?.story) : "", suggestion: a.tense === "current" ? editorialProse(o.now_suggestion, w?.story) : "",
             slices: a.pds.map((x) => ({ id: x.id, planet: x.planet, start_iso: iso(x.s), end_iso: iso(x.e), tense: x.tense, tone: x.tone, along: L === "te" ? x.along_te : x.along, sky: x.sky.map(evOut), title: sl.get(x.id)?.title ?? "", line: sl.get(x.id)?.line ?? "" })),
           };

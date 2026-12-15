@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { SIGN_TE, NAK_TE } from "@/lib/consultation";
+import { SIGN_TE } from "@/lib/consultation";
 import { ChevronRight } from "@/components/celestial/muh-icon";
 import { PageHeader } from "@/components/editorial/page-header";
 import { cn } from "@/components/ui/cn";
@@ -26,7 +26,7 @@ const COPY: Record<"en" | "te", Record<string, string>> = {
     early: "Early years", earlyHint: "Ages {a} · tap to open", past: "Past", future: "Ahead", ages: "Ages {a}",
     opening: "Start", turning: "Turning point", ending: "End", subs: "Shorter stretches", along: "How it fits this period",
     sky: "Big moment", tip: "Try this", suggest: "One thing to do now", support: "Goes well", mixed: "Mixed", cost: "Takes effort", weak: "",
-    areas: "Parts of your life", areasHint: "Tap one to see when it gets busy, in a good way or a hard way", inChart: "From birth", earlier: "Show earlier years", later: "Show later years", none: "No big stretch ahead",
+    areas: "Parts of your life", areasHint: "Choose a topic to see which periods bring it into focus.", inChart: "From birth", earlier: "Show earlier years", later: "Show later years", none: "No big stretch ahead",
     "s.strong": "Strong", "s.mixed": "Mixed", "s.weak": "Needs care", "o.comes easily": "Goes well", "o.mixed": "Mixed", "o.needs work": "Needs care", switches: "Busy now",
   },
   te: {
@@ -232,13 +232,11 @@ function LifeAreas({ g }: { g: V7Guide4 }) {
           </button>
         ))}
       </div>
-      <ShareUnit source="life" title={at(a.h)} line={a.promise ?? ""} planet={curAd?.planet} className="mt-4">
       <div className="rounded-xl border border-line/70 bg-canvas px-3 py-3" data-testid="guide-area-detail">
-        <div className={cn("flex items-center justify-between gap-2", a.promise ? "pr-9" : "")}>
+        <div className="flex items-center justify-between gap-2">
           <p className="font-serif text-[18px] leading-snug text-ink">{at(a.h)}</p>
           <span className={cn("shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold", TONE_CLS[STR_TONE(a.strength)])}>{c("inChart")}: {c(`s.${a.strength}`)}</span>
         </div>
-        {a.promise ? <p className="mt-1 text-[14px] leading-relaxed text-ink-secondary">{a.promise}</p> : null}
         <div className="relative mt-3 h-4 overflow-hidden rounded-full border border-line/70 bg-paper">
           {a.windows.map((w) => <div key={w.start_iso} className={cn("absolute inset-y-0", BAR_CLS[OUT_TONE(w.outcome)])} style={{ left: `${pct(w.start_iso)}%`, width: `${Math.max(0.6, pct(w.end_iso) - pct(w.start_iso))}%` }} />)}
           <div className="absolute inset-y-0 w-0.5 bg-ink" style={{ left: `${pct(nowIso())}%` }} aria-label={c("now")} />
@@ -262,7 +260,6 @@ function LifeAreas({ g }: { g: V7Guide4 }) {
         {!ahead.length ? <p className="mt-2 text-[13px] text-ink-secondary">{c("none")}</p> : null}
         {ahead.length > 4 && !more ? <button type="button" onClick={() => setMore(true)} className="mt-2 text-[12px] font-semibold text-gold-text">{c("later")} ({ahead.length - 4})</button> : null}
       </div>
-      </ShareUnit>
     </section>
   );
 }
@@ -344,8 +341,8 @@ function MdCard({ m, g }: { m: V7GMd; g: V7Guide4 }) {
           <span className="block text-[12px] font-semibold text-ink-secondary">{c("ages", { a: m.ages })} · {mon(m.start_iso)} – {mon(m.end_iso)}</span>
           <span className="mt-0.5 block text-[14px] font-semibold text-gold-text"><span aria-hidden className="mr-1">{sym(m.planet)}</span>{pn(m.planet)} {c("md")}</span>
           {m.title ? <span className="block font-serif text-[21px] leading-tight text-ink">{m.title}</span> : null}
+          {!cur && !open && m.gist ? <span className="mt-1 line-clamp-2 block text-[14px] leading-relaxed text-ink-secondary">{m.gist}</span> : null}
           <AreaChips xs={m.areas} g={g} />
-          {!open && m.gist ? <span className="mt-1 line-clamp-2 block text-[14px] leading-relaxed text-ink-secondary">{m.gist}</span> : null}
         </span>
         <span className="flex flex-col items-end gap-2">
           <Tone t={m.tone} c={c} />
@@ -355,7 +352,7 @@ function MdCard({ m, g }: { m: V7GMd; g: V7Guide4 }) {
       {open ? (
         <ShareUnit source="life" title={m.title || pn(m.planet)} line={m.gist ?? ""} planet={m.planet} className="border-t border-line/70">
         <div className="px-4 pb-4 pt-2">
-          {m.gist ? <p className="pt-1 pr-9 text-[15px] leading-relaxed text-ink">{m.gist}</p> : null}
+          {m.gist && !(cur && g.phases?.some(x => liveTense(x) === "current")) ? <p className="pt-1 pr-9 text-[15px] leading-relaxed text-ink">{m.gist}</p> : null}
           {m.best_heavy ? <p className="mt-1.5 text-[13px] leading-relaxed text-ink-secondary" data-testid="guide-best-heavy">{m.best_heavy}</p> : null}
           <ol className="mt-2 space-y-1">
             {m.beats.filter((b) => b.text).map((b) => (
@@ -391,12 +388,13 @@ export function LifeGuide({ g }: { g: V7Guide4 }) {
     <div className={cn("space-y-5", g.locale === "te" ? "[&_p]:leading-[1.75] [&_li]:leading-[1.7] [&_span]:leading-[1.65]" : "")} lang={g.locale === "te" ? "te" : undefined} data-testid="life-loaded" data-life-version={g.version}>
       <PageHeader eyebrow={c("eyebrow")} title={c("title")} className="mb-0" />
       <PhaseSwitcher g={g} />
-      <section className={v7Tile} data-testid="guide-explainer">
-        <p className={label}>{c("how")}</p>
+      {!g.lagna ? <p className="text-sm text-ink-secondary">
+        {g.locale === "te" ? "జన్మ సమయం లేదా స్థలం స్పష్టంగా లేనందున ఈ వివరణ చంద్రరాశి ఆధారంగా ఇచ్చాం." : g.locale === "hi" ? "चंद्र राशि पर आधारित विवरण" : "This reading uses the Moon sign because the ascendant is uncertain."}
+      </p> : null}
+      <details className={v7Tile} data-testid="guide-explainer">
+        <summary className="cursor-pointer font-semibold text-gold-text">{c("how")}</summary>
         <p className="mt-2 text-[15px] leading-relaxed text-ink">{c("howText")}</p>
-        <p className="mt-2 text-[13px] text-ink-secondary">{!g.lagna ? (g.locale === "te" ? "చంద్రుని ఆధారంగా చదివినది, జన్మ సమయం లేనందున ఉదయ రాశి లెక్కించలేదు" : g.locale === "hi" ? "चंद्र-आधारित पढ़ाई, लग्न की गणना नहीं हुई" : "Moon-based reading, ascendant not calculated") : g.locale === "te" ? c("chart", { l: SIGN_TE[g.lagna] ?? g.lagna, m: SIGN_TE[g.moon_sign] ?? g.moon_sign, s: NAK_TE[g.star] ?? g.star }) : c("chart", { l: g.lagna, m: g.moon_sign, s: g.star })}</p>
-        {g.atmakaraka ? <p className="mt-0.5 text-[13px] text-ink-secondary">{c("ak", { p: pn(g.atmakaraka) })}</p> : null}
-      </section>
+      </details>
       {curMd && curAd && !hasPhases ? (
         <ShareUnit source="life" title={curAd.title || c("nowCard")} line={curAd.story || curAd.title || ""} planet={curAd.planet}>
         <a href="#current-chapter" className="block rounded-2xl border border-gold-accent/40 bg-gradient-to-br from-paper via-paper to-gold-wash/40 px-5 py-5" data-testid="guide-now">

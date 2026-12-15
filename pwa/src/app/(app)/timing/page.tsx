@@ -28,7 +28,12 @@ function TimingInner() {
   const initial = normalizePurposeType(params.get("purpose"));
   const [purpose, setPurpose] = useState(initial);
   const [mode, setMode] = useState<Mode>("check");
-  const [targetDate, setTargetDate] = useState("");
+  const [targetDate, setTargetDate] = useState(() => {
+    const date = params.get("date") ?? "";
+    if (!/^\d{4}-\d\d-\d\d$/.test(date)) return "";
+    const ms = Date.parse(date + "T00:00:00Z");
+    return Number.isFinite(ms) && new Date(ms).toISOString().slice(0,10) === date ? date : "";
+  });
   const [compareDays, setCompareDays] = useState(14);
   const [result, setResult] = useState<PurposeCheckResult | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);

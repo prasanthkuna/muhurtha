@@ -17,10 +17,10 @@ export type V7ProTone = "support" | "cost" | "mixed";
 export type V7GSky = { k: string; when: string; event: string; meaning: string; grade: string; start_iso: string };
 export type V7GPlanet = { planet: string; sign?: string | null; house?: number | null; one_line: string; job: string; nature: string; rows: { k: string; v: string }[]; gist: string; func: number };
 export type V7GArea = { id: string; h: number; outcome: "comes easily" | "mixed" | "needs work" | string };
-export type V7GLifeArea = { id: string; h: number; strength: "strong" | "mixed" | "weak" | string; promise: string; windows: { start_iso: string; end_iso: string; outcome: string; md: string; ad: string; tense: string }[] };
+export type V7GLifeArea = { id: string; h: number; strength: "strong" | "mixed" | "weak" | string; promise?: string; windows: { start_iso: string; end_iso: string; outcome: string; md: string; ad: string; tense: string }[] };
 export type V7GSlice = { id: string; planet: string; start_iso: string; end_iso: string; tense: string; tone: V7ProTone; along: string; sky: V7GSky[]; title: string; line: string };
 export type V7GAd = {
-  id: string; planet: string; start_iso: string; end_iso: string; tense: string; tone: V7ProTone; along: string; sky: V7GSky[];
+  id: string; planet: string; start_iso: string; end_iso: string; tense: string; tone: V7ProTone; along?: string; sky: V7GSky[];
   title: string; story: string; tip: string; suggestion: string; slices: V7GSlice[]; areas?: V7GArea[];
 };
 export type V7GMd = {

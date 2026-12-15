@@ -25,11 +25,17 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
       - run: bun test scripts/reading.test.ts
+      # Mount the fixture only inside this temporary CI checkout.
+      - run: mkdir -p src/app/reading-check && cp scripts/reading-fixture.tsx src/app/reading-check/page.tsx
       - run: bun run build
         env:
           NEXT_TELEMETRY_DISABLED: "1"
-      - run: bun build scripts/reading-fixture.tsx --target=browser --define 'process.env.NODE_ENV="production"' --minify --outfile=/tmp/reading-fixture.js
-      - run: node scripts/reading-smoke.mjs
+      - run: |
+          node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3100 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl --retry 12 --retry-connrefused --retry-delay 1 --fail -sS http://127.0.0.1:3100/reading-check -o /dev/null
+          node scripts/reading-smoke.mjs
   writer:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -42,5 +48,5 @@ jobs:
           deno-version: v2.x
       - run: deno check ask_ai.ts
         working-directory: supabase/functions/muhurtha-api
-      - run: deno test --allow-env consultation_test.ts screens_pro_test.ts editorial_test.ts
+      - run: deno test --allow-env ask_ai_test.ts v7_test.ts v7_queue_audit_test.ts consultation_test.ts screens_pro_test.ts editorial_test.ts
         working-directory: supabase/functions/muhurtha-api

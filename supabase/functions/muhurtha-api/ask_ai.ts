@@ -165,7 +165,6 @@ const HI_NATIVE: [RegExp, string][] = [
 /** Telugu words the voice pass must not use; replaced after the rewrite. */
 const TE_NATIVE: [RegExp, string][] = [[/ఇంటర్వ్యూలకు/g, "ఉద్యోగ ముఖాముఖికి"], [/ఇంటర్వ్యూలు/g, "ఉద్యోగ ముఖాముఖులు"], [/ఇంటర్వ్యూల/g, "ఉద్యోగ ముఖాముఖుల"], [/ఇంటర్వ్యూ/g, "ఉద్యోగ ముఖాముఖి"]];
 export const teNative = (t: string) => TE_NATIVE.reduce((a, [rx, to]) => a.replace(rx, to), t);
-/** English hedge tails the model sometimes adds. */
 const PLAY_ANYWAY = /[^.]*\b(?:if you (?:still )?(?:play|bet|buy (?:a )?ticket)s?\b[^.]*anyway|anyway,? (?:play|bet)\b)[^.]*\.\s*/gi;
 
 const FOREIGN: Record<string, RegExp> = {

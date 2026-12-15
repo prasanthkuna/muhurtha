@@ -87,6 +87,7 @@ export function PhaseSwitcher({ g }: { g: V7Guide4 }) {
             <p className="text-[13px] font-semibold text-ink-secondary">{fmt(p.start_iso, locale)} – {fmt(p.end_iso, locale)}</p>
           </div>
           <p className="mt-3 text-sm font-semibold text-gold-text">{heading}</p>
+          {p.key === "current" && md?.gist && md.gist !== ad?.story ? <p className="mt-2 text-base leading-relaxed text-ink-secondary">{md.gist}</p> : null}
           {ad?.title ? <h2 className="mt-2 font-serif text-[24px] leading-snug text-ink">{ad.title}</h2> : null}
           {ad?.story ? <p className="mt-3 text-base leading-relaxed text-ink">{ad.story}</p> : null}
           {p.key === "current" && ad?.suggestion ? <p className="mt-3 border-l-2 border-gold-accent pl-3 text-[15px] leading-relaxed text-ink-secondary">{ad.suggestion}</p> : null}

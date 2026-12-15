@@ -387,7 +387,7 @@ export default function CalendarPage() {
   if (v7 && v7.locale === locale && v7.calendar?.days.some(d => d.date === (data?.today ?? todayIst))) {
     return (
       <div className="mx-auto max-w-lg">
-        <PageHeader eyebrow={v7NavLabel("nav.calendar", locale, userId, t("nav.calendar"))} title={locale === "te" ? "ఏ రోజు దేనికి మంచిది" : "What each day is good for"} className="mb-5" />
+        <PageHeader eyebrow={v7NavLabel("nav.calendar", locale, userId, t("nav.calendar"))} title={locale === "te" ? "ముహూర్తం ఎంచుకోండి" : locale === "hi" ? "मुहूर्त चुनें" : "Plan a muhurtha"} className="mb-5" />
         <CalendarV7 v={v7} today={data?.today ?? todayIst} />
         <Link href="/timing" className="mt-6 block text-center text-sm font-semibold text-gold-text underline-offset-4 hover:underline">{t("cal.findDate")} →</Link>
       </div>

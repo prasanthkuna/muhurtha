@@ -36,13 +36,13 @@ export function buildSpine(c: Chart, now: number): Spine {
 /** The shared block every screen prompt carries (English, internal; the writer never quotes it). */
 export function spineText(s: Spine | null | undefined): string {
   if (!s) return "";
-  const out = ["", "ONE BRAIN SPINE (shared by every screen of this person; stay consistent with it, never quote its wording, never name a technique):", "CORE PORTRAIT:"];
+  const out = ["", "BACKGROUND (for consistency only, do not quote):", "CORE PORTRAIT:"];
   for (const p of s.portrait) out.push("- " + p.en);
   out.push(...precisionLines(s.precision));
   if (s.chapter && !s.precision?.conflict && (s.precision?.exact || (s.precision?.dashaStable === true && s.precision?.bhuktiStable === true))) {
     out.push("ACTIVE CHAPTER: " + s.chapter.feel_en + ".");
   }
-  out.push("Every line you write must fit this portrait and this chapter. Do not repeat a portrait sentence; show it through a fresh everyday situation instead.");
+  out.push("Keep the interpretation consistent with the evidence for the period being described. Use a fresh example and leave the portrait on the Reading screen.");
   return out.join("\n");
 }
 

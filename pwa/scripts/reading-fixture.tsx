@@ -1,9 +1,11 @@
 // Standalone browser fixture. Uses synthetic chart positions and no app account.
-import { createRoot } from "react-dom/client";
-import { ReadingBook } from "../src/components/v7/reading-book";
-import type { Consultation } from "../src/lib/consultation";
+"use client";
+import { useState } from "react";
+import { ReadingBook } from "@/components/v7/reading-book";
+import type { Consultation } from "@/lib/consultation";
 
-const te = location.pathname === "/te";
+export default function ReadingFixture() {
+const [te, setTe] = useState(false);
 const book: Consultation = {
   version: "consultation1", locale: te ? "te" : "en", lagna: 1, moon: 3, star: 7, pada: 1,
   planets: ["Sun","Moon","Mars","Mercury","Jupiter","Venus","Saturn","Rahu","Ketu"].map((name,i) => ({
@@ -17,4 +19,8 @@ const book: Consultation = {
     basis: ["lagna", "p:moon"],
   })),
 };
-createRoot(document.getElementById("fixture")!).render(<ReadingBook book={book} readerKey="fixture" />);
+return <main className="mx-auto max-w-lg px-5">
+  <button type="button" onClick={() => setTe(true)}>తెలుగు</button>
+  <ReadingBook book={book} readerKey="fixture" />
+</main>;
+}
