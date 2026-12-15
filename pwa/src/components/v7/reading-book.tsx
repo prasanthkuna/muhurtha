@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { grahaName } from "@/design-system/graha";
 import { NAK_TE, SIGN_TE, type Consultation } from "@/lib/consultation";
@@ -11,7 +12,7 @@ function ChartTable({ book }: { book: Consultation }) {
   const signs = labels(SIGN_TE, te);
   const planet = (p: string) => te ? grahaName(p, "te") : p;
   const occupants = (h: number, field: "house" | "aspects") =>
-    book.planets.filter(p => field === "house" ? p.house === h : p.aspects.includes(h)).map(p => planet(p.name)).join(", ") || "—";
+    book.planets.filter(p => field === "house" ? p.house === h : p.aspects.includes(h)).map(p => field === "house" && p.degree != null ? planet(p.name) + " " + p.degree.toFixed(2) + "°" : planet(p.name)).join(", ") || "—";
   return (
     <details className="reading-facts">
       <summary>{te ? "పన్నెండు భావాలు, గ్రహస్థితులు" : "The twelve houses and their rulers"}</summary>
@@ -37,7 +38,28 @@ function ChartTable({ book }: { book: Consultation }) {
   );
 }
 
-export function ReadingBook({ book }: { book: Consultation }) {
+export function ReadingBook({ book, readerKey }: { book: Consultation; readerKey: string }) {
+  const storageKey = "reading-progress:" + readerKey + ":" + book.locale;
+  const [resume, setResume] = useState("");
+  useEffect(() => {
+    try { setResume(sessionStorage.getItem(storageKey) ?? ""); } catch { /* optional */ }
+    if (typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(entries => {
+      const current = entries.find(e => e.isIntersecting);
+      if (!current) return;
+      try { sessionStorage.setItem(storageKey, current.target.id); } catch { /* private mode */ }
+    }, { rootMargin: "-20% 0px -50% 0px" });
+    document.querySelectorAll(".reading-chapter").forEach(el => observer.observe(el));
+    return () => observer.disconnect();
+  }, [storageKey]);
+  const continueAt = book.chapters.find(ch => "part-" + ch.id === resume && ch.id !== "portrait");
+  function jump(id: string) {
+    const target = document.getElementById(id);
+    if (id === "houses") target?.querySelector("details")?.setAttribute("open", "");
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "start" });
+    setResume("");
+  }
   const te = book.locale === "te";
   const sign = labels(SIGN_TE, te);
   const star = labels(NAK_TE, te)[book.star];
@@ -49,19 +71,22 @@ export function ReadingBook({ book }: { book: Consultation }) {
           {te ? `లగ్నం ${sign[book.lagna]} · జన్మరాశి ${sign[book.moon]} · ${star}, ${book.pada}వ పాదం`
               : `${sign[book.lagna]} rising · ${sign[book.moon]} Moon · ${star}, pada ${book.pada}`}
         </p>
+        {continueAt ? <button type="button" className="reading-link text-left" onClick={() => jump(resume)}>
+          {te ? "చదవడం కొనసాగించండి" : "Continue reading"} · {continueAt.title}
+        </button> : null}
       </header>
       <nav aria-label={te ? "అధ్యాయాలు" : "Chapters"}>
-        <label htmlFor="jump">{te ? "అధ్యాయాలు" : "Contents"}</label>
+        <label className="sr-only" htmlFor="jump">{te ? "అధ్యాయాలు" : "Contents"}</label>
         <select id="jump" defaultValue="" onChange={event => {
-          const target = document.getElementById(event.currentTarget.value);
-          target?.focus({ preventScroll: true });
-          target?.scrollIntoView({ block: "start" });
+          jump(event.currentTarget.value);
           event.currentTarget.value = "";
         }}>
           <option value="" disabled>{te ? "అధ్యాయం ఎంచుకోండి" : "Jump to a chapter"}</option>
           {book.chapters.map((ch,i) => <option key={ch.id} value={"part-" + ch.id}>{i + 1}. {ch.title}</option>)}
-          <option value="houses">{te ? "భావాలు" : "Chart reference"}</option>
         </select>
+        <button type="button" className="min-h-11 font-semibold text-gold-text" onClick={() => jump("houses")}>
+          {te ? "గ్రహస్థితులు" : "Chart"}
+        </button>
       </nav>
       {book.chapters.map((ch, i) => (
         <section className="reading-chapter" key={ch.id} tabIndex={-1} id={"part-" + ch.id}>

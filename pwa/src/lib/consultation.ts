@@ -8,7 +8,7 @@ export type Consultation = {
   moon: number;
   star: number;
   pada: number;
-  planets: { name: string; sign: number; house: number; rules: number[]; aspects: number[] }[];
+  planets: { name: string; degree?: number; sign: number; house: number; rules: number[]; aspects: number[] }[];
   chapters: { id: string; title: string; paragraphs: string[]; basis: string[] }[];
 };
 

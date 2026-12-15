@@ -28,6 +28,8 @@ jobs:
       - run: bun run build
         env:
           NEXT_TELEMETRY_DISABLED: "1"
+      - run: bun build scripts/reading-fixture.tsx --target=browser --define 'process.env.NODE_ENV="production"' --minify --outfile=/tmp/reading-fixture.js
+      - run: node scripts/reading-smoke.mjs
   writer:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -38,5 +40,7 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+      - run: deno check ask_ai.ts
+        working-directory: supabase/functions/muhurtha-api
       - run: deno test --allow-env consultation_test.ts screens_pro_test.ts editorial_test.ts
         working-directory: supabase/functions/muhurtha-api

@@ -6,7 +6,8 @@ type Language = "en" | "te";
 const topics = {
   portrait: "Open with your assessment. Weigh the dominant influences together. What apparent contradiction does this explain?",
   mind: "Moon, nakshatra and emotional life. Describe a private experience behind an outward trait.",
-  work: "Professional strengths and authority. Compare work environments, not a list of job predictions.",
+  authority: "Recognition, hierarchy and authority. Distinguish responsibility from control. Weigh relevant dignity exceptions.",
+  work: "Professional strengths and craft. Compare work environments, not a list of job predictions.",
   wealth: "Distinguish earning, saving and financial obligations. No investment advice.",
   enterprise: "Compare employment and ownership if supported. Identify a practical tradeoff.",
   relationship: "Intimacy, commitment and a possible misunderstanding. Read only this person.",
@@ -27,7 +28,7 @@ export type Consultation = {
   moon: number;
   star: number;
   pada: number;
-  planets: { name: P; house: number; sign: number; rules: number[]; aspects: number[] }[];
+  planets: { name: P; degree: number; house: number; sign: number; rules: number[]; aspects: number[] }[];
   chapters: Chapter[];
 };
 
@@ -128,6 +129,7 @@ questions, motivational endings, formulas, markup or labels in prose. Never repe
 A repeated planet must explain a different consequence. Leave current periods, forecasts and dates to Life Map.
 Never assume occupation, gender, partner, children, wealth or events. No health, legal, investment or fertility
 predictions. Interpret traditional symbolism conditionally. Use only assigned evidence. No additional yogas.
+Choose a heading that expresses this chapter's real argument or the reader's question. Do not use generic topic labels. For the opening, say which two to four influences carry the most weight and why. If a cancellation rule applies, the underlying sign placement remains unchanged. A disputed yoga is never the sole reason for a conclusion.
 Use 3–6 substantial paragraphs per chapter, aiming for 180–300 English words or the natural Telugu equivalent.
 Return only JSON matching the schema, in assignment order. Cite only the fact IDs actually used in basis.`;
 
@@ -136,7 +138,7 @@ export async function composeBook(c: Chart, lang: Language, generate: Generate):
   const facts = natalEvidence(c);
   const ids = Object.keys(facts);
   const planned = await generate("book_outline",
-    "Plan one coherent personal consultation in English. Choose 8–12 unique chapters. Begin with portrait, finish with closing. Include mind, work, wealth, relationship and patterns. Rank the middle by evidence. Give each a distinct interpretive angle and 2–6 unique supporting IDs. Prioritize links, exceptions and tensions. A house cycle and its dispositor cycle may be the same evidence. Include the Moon star for mind when appropriate. Return JSON only.",
+    "Plan one coherent personal consultation in English. Choose 8–12 unique chapters. Begin with portrait, finish with closing. Include mind, work, wealth, relationship and patterns. Rank the middle by evidence. Give each a distinct interpretive angle that includes the conclusion, a different everyday illustration, and 2–6 unique supporting IDs. Build around the two to four most consequential relationships. Prefer converging independent factors. Prioritize links, exceptions and tensions without inventing contradictions. A house cycle and its dispositor cycle may be the same evidence. Include the Moon star for mind when appropriate. Return JSON only.",
     JSON.stringify({ topics, facts }), object({ plan: array(object({ id, angle: str, basis: array(choice(ids), 2, 6) }), 8, 12) }), 4000);
   const plan = planned?.plan as Brief[];
   if (!validPlan(plan, ids)) return null;
@@ -170,6 +172,6 @@ export async function composeBook(c: Chart, lang: Language, generate: Generate):
   }
   return { version: BOOK_VERSION, locale: lang, lagna: c.lagna, moon: c.moonSign,
     star: c.moonNak, pada: c.moonPada, chapters,
-    planets: Object.values(c.planets).map(p => ({ name: p.p, house: p.house, sign: p.sign,
+    planets: Object.values(c.planets).map(p => ({ name: p.p, degree: Math.floor(p.deg * 100) / 100, house: p.house, sign: p.sign,
       rules: p.rules, aspects: ["Rahu","Ketu"].includes(p.p) ? [] : p.aspects })) };
 }
