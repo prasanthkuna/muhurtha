@@ -52,6 +52,9 @@ export function DecodeV7({ v, chapterTitle, footer, sign }: { v: V7View; chapter
         </section>
         </ShareUnit>
 
+        <Topics v={v} />
+        <details className={tile}>
+          <summary className="cursor-pointer font-semibold">{v.locale === "te" ? "నా చార్ట్‌ను ఇంకా చూడండి" : v.locale === "hi" ? "मेरी कुंडली और देखें" : "Explore my chart"}</summary>
         <section className={`${tile} space-y-4`} data-testid="v7-sides">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-serif text-xl text-ink">{c("sides")}</h2>
@@ -92,11 +95,10 @@ export function DecodeV7({ v, chapterTitle, footer, sign }: { v: V7View; chapter
         </section>
         </ShareUnit>
 
-        <Topics v={v} />
-
         <Lucky v={v} />
 
         {d.balance ? <YourBalance b={d.balance} /> : null}
+        </details>
 
         <Link href="/life#now" data-testid="v7-chapter" className={`${tile} flex items-center justify-between gap-3 transition-colors hover:border-gold-accent/40`}>
           <div className="min-w-0">
@@ -115,39 +117,25 @@ export function DecodeV7({ v, chapterTitle, footer, sign }: { v: V7View; chapter
 
 function Topics({ v }: { v: V7View }) {
   const c = useV7Copy();
-  const label = useV7Label();
   const d = v.decode!;
-  const [open, setOpen] = useState(false);
-  const top = new Set(d.top.slice(0, 4));
-  const first = d.top.slice(0, 4).map((id) => d.topics.find((x) => x.topic_id === id)).filter(Boolean) as typeof d.topics;
-  const rest = d.topics.filter((x) => !top.has(x.topic_id));
+  const whyLabel = v.locale === "te" ? "ఇలా ఎందుకు?" : v.locale === "hi" ? "ऐसा क्यों?" : "Why this fits";
   return (
     <section className="space-y-2" data-testid="v7-topics">
       <h2 className="font-serif text-xl text-ink">{c("topics")}</h2>
-      {first.map((t) => (
-        <div key={t.topic_id} className="rounded-2xl border border-gold-accent/30 bg-paper px-4 py-3" data-testid={`v7-topic-${t.topic_id}`}>
-          <p className={`${label} flex items-center gap-2`}><IconMedallion kind="topic" id={t.topic_id} size="xs" />{t.name}</p>
-          <p className="mt-1 text-[15px] leading-relaxed text-ink-secondary">{t.text}</p>
-        </div>
-      ))}
-      {rest.length ? (
-        <div className="rounded-2xl border border-line bg-paper" data-testid="v7-topics-rest">
-          <button type="button" onClick={() => setOpen(!open)} className="flex min-h-11 w-full items-center justify-between px-4 text-sm font-semibold text-ink">
-            <span>{open ? c("showLess") : `${c("seeAll")} (${rest.length})`}</span>
-            <ChevronRight className={`h-4 w-4 text-gold-text transition-transform ${open ? "rotate-90" : ""}`} aria-hidden />
-          </button>
-          {open ? (
-            <ul className="divide-y divide-line border-t border-line">
-              {rest.map((t) => (
-                <li key={t.topic_id} className="px-4 py-3" data-testid={`v7-topic-${t.topic_id}`}>
-                  <p className="flex items-center gap-2 text-[13px] font-semibold text-ink"><IconMedallion kind="topic" id={t.topic_id} size="xs" />{t.name}</p>
-                  <p className="mt-0.5 text-[15px] leading-relaxed text-ink-secondary">{t.text}</p>
-                </li>
-              ))}
-            </ul>
+      {d.topics.map((t) => (
+        <details key={t.topic_id} className="rounded-xl border border-line bg-paper px-3 py-2.5" data-testid={`v7-topic-${t.topic_id}`}>
+          <summary className="cursor-pointer font-semibold text-ink">
+            <span className="inline-flex items-center gap-2 align-middle"><IconMedallion kind="topic" id={t.topic_id} size="xs" />{t.name}</span>
+          </summary>
+          <p className="mt-2 text-[15px] leading-relaxed text-ink-secondary">{t.text}</p>
+          {t.why?.length ? (
+            <details className="mt-2 text-xs text-ink-secondary">
+              <summary className="cursor-pointer font-semibold">{whyLabel}</summary>
+              <ul className="mt-1 list-disc pl-4">{t.why.map((line) => <li key={line}>{line}</li>)}</ul>
+            </details>
           ) : null}
-        </div>
-      ) : null}
+        </details>
+      ))}
     </section>
   );
 }

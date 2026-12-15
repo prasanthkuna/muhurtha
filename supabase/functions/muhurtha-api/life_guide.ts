@@ -12,7 +12,7 @@ import { resolveBirth } from "./birth_resolution.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ReadingLocale } from "./reading_v2.ts";
 import { type BioRow, natalChartFor } from "./engine.ts";
-import { call, type Ctx, type Flag } from "./v7.ts";
+import { call, editorialEnglish, localizeEditorial, type Ctx, type Flag } from "./v7.ts";
 import { featureOn } from "./features.ts";
 import { alongLine, AREA_SHORT, type Bi, bestHeavyLine, comfortText, doubleMean, EV_TEXT, gradeText, jobLine, KARAKA, natureText, notesText, PLANET_TE, PROMISE, SOUL, workLine, YOGA, YOGA_WEAK } from "./guide_text.ts";
 import { AVOID as AVOID_WORDS, EXAMPLES, LANG, PLAIN, TE_TAIL as TAIL } from "./plain_voice.ts";
@@ -22,6 +22,7 @@ import { stretchRemedies } from "./remedy_engine.ts";
 import { activation, AREA_PROMISE, areaPromises, buildChart, type Chart, DASHA_ORDER, doubleOn, eventHouses, link, type Md, NAK_EN, natFriend, nth, type P, type Seg, SIGN_EN, type TEvent, YR } from "./vedic_core.ts";
 
 export const GUIDE_VERSION = "guide5";
+export const GUIDE_CONTENT_REVISION = "editorial1";
 const DAY = 86400000;
 export type Tone = "support" | "mixed" | "cost";
 
@@ -88,7 +89,22 @@ function evWhen(x: TEvent, L: ReadingLocale) {
   }
   return s;
 }
-type Sky = { k: string; s: number; when: string; event: string; meaning: string; grade: string; prio: number; area?: string };
+type Sky = { k: string; s: number; e?: number; window?: TEvent; when: string; event: string; meaning: string; grade: string; prio: number; area?: string };
+/** Intersect the source event (including pauses) with the chapter showing it. */
+export function clipChapterTransit(w: TEvent, start: number, end: number): TEvent | null {
+  const s = Math.max(w.s, start), e = Math.min(w.e, end);
+  if (s >= e) return null;
+  const clip = (v: { s: number; e: number }) => {
+    const a = Math.max(v.s, s), b = Math.min(v.e, e);
+    return a < b ? { s: a, e: b } : null;
+  };
+  return { ...w, s, e, breaks: w.breaks.flatMap((b) => clip(b) ?? []), revisit: w.revisit ? clip(w.revisit) : null };
+}
+function boundedSky(k: Sky, start: number, end: number): Sky[] {
+  if (!k.window) return k.s >= start && k.s < end ? [k] : [];
+  const w = clipChapterTransit(k.window, start, end);
+  return w ? [{ ...k, s: w.s, e: w.e, when: evWhen(w, "en"), when_te: evWhen(w, "te") } as Sky] : [];
+}
 const DT_AREAS: { key: string; H: number[]; minAge: number; name: string; te: string }[] = [
   { key: "career", H: [10], minAge: 18, name: "career and reputation", te: "ఉద్యోగం, పేరు" },
   { key: "money", H: [2, 11], minAge: 20, name: "income and savings", te: "సంపాదన, పొదుపు" },
@@ -117,7 +133,7 @@ export function buildGuide(c: Chart, nowMs: number) {
   // events per card
   // Audit P0 #43: Moon-sign-based sky events and double-transit windows only when the Moon sign is settled.
   const moonSure = c.exact || (c.resolution?.plausibleSigns.length ?? 1) === 1;
-  const evs: Sky[] = (moonSure ? c.events : []).map((x) => ({ k: x.k, s: x.s, when: evWhen(x, "en"), when_te: evWhen(x, "te"), event: EV[x.k].name, meaning: EV[x.k].mean, grade: x.grade, prio: EV[x.k].prio } as Sky & { when_te: string }));
+  const evs: Sky[] = (moonSure ? c.events : []).map((x) => ({ k: x.k, s: x.s, e: x.e, window: x, when: evWhen(x, "en"), when_te: evWhen(x, "te"), event: EV[x.k].name, meaning: EV[x.k].mean, grade: x.grade, prio: EV[x.k].prio } as Sky & { when_te: string }));
   // guide5: natal promise per area -> dasha activation -> transit timing; top areas only, plain meanings from code.
   const prom = areaPromises(c);
   const seedIx: Record<number, number> = {};
@@ -155,7 +171,7 @@ export function buildGuide(c: Chart, nowMs: number) {
     const section = t === "current" ? "current" : t === "future" ? (arr[i - 1] === curMd ? "next" : "later") : (m.e < nowMs - 15 * YR ? "early" : "recent");
     const ads = m.ads.filter((a) => a.e > c.birth).map((a) => {
       const as = Math.max(a.s, c.birth), al = alongText(c, m.lord, a.lord), ta = tense(as, a.e), ag = age(as);
-      const sky: Sky[] = evs.filter((x) => x.s >= as && x.s < a.e);
+      const sky: Sky[] = evs.filter((x) => x.s >= as && x.s < a.e).flatMap((x) => boundedSky(x, as, a.e));
       // one double-transit window per sub-phase (dasha-linked, age-gated)
       let win: Sky | null = null;
       for (const ar of DT_AREAS) {
@@ -171,7 +187,7 @@ export function buildGuide(c: Chart, nowMs: number) {
       const key = cardSky.slice().sort((x, y) => y.prio - x.prio || x.s - y.s)[0] ?? null;
       const pds = ta === "current" ? a.pds.map((x) => {
         const r = alongText(c, a.lord, x.lord), tp = tense(x.s, x.e);
-        const sk = evs.filter((v) => v.s >= x.s && v.s < x.e);
+        const sk = evs.filter((v) => v.s >= x.s && v.s < x.e).flatMap((v) => boundedSky(v, x.s, x.e));
         return { id: `x_${x.lord.toLowerCase()}`, planet: x.lord, s: x.s, e: x.e, when: span(x.s, x.e), tense: tp, tone: r.tone, along: r.text, along_te: r.text_te, effect: r.effect, areas: periodAreas(a.lord, x.lord, x.s, x.e, 1, age(x.s)), sky: sk, key: sk[0] ? `${sk[0].when}: ${sk[0].event}` : null };
       }) : [];
       const cl = stretchRead(c, m.lord, a.lord, as, a.e, nowMs);
@@ -185,14 +201,15 @@ export function buildGuide(c: Chart, nowMs: number) {
     const bh = bhB?.en ?? "", bh_te = bhB?.te ?? "";
     // chapter beats
     const allSky = ads.flatMap((a) => a.sky.map((k) => ({ ...k, ad: a.planet })));
-    const tp = (t === "current" ? allSky.filter((k) => k.s > nowMs).sort((x, y) => y.prio - x.prio || x.s - y.s)[0] : undefined) ?? allSky.slice().sort((x, y) => y.prio - x.prio || x.s - y.s)[0] ?? null;
+    const pickedTurn = (t === "current" ? allSky.filter((k) => k.s > nowMs).sort((x, y) => y.prio - x.prio || x.s - y.s)[0] : undefined) ?? allSky.slice().sort((x, y) => y.prio - x.prio || x.s - y.s)[0] ?? null;
+    const tp = pickedTurn ? boundedSky(pickedTurn, s0, m.e)[0] ?? null : null;
     const next = arr[i + 1]?.lord ?? null;
     const tone = mdTone(c, m.lord);
     return {
       id: `m_${m.lord.toLowerCase()}`, planet: m.lord, s: s0, e: m.e, when: span(s0, m.e), ages: `${age(s0)}–${age(m.e)}`, age0: age(s0), stage: stage(age(s0)), tense: t, section, tone,
       reasons: mdReasons(c, m.lord), areas: periodAreas(m.lord, m.lord, s0, m.e, 3, age(s0)), best_heavy: bh, best_heavy_te: bh_te, best: best?.planet ?? null, heavy: heavy?.planet ?? null,
       opening: { when: monYr(s0), fact: `The period opens with ${ads[0].tone === "support" ? "an easy start" : ads[0].tone === "cost" ? "an effortful start" : "a mixed start"}, first touching ${ads[0].areas.map((x) => x.title.toLowerCase()).join(" and ")}.` },
-      turning: tp ? { when: tp.when, when_te: (tp as Sky & { when_te?: string }).when_te ?? tp.when, fact: `${tp.when}: ${tp.event}. ${tp.meaning}` } : { when: monYr(heavy?.s ?? s0), when_te: monYr(heavy?.s ?? s0, "te"), fact: `The turning point comes in ${yrsTxt(heavy?.s ?? s0, heavy?.e ?? m.e)}, centred on ${(heavy?.areas ?? []).map((x) => x.title.toLowerCase()).join(" and ")}.` },
+      turning: tp ? { when: tp.when, when_te: (tp as Sky & { when_te?: string }).when_te ?? tp.when, fact: `${tp.event}. ${tp.meaning}` } : null,
       ending: { when: monYr(m.e), fact: `The period closes${next ? ` and hands over to ${NATURE_SHORT(c, next)}` : ""}.` },
       ads,
     };
@@ -252,8 +269,8 @@ function sys(L: ReadingLocale) {
     "RULES:",
     "1. Grounded: every story is built from its own areas' meanings, and `src` lists the area ids you used. Never write a line that would fit anyone.",
     "2. Real life, no inventions: what THIS person does or feels day to day. Never invent an event, purchase, job, person, illness, move, marriage or trip.",
-    "3. Every text field is exactly two full sentences, six to sixteen words each. A timing note goes inside sentence two, never as a third sentence.",
-    "4. Tense: past = simple past, looking back, no advice. current = present tense, plain statements, the single suggestion goes only in now_suggestion. future = say plainly what the period brings, no may, might, could or can.",
+    "3. Every text field is exactly two full sentences, six to sixteen words each. Dates belong to the app. Never write dates or month/year ranges in narrative text.",
+    "4. Tense: past = describe the themes of the period without asserting any event, behaviour or feeling happened. current = possible focus, with a distinct action only in now_suggestion. future = describe possibilities, never promise outcomes.",
     "5. Each line adds a new idea about this person. Never repeat a point, and never start two lines with the same word. Neighbouring stories paint different everyday pictures.",
     `6. Never use these words: ${AVOID_WORDS.join(", ")}.`,
     "7. Titles: two to four plain words in sentence case, for example 'Home comes first', 'Money finds its rhythm'. No planet names in titles.",
@@ -268,7 +285,24 @@ function sys(L: ReadingLocale) {
 const Sx = { type: "string" };
 const O = (props: Record<string, unknown>) => ({ type: "object", additionalProperties: false, required: Object.keys(props), properties: props });
 const A = (item: Record<string, unknown>) => ({ type: "array", items: item });
-const head = (g: Guide) => `PERSON: ${g.c.exact ? SIGN_EN[g.c.lagna] + " rising" : "Moon-based reading, ascendant not calculated (never mention a rising sign)"}, Moon in ${g.moon_sign}, birth star ${g.star}; age now ${g.ageNow}; today ${monYr(g.nowMs)}.` + spineText(g.spine);
+const head = (g: Guide) => {
+  const w = g.c.resolution;
+  const safe = w?.state !== "conflict";
+  return [g.c.exact ? SIGN_EN[g.c.lagna] + " rising" : "Ascendant unknown", safe && (w?.plausibleSigns.length ?? 1) === 1 ? "Moon in " + g.moon_sign : "", safe && (w?.plausibleNaks.length ?? 1) === 1 ? "Birth star " + g.star : "", "Age " + g.ageNow].filter(Boolean).join(". ") + spineText(g.spine);
+};
+export function handoffFacts(g: Guide) {
+  if (!g.c.exact && g.c.resolution?.window?.dasha?.adStable !== true) return null;
+  const current = g.phases.find((p) => p.key === "current");
+  const next = g.phases.find((p) => p.key === "next");
+  if (!current || !next) return null;
+  const fact = (p: P) => {
+    const x = g.c.planets[p];
+    return { planet: p, topics: g.c.exact ? AREA_SHORT[x.house - 1].en : null,
+      rules: g.c.exact ? x.rules.map((h) => AREA_SHORT[h - 1].en) : [] };
+  };
+  return { next_id: next.ad_id, main_stays: current.md === next.md, old_main: current.md,
+    next_main: next.md, outgoing: fact(current.ad), incoming: fact(next.ad) };
+}
 export function buildRequests(g: Guide, L: ReadingLocale) {
   const reqs: { name: string; system: string; user: string; schema: Record<string, unknown> }[] = [];
   const S = sys(L);
@@ -302,7 +336,7 @@ export function buildRequests(g: Guide, L: ReadingLocale) {
     const distinct = m.areas.filter((x) => !common.includes(x.id)).map((x) => frame(x, mEnd).title);
     reqs.push({
       name: `md_${m.planet.toLowerCase()}`, system: S,
-      user: `${head(g)}\n\nMAIN PERIOD: ${m.when}, ages ${m.ages}, ${m.stage}, tense ${m.tense}, overall a ${HOW[m.tone as Tone]}.\nWHAT THIS MAIN PHASE SWITCHES ON (strongest first):\n${m.areas.map((x) => areaLine(frame(x, mEnd))).join("\n")}\nDISTINCT ANGLE: lead the title and gist with what is special to this phase${distinct.length ? ` (${distinct.join(", ")})` : ""}. These themes recur across the whole life, so mention each at most once in this answer and never as an opening: ${commonTitles.join(", ")}.\nOPENING FACT (${m.opening.when}): ${m.opening.fact}\nTURNING FACT (${m.turning.when}): ${m.turning.fact}\nENDING FACT (${m.ending.when}): ${m.ending.fact}\n\nQUESTIONS (answer each one separately):\n- title: a short plain name for this main period, from its first area.\n- gist: what is this main period mainly about in their life? Two sentences from the areas above.\n- opening, turning, ending: what the start, the turning point and the close feel like, each anchored on its fact (past looks back, current is present, future says plainly what comes).\n- For EVERY sub-phase below, in order: title; story = sentence one says what this stretch is about in daily life from its LEAD area's meaning and how it goes; sentence two adds one other area or its timing note; neighbouring stories must not open with the same theme, and no phrase of four or more words may appear twice anywhere in this answer (for example never write 'Teachers and classmates noticed' in two stories); tip = future only (one sentence), else empty string; src = the area ids you used. DEEPER (classical read, never quote its words or name it): let 'deeper' set the felt texture of the story, how the stretch feels from inside. When open_window or heavy_window is given for a current or future sub-phase, name that exact month span in plain words in the story (for example 'February to June 2027 is your best window' or 'Through January things feel slow, so keep big signatures for later'). A past sub-phase may name a window only as something that already happened.${cur ? "\n- now_suggestion: one gentle suggestion sentence for the current sub-phase, from its areas." : "\n- now_suggestion: empty string."}\n\nSUB-PHASES:\n${m.ads.map((a) => JSON.stringify({ id: a.id, when: a.when, age: a.age, stage: a.stage, tense: a.tense, how: HOW[a.tone], lead: leadOf(a.areas), areas: a.areas.map((x) => frame(x, ageNum(a.age))).map((x) => ({ id: x.id, title: x.title, outcome: x.outcome, meaning: x.meaning, timing: x.timing })), key: a.key, deeper: a.cl.hint_en, open_window: a.cl.open?.en ?? null, heavy_window: a.cl.heavy?.en ?? null })).join("\n")}`,
+      user: `${head(g)}\n\nMAIN PERIOD: ${m.when}, ages ${m.ages}, ${m.stage}, tense ${m.tense}, overall a ${HOW[m.tone as Tone]}.\nWHAT THIS MAIN PHASE SWITCHES ON (strongest first):\n${m.areas.map((x) => areaLine(frame(x, mEnd))).join("\n")}\nDISTINCT ANGLE: lead the title and gist with what is special to this phase${distinct.length ? ` (${distinct.join(", ")})` : ""}. These themes recur across the whole life, so mention each at most once in this answer and never as an opening: ${commonTitles.join(", ")}.\nOPENING FACT (${m.opening.when}): ${m.opening.fact}\nTURNING FACT: ${m.turning?.fact ?? "none; return an empty string"}\nENDING FACT (${m.ending.when}): ${m.ending.fact}\n\nQUESTIONS (answer each one separately):\n- title: a short plain name for this main period, from its first area.\n- gist: what is this main period mainly about in their life? Two sentences from the areas above.\n- opening, turning, ending: what the start, the turning point and the close feel like, each anchored on its fact (past looks back, current is present, future says plainly what comes).\n- For EVERY sub-phase below, in order: title; story = sentence one says what this stretch is about in daily life from its LEAD area's meaning and how it goes; sentence two adds one other area or its timing note; neighbouring stories must not open with the same theme, and no phrase of four or more words may appear twice anywhere in this answer (for example never write 'Teachers and classmates noticed' in two stories); tip = future only (one sentence), else empty string; src = the area ids you used. DEEPER (classical read, never quote its words or name it): let 'deeper' set the felt texture of the story, how the stretch feels from inside. Do not repeat date chips or name any month or year. In the next phase, the first sentence explains the handoff from the current sub-phase, based on HANDOFF facts. Start with what changes, not with a later window. Current advice must add an action, not repeat either story sentence.${cur ? "\n- now_suggestion: one gentle suggestion sentence for the current sub-phase, from its areas." : "\n- now_suggestion: empty string."}\n\nHANDOFF (include only in the next sub-phase story): ${JSON.stringify(handoffFacts(g))}\n\nSUB-PHASES:\n${m.ads.map((a) => JSON.stringify({ id: a.id, when: a.when, age: a.age, stage: a.stage, tense: a.tense, how: HOW[a.tone], lead: leadOf(a.areas), areas: a.areas.map((x) => frame(x, ageNum(a.age))).map((x) => ({ id: x.id, title: x.title, outcome: x.outcome, meaning: x.meaning, timing: x.timing })), key: a.key, deeper: a.cl.hint_en, open_window: Boolean(a.cl.open), heavy_window: Boolean(a.cl.heavy) })).join("\n")}`,
       schema: O({ title: Sx, gist: Sx, opening: Sx, turning: Sx, ending: Sx, now_suggestion: Sx, ads: A(O({ id: Sx, title: Sx, story: Sx, tip: Sx, src: A({ type: "string", enum: HIDS }) })) }),
     });
   }
@@ -320,6 +354,19 @@ export function buildRequests(g: Guide, L: ReadingLocale) {
 }
 // ---------------------------------------------------------------- assemble
 type Out = Record<string, unknown>;
+export function editorialProse(value: string | undefined, avoid = ""): string {
+  const sentence = (s: string) => s.trim().split(/(?<=[.!?])\s+/u);
+  const key = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{M}]+/gu, " ").trim();
+  const keys = new Set(avoid ? sentence(avoid).map(key) : []);
+  // Dated prose belongs on chips. Do not strip years out of a sentence and leave it misleading.
+  return sentence(value ?? "").filter((line) => {
+    const k = key(line);
+    if (!k || /[0-9౦-౯०-९]{4}/u.test(line) || keys.has(k)) return false;
+    keys.add(k);
+    return true;
+  }).join(" ");
+}
+
 export function assemble(g: Guide, L: ReadingLocale, outs: Out[]) {
   const T = (b: Bi | null | undefined) => b ? (L === "te" ? b.te : b.en) : "";
   const pl = new Map(((outs.find((o) => o.planets)?.planets ?? []) as { planet: string; gist: string }[]).map((x) => [x.planet, x.gist]));
@@ -330,14 +377,14 @@ export function assemble(g: Guide, L: ReadingLocale, outs: Out[]) {
     return { k: x.k, when: L === "te" ? (y.when_te ?? x.when) : x.when, event: L === "te" ? (EV[k]?.te ?? y.event_te ?? x.event) : x.event, meaning: L === "te" ? (EV[k]?.mean_te ?? y.meaning_te ?? x.meaning) : x.meaning, grade: x.grade ? (gradeText(x.grade, `${x.k}|${x.s}`)?.[L === "te" ? "te" : "en"] ?? "") : "", start_iso: iso(x.s) };
   };
   return {
-    version: GUIDE_VERSION, locale: L, at: new Date().toISOString(), now_iso: iso(g.nowMs), age_now: g.ageNow, exact: g.exact,
+    version: GUIDE_VERSION, content_revision: GUIDE_CONTENT_REVISION, locale: L, at: new Date().toISOString(), now_iso: iso(g.nowMs), age_now: g.ageNow, exact: g.exact,
     // Audit P0: no rising sign unless time + place are known, no star/pada claimed when the birth day allows several.
     lagna: g.c.exact ? g.lagna : null, lagna_known: g.c.exact, birth_state: g.c.resolution?.state ?? null,
     // Audit P0 #19/#20: dates are marked approximate unless the time is exact; Antardasha stability across the window.
     dates_exact: g.c.exact, dasha_stable: g.c.exact ? true : (g.c.resolution?.window?.dasha?.adStable ?? null), chandra_lagna: !g.c.exact,
     moon_sign: (g.c.resolution?.plausibleSigns.length ?? 1) > 1 ? null : g.moon_sign, star: (g.c.resolution?.plausibleNaks.length ?? 1) > 1 ? null : g.star,
     pada: g.c.exact || (g.c.resolution?.plausiblePadas.length ?? 1) === 1 ? g.pada : null, atmakaraka: g.c.exact ? g.atmakaraka : null,
-    planets: g.planets.map((p) => ({ planet: p.p, one_line: T(p.one_line), job: T(p.job), nature: T(p.nature), rows: p.rows.map((r) => ({ k: r.k, v: T(r.v) })), gist: pl.get(p.p) ?? "", func: p.func })),
+    planets: g.planets.map((p) => ({ planet: p.p, sign: g.c.exact ? SIGN_EN[g.c.planets[p.p].sign] : null, house: g.c.exact ? g.c.planets[p.p].house : null, one_line: T(p.one_line), job: T(p.job), nature: T(p.nature), rows: p.rows.map((r) => ({ k: r.k, v: T(r.v) })), gist: pl.get(p.p) ?? "", func: p.func })),
     yogas: g.yogas.map((y) => ({ key: y.key, planets: y.planets, name: T(y.title), gloss: T(y.gloss), cond: "", weak: T(y.weak) })),
     d10: g.d10 ? T(g.d10) : null,
     phases: g.phases.map((p) => ({ key: p.key, ad_id: p.ad_id, md: p.md, ad: p.ad, start_iso: iso(p.s), end_iso: iso(p.e), geo: p.cl.geo,
@@ -352,12 +399,12 @@ export function assemble(g: Guide, L: ReadingLocale, outs: Out[]) {
       return {
         id: m.id, planet: m.planet, start_iso: iso(m.s), end_iso: iso(m.e), ages: m.ages, age_from: m.age0, tense: m.tense, section: m.section, tone: m.tone,
         areas: m.areas.map((x) => ({ id: x.id, h: x.h, outcome: x.outcome })), title: o.title ?? "", gist: o.gist ?? "", best_heavy: L === "te" ? m.best_heavy_te : m.best_heavy, best: m.best, heavy: m.heavy,
-        beats: [{ k: "opening", when: L === "te" ? monYr(Date.parse(iso(m.s)), "te") : m.opening.when, text: o.opening ?? "" }, { k: "turning", when: L === "te" ? m.turning.when_te : m.turning.when, text: o.turning ?? "" }, { k: "ending", when: L === "te" ? monYr(m.e, "te") : m.ending.when, text: o.ending ?? "" }],
-        ads: m.ads.map((a, i) => {
-          const w = at.get(a.id) ?? (o.ads?.length === m.ads.length ? o.ads[i] : undefined);
+        beats: [{ k: "opening", when: L === "te" ? monYr(Date.parse(iso(m.s)), "te") : m.opening.when, text: editorialProse(o.opening) }, ...(m.turning ? [{ k: "turning", when: L === "te" ? m.turning.when_te : m.turning.when, text: editorialProse(o.turning) }] : []), { k: "ending", when: L === "te" ? monYr(m.e, "te") : m.ending.when, text: editorialProse(o.ending) }],
+        ads: m.ads.map((a) => {
+          const w = at.get(a.id);
           return {
             id: a.id, planet: a.planet, start_iso: iso(a.s), end_iso: iso(a.e), tense: a.tense, tone: a.tone, areas: a.areas.map((x) => ({ id: x.id, h: x.h, outcome: x.outcome })), along: L === "te" ? a.along_te : a.along, sky: a.sky.map(evOut),
-            title: w?.title ?? "", story: w?.story ?? "", tip: a.tense === "future" ? (w?.tip ?? "") : "", suggestion: a.tense === "current" ? (o.now_suggestion ?? "") : "",
+            title: w?.title ?? "", story: editorialProse(w?.story), tip: a.tense === "future" ? editorialProse(w?.tip, w?.story) : "", suggestion: a.tense === "current" ? editorialProse(o.now_suggestion, w?.story) : "",
             slices: a.pds.map((x) => ({ id: x.id, planet: x.planet, start_iso: iso(x.s), end_iso: iso(x.e), tense: x.tense, tone: x.tone, along: L === "te" ? x.along_te : x.along, sky: x.sky.map(evOut), title: sl.get(x.id)?.title ?? "", line: sl.get(x.id)?.line ?? "" })),
           };
         }),
@@ -405,12 +452,18 @@ export function guideChecks(guide: LifeGuide, L: ReadingLocale): Flag[] {
 export async function generateGuide(ctx: Ctx, g: Guide, L: ReadingLocale) {
   const reqs = buildRequests(g, L);
   const outs = await Promise.all(reqs.map(async (q) => { const x = await call(ctx, q.system, q.user, `v7_guide4_${q.name}`, q.schema, 16000, "medium"); return x.out ? ({ ...x.out, __name: q.name } as Out) : null; }));
-  const ok = outs.every(Boolean);
+  const ok = outs.every(Boolean) && g.mds.every((m) => {
+    const expected = m.ads.map((a) => a.id);
+    const result = outs.find((x) => x?.__name === `md_${m.planet.toLowerCase()}`);
+    const actual = Array.isArray(result?.ads) ? result.ads.map((a) => a?.id) : [];
+    return actual.length === expected.length && new Set(actual).size === expected.length &&
+      expected.every((id) => actual.includes(id));
+  });
   const guide = ok ? assemble(g, L, outs as Out[]) : null;
   return { guide, ok, flags: guide ? guideChecks(guide, L) : [{ at: "write", reason: "missing" }] as Flag[] };
 }
 
-export async function writeLifeGuide(admin: SupabaseClient, readingIds: string[], opts: { dryRun?: boolean; now?: string } = {}) {
+export async function writeLifeGuide(admin: SupabaseClient, readingIds: string[], opts: { dryRun?: boolean; now?: string; pairedEnglish?: boolean } = {}) {
   const t0 = Date.now();
   const { data } = await admin.from("readings").select("id, profile_id, locale, status, content, birth_input_id, updated_at, is_child:facts->is_child").in("id", readingIds);
   const rows = ((data ?? []) as (Row & { is_child?: boolean | null })[]).filter((r) => r.status === "ready" && r.content && r.birth_input_id);
@@ -422,12 +475,32 @@ export async function writeLifeGuide(admin: SupabaseClient, readingIds: string[]
   const c = await chartForReading(admin, rows[0].birth_input_id!);
   if (!c) return { ok: false, error: "no_birth_input" };
   const g = buildGuide(c, nowMs);
+  const precision = g.spine.precision;
+  if (!c.exact && (precision?.conflict || precision?.bhuktiStable !== true || precision?.dashaStable !== true)) return { ok: true, skipped: "birth_timing_unstable" };
   const per: { locale: string; ms: number; calls: number; cost: number; ok: boolean; flags: number }[] = [];
   const results = [];
   for (const r of rows) {
     const tot = { cost: 0, calls: 0 }, t1 = Date.now();
     const ctx: Ctx = { admin, profileId: r.profile_id, readingId: r.id, L: r.locale, tot, ids: [] };
-    const x = await generateGuide(ctx, g, r.locale);
+    let x: Awaited<ReturnType<typeof generateGuide>>;
+    if (opts.pairedEnglish && r.locale === "te") {
+      const src = (await editorialEnglish(admin, r.profile_id, r.birth_input_id))?.life?.guide as LifeGuide | undefined;
+      if (src?.content_revision !== GUIDE_CONTENT_REVISION) return { ok: false, error: "editorial_english_guide_pending" };
+      // Localize the English prose only, then reassemble the Telugu chart and dates in code.
+      const blocks = [
+        { __name: "planets", planets: src.planets.map(({ planet, gist }) => ({ planet, gist })) },
+        { __name: "slices", slices: src.mds.flatMap((m) => m.ads.flatMap((a) => a.slices.map(({ id, title, line }) => ({ id, title, line })))) },
+        ...src.mds.map((m) => ({ __name: `md_${m.planet.toLowerCase()}`, title: m.title, gist: m.gist,
+          opening: m.beats.find((b) => b.k === "opening")?.text ?? "", turning: m.beats.find((b) => b.k === "turning")?.text ?? "",
+          ending: m.beats.find((b) => b.k === "ending")?.text ?? "", now_suggestion: m.ads.find((a) => a.tense === "current")?.suggestion ?? "",
+          ads: m.ads.map(({ id, title, story, tip }) => ({ id, title, story, tip })) })),
+      ];
+      const localized = await Promise.all(blocks.map((b, i) => localizeEditorial(ctx, b,
+        new Set(["title", "gist", "opening", "turning", "ending", "now_suggestion", "story", "tip", "line"]), `editorial_guide_te_${i}`)));
+      if (localized.some((b) => !b)) return { ok: false, error: "editorial_guide_translation" };
+      const guide = assemble(g, r.locale, localized as Out[]);
+      x = { ok: true, guide, flags: guideChecks(guide, r.locale) };
+    } else x = await generateGuide(ctx, g, r.locale);
     per.push({ locale: r.locale, ms: Date.now() - t1, calls: tot.calls, cost: Number(tot.cost.toFixed(5)), ok: x.ok, flags: x.flags.length });
     results.push({ r, guide: x.guide ? { ...x.guide, flags: x.flags.map((f) => `${f.at}:${f.reason}${f.hit ? `(${f.hit})` : ""}`).slice(0, 40) } : null, flags: x.flags });
   }

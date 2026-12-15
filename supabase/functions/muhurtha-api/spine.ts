@@ -39,10 +39,8 @@ export function spineText(s: Spine | null | undefined): string {
   const out = ["", "ONE BRAIN SPINE (shared by every screen of this person; stay consistent with it, never quote its wording, never name a technique):", "CORE PORTRAIT:"];
   for (const p of s.portrait) out.push("- " + p.en);
   out.push(...precisionLines(s.precision));
-  if (s.chapter) {
-    out.push("ACTIVE CHAPTER (" + s.chapter.when_en + "): " + s.chapter.feel_en + ".");
-    if (s.chapter.open_en) out.push("Best window in this chapter: " + s.chapter.open_en + ".");
-    if (s.chapter.heavy_en) out.push("Slow window in this chapter: " + s.chapter.heavy_en + ".");
+  if (s.chapter && !s.precision?.conflict && (s.precision?.exact || (s.precision?.dashaStable === true && s.precision?.bhuktiStable === true))) {
+    out.push("ACTIVE CHAPTER: " + s.chapter.feel_en + ".");
   }
   out.push("Every line you write must fit this portrait and this chapter. Do not repeat a portrait sentence; show it through a fresh everyday situation instead.");
   return out.join("\n");
@@ -57,7 +55,7 @@ export function precisionLines(p: Spine["precision"] | undefined): string[] {
     out.push("- Birth time is NOT exact: never name a rising sign, never give an exact day or month as certain; say 'around' with a season or range.");
     out.push("- Life areas are counted from the Moon (Chandra lagna), not from a rising sign; never call them rising-sign houses.");
   }
-  if ((p.plausibleNaks?.length ?? 1) > 1) out.push("- More than one birth star is possible: never name a single birth star or Moon sign; keep star-based lines general.");
+  if ((p.plausibleNaks?.length ?? 1) > 1) out.push("- More than one birth star is possible: never name a single birth star; keep star-based lines general.");
   if ((p.plausibleSigns?.length ?? 1) > 1) out.push("- More than one Moon sign is possible: no Moon-sign based claims.");
   if (p.dashaStable === false || p.bhuktiStable === false) out.push("- The current life chapter or sub-chapter is not settled for this birth window: describe it as a likely chapter, no dates.");
   if (p.conflict) out.push("- The family-recorded star and the calculated star disagree: do not name either, keep every personal claim general.");

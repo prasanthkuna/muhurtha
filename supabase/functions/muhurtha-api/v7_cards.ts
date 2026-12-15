@@ -409,5 +409,5 @@ export function houseFacts(c: Cards, h: number): string {
 }
 export function houseBasis(c: Cards, h: number): string[] {
   const hc = c.houses[h - 1];
-  return [hc.id, ...hc.occupants.map((p) => `p:${p.toLowerCase()}`), ...hc.aspected_by.map((p) => `a:${p.toLowerCase()}>${h}`)].filter((x) => c.ids.has(x));
+  return [...new Set([hc.id, ...(hc.lord ? [`p:${hc.lord.toLowerCase()}`] : []), ...hc.occupants.map((p) => `p:${p.toLowerCase()}`), ...hc.aspected_by.map((p) => `a:${p.toLowerCase()}>${h}`)])].filter((x) => c.ids.has(x));
 }

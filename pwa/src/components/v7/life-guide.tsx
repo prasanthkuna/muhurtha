@@ -162,6 +162,7 @@ function Planets({ g }: { g: V7Guide4 }) {
         <div data-testid="guide-planet-open">
           <p className="pr-9 font-serif text-[18px] text-ink"><span aria-hidden className="mr-1">{sym(p.planet)}</span>{pn(p.planet)}</p>
           <p className="mt-1 text-[15px] leading-relaxed text-ink">{p.gist || p.one_line}</p>
+          {p.sign && p.house ? <Fact label={g.locale === "te" ? "మీ జాతకంలో స్థానం" : g.locale === "hi" ? "कुंडली में स्थान" : "In your chart"}>{g.locale === "te" ? `${SIGN_TE[p.sign] ?? p.sign} · ${p.house}వ ఇల్లు` : `${p.sign} · ${g.locale === "hi" ? "भाव" : "House"} ${p.house}`}</Fact> : null}
           <Fact label={c("job")}>{p.job}</Fact>
           <Fact label={c("nature")}>{p.nature}</Fact>
           {p.rows.map((r) => <Fact key={r.k} label={ROW_T[g.locale === "te" ? "te" : "en"][r.k] ?? r.k}>{r.v}</Fact>)}

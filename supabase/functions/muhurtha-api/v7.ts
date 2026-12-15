@@ -29,7 +29,22 @@ export const v7Allowed = (profileId: string | null | undefined) => !!profileId &
 
 type Line = { text: string; basis: string[]; why?: string[] };
 export type Flag = { at: string; reason: string; hit?: string };
+export const DECODE_CONTENT_REVISION = "editorial1";
 const TOPIC_IDS = TOPICS.map((t) => t.id);
+const TOPIC_ANGLE = [
+  "personal decisions and responsibility, not symptoms or diagnoses",
+  "own saving habits or family obligations, not shared assets or income promises",
+  "how they speak up or take initiative; siblings only with specific support",
+  "what makes home restful, not work performance or a claim about their mother",
+  "choose one supported focus: courtship, study, creativity or caregiving; no fertility claims",
+  "a workday, routine or response to friction, not status or recognition",
+  "what this person brings to commitments; never infer a partner’s feelings",
+  "shared resources or decisions when plans change, not personal saving or public standing",
+  "how they use advice or learn; no invented mentors or guarantees of luck",
+  "work role or how they contribute; do not recycle a claim about being overlooked",
+  "how they engage in groups; no reuse of the Career story or promise of profit",
+  "choose one of rest, expenses or distance; no generic health tips or predicted travel",
+];
 const words = (t: string) => (t ?? "").trim().split(/\s+/).filter(Boolean).length;
 const sentences = (t: string) => (t ?? "").trim().split(/(?<=[.!?।])\s+/).filter(Boolean);
 const PLANET_EN = /\b(Sun|Moon|Mars|Mercury|Jupiter|Venus|Saturn|Rahu|Ketu|ascendant|nakshatra|lagna|dasha|zodiac|horoscope|planet)s?\b/i;
@@ -193,6 +208,44 @@ export async function call(ctx: Ctx, sys: string, user: string, name: string, sc
   }
   return { out: null };
 }
+/** Translate only prose; code-owned ids, dates, and evidence are never model outputs here. */
+export async function localizeEditorial<T>(ctx: Ctx, original: T, keys: Set<string>, name: string): Promise<T | null> {
+  const result: T = structuredClone(original);
+  const lines: { text: string; set: (text: string) => void }[] = [];
+  const walk = (o: unknown) => {
+    if (!o || typeof o !== "object") return;
+    for (const [k, v] of Object.entries(o)) {
+      if (typeof v === "string" && v.trim() && keys.has(k)) {
+        lines.push({ text: v, set: (value) => { (o as Record<string, unknown>)[k] = value; } });
+      } else if (typeof v === "object") walk(v);
+    }
+  };
+  walk(result);
+  if (!lines.length) return result;
+  const { out } = await call(ctx,
+    "Localize each source line into natural, respectful spoken Telugu. Preserve its exact claim, level of certainty, recommendation and example. Do not add a new interpretation, date, claim or suggestion. Return each index exactly once.",
+    JSON.stringify(lines.map((x, i) => ({ i, text: x.text }))), name,
+    O({ lines: { type: "array", items: O({ i: { type: "integer" }, text: S() }) } }),
+    Math.min(14000, Math.max(1800, lines.length * 130)));
+  const rendered = out?.lines;
+  if (!Array.isArray(rendered) || rendered.length !== lines.length) return null;
+  const seen = new Set();
+  for (const x of rendered) {
+    if (!Number.isInteger(x?.i) || !lines[x.i] || seen.has(x.i) || typeof x.text !== "string" || !x.text.trim() || ALIEN.test(x.text)) return null;
+    seen.add(x.i);
+    lines[x.i].set(x.text);
+  }
+  return result;
+}
+
+export async function editorialEnglish(admin: SupabaseClient, profileId: string, birthId: string) {
+  const { data, error } = await admin.from("readings").select("content")
+    .eq("profile_id", profileId).eq("birth_input_id", birthId).eq("locale", "en").eq("status", "ready")
+    .order("updated_at", { ascending: false }).limit(1).maybeSingle();
+  if (error) throw error;
+  return (data?.content?.v7 ?? null) as (Partial<V7> & { life?: Record<string, unknown> }) | null;
+}
+
 const ALIEN = /(?![\u0C00-\u0C7F])\p{L}/u;
 /** Script guard (te only): a line with letters from another script (Tamil, Latin, Kannada...) is not readable at all,
  * so only those lines get one small "rewrite in Telugu letters" call. Style and readability flags are never re-asked. */
@@ -317,6 +370,7 @@ export type V7 = {
   bond: { headline: Line; needs: Line; click: { label: string; text: string; basis: string[]; why?: string[] }[]; rub: { label: string; text: string; fix: string; basis: string[]; why?: string[] } };
   stats: Record<string, { lines: number; grounded: number; share: number }> & { flags?: string[]; cost_usd?: number };
   spine?: Spine;
+  decode_revision?: string;
 };
 
 // ---------------------------------------------------------------- screen builders
@@ -326,11 +380,11 @@ function decodeUser(c: Cards, sig: ReturnType<typeof signatures>, f: V2Facts, de
   return [
     "TASK: write the Decode story (who they are) as JSON.",
     "- title (2-4 words): a warm, playful nickname for a PERSON, the way a close friend would tag them, from the STRONGEST signature (never from the minor note). It must describe a kind of person, written in the reading's language (only when the reading is Telugu: gender-neutral, usually ending in a person word like మనిషి or మనసు, pattern '<habit> మనిషి'. In English: plain English words such as 'Quiet planner'). Never an object, wall, tree, animal, machine or place metaphor. title.basis = that signature's ids.",
-    "- hook (two short sentences): the essence, a different angle from the title.",
-    `- sides.outer: how they come across; basis must include one of: lagna${ll ? `, p:${ll.toLowerCase()}` : ""}, or a planet in house 1. headline 2-4 words, text two short sentences.`,
+    "- hook: one possible pattern and one ordinary scene, not a compliment or a claim about an event that happened. Do not use the misread contrast here.",
+    `- sides.outer: describe first impression without a status or recognition claim; basis must include one of: lagna${ll ? `, p:${ll.toLowerCase()}` : ""}, or a planet in house 1. headline 2-4 words, text two short sentences.`,
     "- sides.inner: their mind and feelings; basis must include p:moon (or a Moon combination / d9:moon). headline 2-4 words, text two short sentences.",
     "- sides.core: what drives them deep down, from a top signature NOT used by outer/inner. headline 2-4 words, text two short sentences.",
-    "- misread: seen_as (two sentences: 'You come across as…' / Telugu '…లా కనిపిస్తారు') and really (two sentences): the surprising truth, a new angle.",
+    "- misread owns any contrast about recognition or being underestimated. seen_as (two sentences: 'You come across as…' / Telugu '…లా కనిపిస్తారు') and really (two sentences): the surprising truth, a new angle.",
     "- forces: two short sentences for EACH signature planet listed below, in that order: a habit or reaction showing how that force works for them. The life area only says WHERE it shows. Everyday situations are fine, invented events are not. basis must include that planet's p: id.",
     "- gift (two short sentences): a strength not yet said. trap (two short sentences): its shadow, not yet said; fix: two sentences, a doable fix that starts with a verb.",
     "- share (two short sentences): first person ('I …'), a self-aware, witty one-liner about one of their own habits that makes full sense to a stranger reading it alone (no story, no 'and then something comes along'). Postable as-is.",
@@ -343,7 +397,7 @@ function decodeUser(c: Cards, sig: ReturnType<typeof signatures>, f: V2Facts, de
     "FACTS (id: fact):", factsList(c),
     ...(deep.length ? ["", "DEEPER SIGNALS (classical read; rare for other people, so these make the lines unmistakable; never quote their wording or name any technique; turn each into a plain everyday observation):",
       ...deep.map((x) => `- [id: ${x.id}] [${x.kind}] ${x.en}`),
-      "USE THEM: misread (seen_as and really) must be built on a [jaimini] signal when one is given (the gap between how people see them and who they are). gift and trap must use a [jaimini] or [avastha] signal about their core talent. One force line may carry an [avastha] texture. Keep the basis ids from FACTS as usual, and when a line is built on a deeper signal ALSO put its cl: id in that line's basis (max 4 ids in total)."] : []),
+      "USE THEM: misread (seen_as and really) must be built on a [jaimini] signal when one is given (the gap between how people see them and who they are). gift and trap must use a [jaimini] or [avastha] signal about their core talent. One force line may carry an [avastha] texture. Keep the basis ids from FACTS as usual, and when a line is built on a deeper signal ALSO put its cl: id in that line's basis (max 3 ids in total)."] : []),
   ].join("\n");
 }
 const DECODE_SCHEMA = (sig: string[]) => O({
@@ -379,8 +433,8 @@ function decodeFlags(c: Cards, x: Record<string, unknown>, L: ReadingLocale, sig
 function topicsUser(c: Cards, said: string) {
   return [
     "TASK: twelve life topics as JSON, one per topic_id in this order. text: two short, easy sentences on how this person behaves in THAT area, built from that area's own facts (who sits there, where its ruler sits and how strong, who watches it). basis must include at least one of that topic's ids.",
-    ...TOPICS.map((t) => `- ${t.id} (${t.en}) [ids: ${houseBasis(c, t.house).join(", ")}]: ${houseFacts(c, t.house)}`),
-    "VARY THE WORDS: no content word or verb root in more than two of the twelve lines.",
+    ...TOPICS.map((t) => `- ${t.id} (${t.en}) [ids: ${houseBasis(c, t.house).join(", ")}]: ${houseFacts(c, t.house)}. This section alone owns this angle: ${TOPIC_ANGLE[t.house - 1]}.`),
+    "Do not paraphrase the same observation elsewhere. For each category, give one concrete everyday situation framed as a possibility and one distinct implication. If evidence is weak, explain the narrower aspect, never fill space with a generic tip.",
     "", "ALREADY SAID ON DECODE (do not repeat these ideas or words):", said,
   ].join("\n");
 }
@@ -507,7 +561,7 @@ function withWhy<T extends { basis: string[] }>(x: T, c: Cards, L: ReadingLocale
 export type V7Screen = "decode" | "today" | "bond" | "calendar";
 export type V7Row = { id: string; profile_id: string; locale: ReadingLocale; status: string; content: Record<string, unknown> | null; facts: V2Facts | null; updated_at: string };
 /** `row` (test only): an in-memory reading for a synthetic chart; never saved, nothing logged to llm_calls. */
-export async function writeV7(admin: SupabaseClient | null, readingId: string, opts: { dryRun?: boolean; screens?: V7Screen[]; today?: string; row?: V7Row } = {}) {
+export async function writeV7(admin: SupabaseClient | null, readingId: string, opts: { dryRun?: boolean; screens?: V7Screen[]; today?: string; row?: V7Row; pairedEnglish?: boolean } = {}) {
   let r: V7Row | null = opts.row ?? null;
   if (!r) { const { data } = await admin!.from("readings").select("id, profile_id, locale, status, content, facts, updated_at").eq("id", readingId).maybeSingle(); r = data as V7Row | null; }
   if (!r || r.status !== "ready" || !r.content || !r.facts?.chart) return { ok: false, error: "not_ready_or_no_chart" };
@@ -533,6 +587,14 @@ export async function writeV7(admin: SupabaseClient | null, readingId: string, o
     vc = admin && bid ? await chartForReading(admin, bid) : null;
     if (vc) { spine = buildSpine(vc, Date.now()); v.spine = spine; }
   } catch (e) { console.log("[v7] spine skipped", String(e).slice(0, 120)); }
+  let localizeFrom: V7["decode"] | undefined;
+  if (opts.pairedEnglish && admin && L === "te") {
+    const { data, error } = await admin.from("readings").select("birth_input_id").eq("id", readingId).maybeSingle();
+    if (error || !data?.birth_input_id) return { ok: false, error: "editorial_birth_missing" };
+    const en = await editorialEnglish(admin, r.profile_id, data.birth_input_id);
+    if (en?.decode_revision !== DECODE_CONTENT_REVISION || !en.decode) return { ok: false, error: "editorial_english_pending" };
+    localizeFrom = en.decode;
+  }
   const tDec = Date.now();
   if (screens.has("decode")) {
     // V2: classical signal layer + remedy engine from the real chart (pure code, never model-chosen).
@@ -540,16 +602,21 @@ export async function writeV7(admin: SupabaseClient | null, readingId: string, o
     if (vc) { const now = Date.now(); deep = classicalFacts(vc, now).filter((x) => x.hero).slice(0, 8); balance = selectRemedies(vc, now, L === "hi" ? "hi" : L === "te" ? "te" : "en"); }
     for (const x of deep) { c.ids.add(x.id); ctx.ids.push(x.id); }
     (c as unknown as { cl?: Map<string, Fact> }).cl = new Map(deep.map((x) => [x.id, x]));
-    const p1 = await call(ctx, system(L, "Decode (who you are)"), decodeUser(c, sig, f, deep) + spineText(spine), "v7_decode", DECODE_SCHEMA(sigP), 16000);
+    const localized = localizeFrom ? await localizeEditorial(ctx, localizeFrom, new Set(["text", "headline", "seen_as", "really", "fix"]), "editorial_decode_te") : null;
+    if (localizeFrom && !localized) return { ok: false, error: "editorial_decode_translation" };
+    const p1 = localized ? { out: localized as unknown as Record<string, unknown> } : await call(ctx, system(L, "Decode (who you are)"), decodeUser(c, sig, f, deep) + spineText(spine), "v7_decode", DECODE_SCHEMA(sigP), 16000);
     if (!p1.out) return { ok: false, error: "decode_failed", cost_usd: ctx.tot.cost, calls: ctx.tot.calls };
     const d = p1.out as unknown as V7["decode"] & { forces: { planet: Planet; text: string; basis: string[] }[] };
     const said = [d.title.text, d.hook.text, d.sides.outer.text, d.sides.inner.text, d.sides.core.text, d.misread.really, ...d.forces.map((x) => x.text), d.gift.text, d.trap.text].map((t) => `- ${t}`).join("\n");
-    const p2 = await call(ctx, system(L, "Decode life topics"), topicsUser(c, said) + spineText(spine), "v7_topics", TOPICS_SCHEMA, 5000);
+    const p2 = localized ? { out: { topics: localized.topics } } : await call(ctx, system(L, "Decode life topics"), topicsUser(c, said) + spineText(spine), "v7_topics", TOPICS_SCHEMA, 5000);
     if (!p2.out) return { ok: false, error: "topics_failed", cost_usd: ctx.tot.cost, calls: ctx.tot.calls };
+    const blocked = [...decodeFlags(c, p1.out, L, sigP), ...topicsFlags(c, p2.out, L)].filter((f) => ["basis", "missing", "wrong_script"].includes(f.reason));
+    if (blocked.length) return { ok: false, error: "decode_grounding:" + blocked.slice(0, 5).map((f) => f.at + ":" + f.reason).join(","), cost_usd: ctx.tot.cost, calls: ctx.tot.calls };
     const ts = (p2.out.topics as { topic_id: string; text: string; basis: string[] }[]).sort((a, b) => TOPIC_IDS.indexOf(a.topic_id) - TOPIC_IDS.indexOf(b.topic_id));
     // Topics a signature force lives in open first (top 4), then the rest.
     const seat = (p: Planet) => TOPICS.find((t) => t.house === c.planets[p]?.house)?.id ?? "self";
     const top = [...new Set([...sigP.map(seat), ...TOPIC_IDS])].slice(0, 12);
+    v.decode_revision = DECODE_CONTENT_REVISION;
     v.decode = {
       title: withWhy(d.title, c, L), hook: withWhy(d.hook, c, L),
       sides: { outer: withWhy(d.sides.outer, c, L), inner: withWhy(d.sides.inner, c, L), core: withWhy(d.sides.core, c, L) },
