@@ -7,7 +7,7 @@ import { useLocale } from "@/context/locale-context";
 import { cn } from "@/components/ui/cn";
 import type { V7View } from "@/lib/v7";
 import { IconMedallion } from "./icons";
-import { useV7Copy, useV7Label, v7Tile } from "./why";
+import { useV7Label, v7Tile } from "./why";
 import { Dot } from "@/components/celestial/marks";
 import { CalendarPro, DayFactors } from "./screens-pro";
 
@@ -15,7 +15,6 @@ const WEEK = { en: ["M", "T", "W", "T", "F", "S", "S"], te: ["సో", "మం",
 
 export function CalendarV7({ v, today }: { v: V7View; today: string }) {
   const { locale } = useLocale();
-  const c = useV7Copy();
   const label = useV7Label();
   // Earlier editions sampled the two calendars at different times.
   const cal = useMemo(() => {
@@ -42,7 +41,6 @@ export function CalendarV7({ v, today }: { v: V7View; today: string }) {
   const dayLabel = (date: string) => new Date(date + "T12:00:00Z").toLocaleDateString(locale === "te" ? "te-IN" : locale === "hi" ? "hi-IN" : "en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
   const monthName = new Date(`${ym}-01T12:00:00Z`).toLocaleDateString(locale === "te" ? "te-IN" : "en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
   const proDay = (date: string) => v.calendar_pro?.days.find((x) => x.date === date);
-  const used = [...new Set(days.map((d) => d.house))].sort((a, b) => a - b);
   return (
     <>
       <div className="space-y-3" data-testid="v7-calendar">
@@ -84,12 +82,16 @@ export function CalendarV7({ v, today }: { v: V7View; today: string }) {
             </Link>
           </section>
         ) : null}
-        <details className="rounded-2xl border border-line bg-paper px-4 py-2 text-xs text-ink-secondary" data-testid="v7-cal-legend">
-          <summary className="cursor-pointer py-1 font-semibold text-ink-tertiary">{c("legend")}</summary>
-          <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1">
-            {used.map((h) => <span key={h}>{cal.purposes[String(h)]?.label}</span>)}
+        {v.calendar_pro?.days.some(day => day.date.startsWith(ym)) ? (
+          <div className="flex flex-wrap gap-3 text-[13px] text-ink-secondary" data-testid="v7-cal-legend">
+            <span className="inline-flex items-center gap-1"><Dot tone="gold" />
+              {locale === "te" ? "తారాబలం, చంద్రబలం రెండూ ఉన్నాయి" : locale === "hi" ? "तारा और चंद्र बल" : "Both star and Moon favour the day"}
+            </span>
+            <span className="inline-flex items-center gap-1"><Dot tone="hollow" />
+              {locale === "te" ? "ప్రస్తుత అంతర్దశకు సంబంధించిన అంశం" : locale === "hi" ? "वर्तमान अंतर्दशा से संबंध" : "Linked to your current subperiod"}
+            </span>
           </div>
-        </details>
+        ) : null}
         <CalendarPro v={v} month={ym} />
       </div>
     </>

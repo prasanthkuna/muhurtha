@@ -388,8 +388,11 @@ export default function CalendarPage() {
     return (
       <div className="mx-auto max-w-lg">
         <PageHeader eyebrow={v7NavLabel("nav.calendar", locale, userId, t("nav.calendar"))} title={locale === "te" ? "ముహూర్తం ఎంచుకోండి" : locale === "hi" ? "मुहूर्त चुनें" : "Plan a muhurtha"} className="mb-5" />
+        <div className="mb-4 flex items-center justify-between gap-3 text-sm font-semibold text-gold-text">
+          <Link className="rounded-full border border-line bg-paper px-4 py-3" href="/timing?mode=find">{t("cal.findDate")} →</Link>
+          <Link className="py-3 text-right" href="/plans">{t("plans.title")}</Link>
+        </div>
         <CalendarV7 v={v7} today={data?.today ?? todayIst} />
-        <Link href="/timing" className="mt-6 block text-center text-sm font-semibold text-gold-text underline-offset-4 hover:underline">{t("cal.findDate")} →</Link>
       </div>
     );
   }

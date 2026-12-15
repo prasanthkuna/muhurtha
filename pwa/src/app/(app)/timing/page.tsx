@@ -27,7 +27,7 @@ function TimingInner() {
   const params = useSearchParams();
   const initial = normalizePurposeType(params.get("purpose"));
   const [purpose, setPurpose] = useState(initial);
-  const [mode, setMode] = useState<Mode>("check");
+  const [mode, setMode] = useState<Mode>(params.get("mode") === "find" ? "find" : "check");
   const [targetDate, setTargetDate] = useState(() => {
     const date = params.get("date") ?? "";
     if (!/^\d{4}-\d\d-\d\d$/.test(date)) return "";

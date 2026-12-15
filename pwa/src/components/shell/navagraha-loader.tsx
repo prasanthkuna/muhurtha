@@ -172,16 +172,18 @@ export function NavagrahaLoader({ preparing, name }: { preparing: PackPreparing;
   }, [reduced]);
 
   useEffect(() => {
+    let active = true;
     void (async () => {
       if (!pushSupported() || permissionState() === "denied") return;
       let sub = await currentSubscription().catch(() => null);
       // On by default: permission already granted → subscribe without another tap.
-      if (!sub && permissionState() === "granted" && pushWantedByDefault()) {
+      if (active && !sub && permissionState() === "granted" && pushWantedByDefault()) {
         if (await autoEnablePush(locale, profileTimezone || "Asia/Kolkata")) sub = await currentSubscription().catch(() => null);
       }
-      setNotify(sub && permissionState() === "granted" ? "on" : "offer");
+      if (active) setNotify(sub && permissionState() === "granted" ? "on" : "offer");
     })();
-  }, []);
+    return () => { active = false; };
+  }, [locale, profileTimezone]);
 
   const pct = useMemo(() => {
     if (preparing.pct != null) return preparing.pct;
