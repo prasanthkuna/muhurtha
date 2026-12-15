@@ -53,7 +53,11 @@ export function findHits(content: unknown): Hit[] {
       if (!v.trim()) return;
       // Latin-only short strings are codes (ids, planet names); only real English sentences count as leakage.
       if (!/[\u0C00-\u0C7F]/.test(v) && !(LATIN_WORD.test(v) && /\s/.test(v.trim()) && v.length > 15) && !FOREIGN_RX.test(v)) return;
-      const why = badTelugu(v, path[0] === "v7");
+      // The guide deliberately names grahas, houses and periods. Keep its
+      // verified terminology and only flag actual foreign-script leakage.
+      const guide = path.slice(0,3).join(".") === "v7.life.guide";
+      const why = guide ? badTelugu(v).filter(reason => reason === "script" || reason === "latin")
+        : badTelugu(v, path[0] === "v7");
       if (why.length) out.push({ path, text: v, why });
     } else if (Array.isArray(v)) v.forEach((e, i) => walk(e, [...path, String(i)]));
     else if (v && typeof v === "object") for (const [k, e] of Object.entries(v)) walk(e, [...path, k]);

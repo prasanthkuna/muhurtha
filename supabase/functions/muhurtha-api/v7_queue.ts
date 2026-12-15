@@ -29,7 +29,7 @@ export async function runStep(admin: SupabaseClient, readingId: string, step: st
   if (step === "decode") return await writeV7(admin, readingId, { dryRun: false, screens: ["decode"] }) as Res;
   // Jobs queued before MUH-25 may still list the retired steps: skip them.
   if (step === "life" || step.startsWith("sheet:")) return { ok: true, cost_usd: 0 };
-  if (step === "tbc") return await writeV7(admin, readingId, { dryRun: false, screens: ["today", "bond", "calendar"] }) as Res;
+  if (step === "tbc") return await writeV7(admin, readingId, { dryRun: false, queuedProToday: true, screens: ["today", "bond", "calendar"] }) as Res;
   if (step === "guide") return await writeLifeGuide(admin, [readingId], { dryRun: false }) as Res;
   if (step === "pro_today") return await writeScreensPro(admin, [readingId], { dryRun: false, only: "today" }) as Res;
   if (step === "pro_calendar") return await writeScreensPro(admin, [readingId], { dryRun: false, only: "calendar" }) as Res;

@@ -33,6 +33,7 @@ const askThreads = new Map<string, Thread>();
 function AskInner() {
   const params = useSearchParams();
   const seed = params.get("q") ?? "";
+  const chapterId = params.get("chapter");
   const screen = params.get("screen") ?? "ask";
   const { t, locale } = useLocale();
   const { openPaywall } = usePaywall();
@@ -45,6 +46,12 @@ function AskInner() {
   const thread = threads[chartKey] ?? askThreads.get(chartKey) ?? EMPTY_THREAD;
   const { messages, sessionId, sessions } = thread;
   const [input, setInput] = useState(seed);
+  const [paragraph, setParagraph] = useState(0);
+  // A quoted passage is private to the active chart and language.
+  useEffect(() => {
+    setParagraph(0);
+    setInput(seed);
+  }, [chartKey, locale, seed, chapterId]);
   const [busy, setBusy] = useState(false);
   /** Last question that hit a busy model, offered as a one-tap retry. */
   const [retryQ, setRetryQ] = useState<{ q: string; s: number } | null>(null);
@@ -127,7 +134,7 @@ function AskInner() {
   }
 
   const v = v7User(userId) && views.v7?.locale === locale ? views.v7 : null;
-  const selected = edition(v?.book, locale)?.chapters.find(ch => ch.id === params.get("chapter"));
+  const selected = edition(v?.book, locale)?.chapters.find(ch => ch.id === chapterId);
   const currentChapter = selected ?? currentPeriod(v)?.ad ?? views.currentChapter();
   const todayTitle = today?.date ? (v && readingForDate(v, today.date)?.title) || views.todayCard(today.date)?.title?.toString() : "";
   const areaLabel = (a: string | undefined) => (a ? t(`cal.area.${a}`).toLowerCase() : "");
@@ -315,13 +322,22 @@ function AskInner() {
             {selected ? (locale === "te" ? "మీ జాతకం నుంచి" : "From your reading") : t("ask.fromLife")}
           </p>
           <p className="mt-1 text-sm font-medium text-ink">{currentChapter.title}</p>
+          {selected ? (
+            <label className="mt-2 block text-sm text-ink-secondary">
+              {locale === "te" ? "ఏ భాగం గురించి అడగాలనుకుంటున్నారు?" : "Which passage would you like to explore?"}
+              <select className="mt-1 block w-full min-w-0 rounded-xl border border-line bg-paper px-2 py-3 text-base"
+                value={selected.paragraphs[paragraph] ? paragraph : 0} onChange={e => setParagraph(Number(e.target.value))}>
+                {selected.paragraphs.map((p,i) => <option key={i} value={i}>{i+1}. {clipWords(p,64)}</option>)}
+              </select>
+            </label>
+          ) : null}
           <button
             type="button"
             className="mt-2 min-h-9 text-sm font-medium text-gold-text"
             disabled={busy}
             onClick={() => {
               if (!selected) return void send(fill(t("ask.chapterQ"), { title: currentChapter.title }));
-              const quote = clipWords(selected.paragraphs[0], 180);
+              const quote = clipWords(selected.paragraphs[paragraph] ?? selected.paragraphs[0], 180);
               setInput(locale === "te"
                 ? `“${selected.title}” అధ్యాయంలో “${quote}” అని ఉంది. నా జాతకంలో ఏ అంశాల వల్ల ఇలా చెప్పారో ఒక ఉదాహరణతో వివరించగలరా?`
                 : `In “${selected.title}” I read “${quote}”. Which chart factors explain this, and how might it show up in daily life?`);
@@ -406,8 +422,16 @@ function AskInner() {
           void send(input);
         }}
       >
-        <input
+        <textarea
+          rows={input.length > 90 ? 4 : 1}
           id="ask-input"
+          aria-label={t("ask.placeholder")}
+          onKeyDown={event => {
+            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              if (!busy) event.currentTarget.form?.requestSubmit();
+            }
+          }}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder={t("ask.placeholder")}
@@ -417,7 +441,7 @@ function AskInner() {
             // Keep the composer visible above the on-screen keyboard.
             window.setTimeout(() => el.scrollIntoView({ block: "nearest", behavior: "smooth" }), 250);
           }}
-          className="min-h-11 flex-1 rounded-full border border-line bg-paper px-4 text-base outline-none focus:ring-2 focus:ring-gold-text/25"
+          className="min-h-11 min-w-0 flex-1 resize-none rounded-2xl border border-line bg-paper px-4 py-2 text-base outline-none focus:ring-2 focus:ring-gold-text/25"
         />
         <button
           type="submit"

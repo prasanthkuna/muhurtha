@@ -563,7 +563,7 @@ function withWhy<T extends { basis: string[] }>(x: T, c: Cards, L: ReadingLocale
 export type V7Screen = "decode" | "today" | "bond" | "calendar";
 export type V7Row = { id: string; profile_id: string; locale: ReadingLocale; status: string; content: Record<string, unknown> | null; facts: V2Facts | null; updated_at: string };
 /** `row` (test only): an in-memory reading for a synthetic chart; never saved, nothing logged to llm_calls. */
-export async function writeV7(admin: SupabaseClient | null, readingId: string, opts: { dryRun?: boolean; screens?: V7Screen[]; today?: string; row?: V7Row; pairedEnglish?: boolean } = {}) {
+export async function writeV7(admin: SupabaseClient | null, readingId: string, opts: { dryRun?: boolean; screens?: V7Screen[]; today?: string; row?: V7Row; pairedEnglish?: boolean; queuedProToday?: boolean } = {}) {
   let r: V7Row | null = opts.row ?? null;
   if (!r) { const { data } = await admin!.from("readings").select("id, profile_id, locale, status, content, facts, updated_at").eq("id", readingId).maybeSingle(); r = data as V7Row | null; }
   if (!r || r.status !== "ready" || !r.content || !r.facts?.chart) return { ok: false, error: "not_ready_or_no_chart" };
@@ -647,9 +647,10 @@ export async function writeV7(admin: SupabaseClient | null, readingId: string, o
       precision: vc ? { lagna_known: vc.exact, birth_state: vc.resolution?.state ?? null, label: vc.exact ? null : "moon_based" } : null,
     };
   }
-  const prior = v.book?.chapters.map(ch => ch.title).join("\n") || alreadySaid({ decode: v.decode });
+  const prior = v.book?.chapters.map(ch => ch.id === "relationship"
+    ? [ch.title, ...ch.paragraphs].join("\n") : ch.title).join("\n") || alreadySaid({ decode: v.decode });
   timings.decode = Date.now() - tDec;
-  const runToday = async () => { if (screens.has("today") && !(v.book && featureOn("SCREENS_PRO"))) await timed("today", async () => {
+  const runToday = async () => { if (screens.has("today") && !(opts.queuedProToday && v.book && featureOn("SCREENS_PRO"))) await timed("today", async () => {
     const p = await call(ctx, system(L, "Today"), todayUser(c, prior) + spineText(spine), "v7_today", TODAY_SCHEMA, 8000);
     if (p.out) {
       const weeks = (p.out.weeks as Line[]).map((x) => withWhy(x, c, L));

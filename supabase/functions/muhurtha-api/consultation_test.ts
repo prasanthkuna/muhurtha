@@ -4,6 +4,7 @@ import { natalGrahas } from "./grahas.ts";
 import { buildChart, SIGN_EN } from "./vedic_core.ts";
 import { checkChapter, composeBook, cycles, natalEvidence, nativeText, validPlan } from "./consultation.ts";
 import { canonicalSign, moonDays, type Cards } from "./v7_cards.ts";
+import { findHits } from "./v7_repair.ts";
 import { proDays } from "./screens_pro.ts";
 
 const birth = Date.parse("1996-03-10T01:00:00Z");
@@ -66,6 +67,14 @@ Deno.test("an edition in each language has the planned order and no partial chap
     assertEquals(book?.chapters.map(c => c.id), [...order]);
     assertEquals(book?.planets.length, 9);
   }
+});
+
+Deno.test("Telugu guide repair preserves technical names and still detects script mixing", () => {
+  const story = "గురు మహాదశలో శని అంతర్దశ నడుస్తోంది.";
+  const guide = { mds: [{ story }, { story: story + " కాస్త time" }] };
+  const hits = findHits({ v7: { life: { guide } } });
+  assertEquals(hits.length, 1);
+  assertEquals(hits[0].path.join("."), "v7.life.guide.mds.1.story");
 });
 
 Deno.test("English and Sanskrit sign keys produce the same Moon distances in both calendars", () => {

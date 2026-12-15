@@ -93,7 +93,7 @@ function assemble(x: ReturnType<typeof buildScreensPro>, L: ReadingLocale, outs:
     months: ((outs.calendar?.months ?? []) as { key: string; gist: string }[]).map((m) => ({ ...m, best: x.days.filter((d) => d.date.startsWith(m.key) && d.best).map((d) => d.date), best_on: x.days.filter((d) => d.date.startsWith(m.key) && d.best && d.on).map((d) => d.date) })) };
   const b = outs.bond ?? {};
   // Headline, needs, click and rub live once, in the v7 bond blocks; bond_pro carries only the area rows (no duplicate points).
-  const bond_pro = { version: SCREENS_PRO_VERSION, locale: L, at, 
+  const bond_pro = { version: SCREENS_PRO_VERSION, locale: L, at,
     rows: [7, 5, 4].map((h) => { const a = x.areas.find((y) => y.h === h)!; return { h, strength: a.strength, on: a.on, line: ((b.rows ?? []) as { h: number; line: string }[]).find((r) => r.h === h)?.line ?? "", next: a.next.map((w) => ({ start_iso: iso(w.s), end_iso: iso(w.e), outcome: w.outcome, md: w.md, ad: w.ad })) }; }) };
   return { today_pro, calendar_pro, bond_pro };
 }
