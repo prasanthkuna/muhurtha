@@ -16,7 +16,7 @@ jobs:
       run:
         working-directory: pwa
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
@@ -24,6 +24,7 @@ jobs:
           bun-version: 1.3.4
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
+      - run: bun test scripts/reading.test.ts
       - run: bun run build
         env:
           NEXT_TELEMETRY_DISABLED: "1"
@@ -31,7 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - uses: denoland/setup-deno@v2

@@ -209,7 +209,7 @@ function prefillFrom(r: QuickResult | null): Partial<BirthDetailsValues> | undef
 
 function BondInner() {
   const params = useSearchParams();
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const { openPaywall } = usePaywall();
   const { isPro, userId, views } = useAppData();
   const v7 = v7User(userId) ? views?.v7 ?? null : null;

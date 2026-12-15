@@ -500,7 +500,7 @@ export async function writeLifeGuide(admin: SupabaseClient, readingIds: string[]
     const ctx: Ctx = { admin, profileId: r.profile_id, readingId: r.id, L: r.locale, tot, ids: [] };
     let x: Awaited<ReturnType<typeof generateGuide>>;
     if (opts.pairedEnglish && r.locale === "te") {
-      const src = (await editorialEnglish(admin, r.profile_id, r.birth_input_id))?.life?.guide as LifeGuide | undefined;
+      const src = (await editorialEnglish(admin, r.profile_id, r.birth_input_id!))?.life?.guide as LifeGuide | undefined;
       if (src?.content_revision !== GUIDE_CONTENT_REVISION) return { ok: false, error: "editorial_english_guide_pending" };
       // Localize the English prose only, then reassemble the Telugu chart and dates in code.
       const blocks = [
