@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { grahaName } from "@/design-system/graha";
 import { ShareUnit } from "@/components/share/share-unit";
 import { useLocale } from "@/context/locale-context";
 import type { V7Balance, V7Guide4, V7Phase, V7RemedyItem } from "@/lib/v7";
@@ -60,18 +61,23 @@ export function PhaseSwitcher({ g }: { g: V7Guide4 }) {
   const nowMs = Date.now();
   const liveIdx = phases.findIndex((x) => Date.parse(x.start_iso) <= nowMs && nowMs < Date.parse(x.end_iso));
   const keyOf = (i: number): "previous" | "current" | "next" => liveIdx < 0 ? phases[i].key : i < liveIdx ? "previous" : i === liveIdx ? "current" : "next";
-  const view = phases.map((x, i) => ({ ...x, key: keyOf(i), remedies: x.key === keyOf(i) ? x.remedies : [] })).filter((x, i, a) => a.findIndex((y) => y.key === x.key) === i);
+  const view = phases.map((x, i) => ({ ...x, key: keyOf(i), remedies: x.key === keyOf(i) ? x.remedies : [] }))
+    .filter((_,i) => liveIdx >= 0 && Math.abs(i - liveIdx) <= 1);
   const [k, setK] = useState<string>("current");
   if (!view.length) return null;
   const p = view.find((x) => x.key === k) ?? view.find((x) => x.key === "current") ?? view[0];
-  const ad = g.mds.flatMap((m) => m.ads).find((a) => a.id === p.ad_id);
+  const md = g.mds.find(m => m.ads.some(a => a.id === p.ad_id));
+  const ad = md?.ads.find(a => a.id === p.ad_id);
+  const main = grahaName(p.md, locale), sub = grahaName(p.ad, locale);
+  const heading = locale === "te" ? `${main} మహాదశ · ${sub} అంతర్దశ`
+    : locale === "hi" ? `${main} महादशा · ${sub} अंतर्दशा` : `${main} Mahadasha · ${sub} Antardasha`;
   return (
     <section id="now" className="scroll-mt-20 rounded-2xl border border-gold-accent/40 bg-gradient-to-br from-paper via-paper to-gold-wash/40 px-4 py-4" data-testid="life-phases">
       <p className={label}>{c("phases")}</p>
-      <div className="mt-3 grid grid-cols-3 gap-1 rounded-full border border-line bg-canvas p-1" role="tablist">
+      <div className="mt-3 flex gap-1 rounded-full border border-line bg-canvas p-1" role="tablist" aria-label={c("phases")}>
         {view.map((x) => (
           <button key={x.key} type="button" role="tab" aria-selected={x.key === p.key} onClick={() => setK(x.key)} data-testid={"phase-tab-" + x.key}
-            className={"min-h-10 rounded-full text-[14px] font-semibold " + (x.key === p.key ? "bg-gold-button text-paper" : "text-ink-secondary")}>{c(x.key)}</button>
+            className={"min-h-10 flex-1 rounded-full text-[14px] font-semibold " + (x.key === p.key ? "bg-ink text-paper" : "text-ink-secondary")}>{c(x.key)}</button>
         ))}
       </div>
       <ShareUnit source="life" title={ad?.title || c(p.key)} line={ad?.story || ad?.title || ""} planet={p.ad} className="mt-4">
@@ -80,8 +86,11 @@ export function PhaseSwitcher({ g }: { g: V7Guide4 }) {
             <span className="flex -space-x-2"><IconMedallion kind="force" id={p.md} size="sm" className="bg-paper" /><IconMedallion kind="force" id={p.ad} size="md" active /></span>
             <p className="text-[13px] font-semibold text-ink-secondary">{fmt(p.start_iso, locale)} – {fmt(p.end_iso, locale)}</p>
           </div>
-          {ad?.title ? <h2 className="mt-3 font-serif text-[22px] leading-tight text-ink">{ad.title}</h2> : null}
-          {ad?.story ? <p className="mt-2 text-[15px] leading-relaxed text-ink-secondary">{ad.story}</p> : null}
+          <p className="mt-3 text-sm font-semibold text-gold-text">{heading}</p>
+          {ad?.title ? <h2 className="mt-2 font-serif text-[24px] leading-snug text-ink">{ad.title}</h2> : null}
+          {ad?.story ? <p className="mt-3 text-base leading-relaxed text-ink">{ad.story}</p> : null}
+          {p.key === "current" && ad?.suggestion ? <p className="mt-3 border-l-2 border-gold-accent pl-3 text-[15px] leading-relaxed text-ink-secondary">{ad.suggestion}</p> : null}
+          {p.key === "next" && ad?.tip ? <p className="mt-2 text-sm text-ink-secondary">{ad.tip}</p> : null}
         </div>
       </ShareUnit>
       {p.open || p.heavy ? (

@@ -10,7 +10,7 @@ import type { ReadingLocale } from "./reading_v2.ts";
 import { type Chart, TARA, taraOf } from "./vedic_core.ts";
 export { TARA, taraOf };
 import { buildGuide, chartForReading } from "./life_guide.ts";
-import { AVOID, TE_TAIL, voice } from "./plain_voice.ts";
+import { voice } from "./plain_voice.ts";
 import { call, type Ctx } from "./v7.ts";
 import { moonSiderealLongitudeDeg } from "./ephemeris.ts";
 import { starName } from "./engine_copy.ts";
@@ -46,13 +46,9 @@ export function proDays(c: Chart, from: string, n: number, onNow: Set<number>) {
 function sys(L: ReadingLocale) {
   const V = L === "te" ? "te" : L === "hi" ? "hi" : "en";
   return [
-    "You write short screens of a personal-insight app built on the reader's own birth chart, like a sharp, warm friend who knows them well. Output JSON only.",
-    "Code has already read the chart. Each item gives you plain MEANINGS from the chart: connect them into everyday lines. Never add themes that are not given, never invent events, purchases, jobs or people.",
-    "Every text field is exactly two short sentences (six to sixteen words each). Present tense for today and this month. No fear, no guarantees, never assume gender, job or marital status.",
-    "No house numbers, scores, ratings or movie words. Never reuse a verb across items, never start two items with the same word.",
-    `Never use these words: ${AVOID.join(", ")}.`,
-    voice(V),
-    L === "te" ? "STYLE: 'ఈరోజు ఇంటి పనులు మనసుకు దగ్గరగా ఉంటాయి. చిన్న సర్దుబాటు పెద్ద ప్రశాంతత ఇస్తుంది.' tip 'సాయంత్రం పది నిమిషాలు ఇల్లు సర్దండి.'" : "STYLE: 'Home pulls you in today. A small fix there buys a calm evening.' tip 'Clear one shelf before dinner.'",
+    "Write personal Jyotisha guidance in JSON. Ground each observation in the supplied chart meanings and the period. No invented people, events, diagnoses, financial advice or guarantees.",
+    "Use a concrete, conditional example. Vary phrasing and length with the idea. Each item must add a new observation. Avoid scores and house numbers.",
+    V === "te" ? "మీరు అని సంబోధించండి. తెలుగులో సహజంగా, ఆంగ్ల లిపి లేకుండా రాయండి. రోజువారీ జీవితంలో ఎదురయ్యే ఒక సందర్భాన్ని ఉదాహరణగా తీసుకోండి." : V === "hi" ? voice(V) : "Write conversational English in Latin script.",
   ].join("\n");
 }
 
@@ -62,7 +58,7 @@ export function buildScreensPro(c: Chart, nowMs: number) {
   const onNow = new Map(ad.areas.map((x) => [x.h, x.outcome]));
   const bgNow = new Map(md.areas.map((x) => [x.h, x.outcome]));
   const today = new Date(nowMs + 5.5 * 3600_000).toISOString().slice(0, 10);
-  const days = proDays(c, today.slice(0, 8) + "01", 62, new Set(onNow.keys()));
+  const days = proDays(c, today.slice(0, 8) + "01", 120, new Set(onNow.keys()));
   const areas = g.life_areas.map((la) => {
     const h = la.h, st = onNow.get(h) ? `switched on now by the sub-phase, it ${onNow.get(h)}` : bgNow.get(h) ? `in the background of the main phase, it ${bgNow.get(h)}` : "quiet in the current periods";
     return { h, title: la.title, strength: la.strength, promise: la.promise, now: st, on: onNow.get(h) ?? null, next: la.windows.filter((w) => w.e > nowMs && w.s < nowMs + 15 * 365.25 * 86400_000).slice(0, 2).map((w) => ({ s: w.s, e: w.e, outcome: w.outcome, md: w.md, ad: w.ad })) };
@@ -71,16 +67,16 @@ export function buildScreensPro(c: Chart, nowMs: number) {
 }
 
 export function screensRequests(x: ReturnType<typeof buildScreensPro>, L: ReadingLocale, bondShown = "") {
-  const S0 = sys(L), tail = spineText(x.g.spine) + (L === "te" ? `\n\n${TE_TAIL}` : "");
+  const S0 = sys(L), tail = spineText(x.g.spine);
   const months = [...new Set(x.days.map((d) => d.date.slice(0, 7)))];
   const reqs = [
     // Today is split into two halves of six areas: shorter outputs keep the Telugu script steady (prompt structure only, no output filtering)
-    ...[[1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12]].map((hs, k) => ({ name: k ? "today_b" : "today_a", user: `TODAY LIBRARY. The app shows one card on each day, picked by code from the area the Moon passes through that day. For EACH area below write TWO cards (variant 0 and 1, different angles and different tips): title (two to four words in sentence case: capitalize only the first word, like 'Calm days at home', never 'Calm Days At Home'), text (two sentences on how a day in that area feels for THIS person, from its promise and its state now), tip (one sentence).\nCURRENT PERIODS (for context only, never name them): main period ${x.md.planet}, current stretch ${x.ad.planet}.\nAREAS:\n${x.areas.filter((a) => hs.includes(a.h)).map((a) => `- h${a.h} ${a.title}: birth-chart promise ${a.strength}, "${a.promise}"; ${a.now}`).join("\n")}${tail}`,
-      schema: O({ cards: A(O({ h: { type: "integer", enum: hs }, variant: { type: "integer", enum: [0, 1] }, title: S, text: S, tip: S }), 12) }) })),
+    ...[[1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12]].map((hs, k) => ({ name: k ? "today_b" : "today_a", user: `TODAY LIBRARY. The app shows one card on each day, picked by code from the area the Moon passes through that day. For EACH area below write THREE contrasting readings. Variant 0 is what catches their attention, variant 1 is a tradeoff, variant 2 is a small opportunity they could overlook. Give each a short specific title, a compact paragraph connecting an everyday situation to this area and period, and a distinct, practical tip. No dates or claims about actual events.\nCURRENT PERIODS (for context only, never name them): main period ${x.md.planet}, current stretch ${x.ad.planet}.\nAREAS:\n${x.areas.filter((a) => hs.includes(a.h)).map((a) => `- h${a.h} ${a.title}: birth-chart promise ${a.strength}, "${a.promise}"; ${a.now}`).join("\n")}${tail}`,
+      schema: O({ cards: A(O({ h: { type: "integer", enum: hs }, variant: { type: "integer", enum: [0, 1, 2] }, title: S, text: S, tip: S }), 18) }) })),
     { name: "calendar", user: `MONTH GISTS. For each month write gist: two sentences on what the month is good for, from the best days and the areas switched on now (no dates in the text; the app shows the table).\nSWITCHED ON NOW: ${x.areas.filter((a) => a.on).map((a) => `${a.title} (${a.on})`).join("; ")}.\n${months.map((m) => { const ds = x.days.filter((d) => d.date.startsWith(m)); const best = ds.filter((d) => d.best); return `- ${m}: ${best.length} days with both a good star (tara bala) and a good Moon position (chandra bala); best days fall in areas: ${[...new Set(best.map((d) => AREA_EN[d.h - 1]))].slice(0, 4).join(", ")}; ${ds.filter((d) => d.best && d.on).length} of them land in a switched-on area.`; }).join("\n")}${tail}`,
-      schema: O({ months: A(O({ key: { type: "string", enum: months }, gist: S })) }) },
-    { name: "bond", user: `BOND AREAS (this person's own chart only; there is no partner chart, so never describe what the partner is like). The screen already shows these points about how they love, so do not repeat any of them:\n${bondShown || "(none)"}\nTASK: for each area below write rows[].line: two short warm sentences on how this part of their chart shows up in their close relationships today and what lies ahead. Sentence one is a plain picture of the bond (what they bring or what they need), in the voice of a friend, never clinical. Sentence two gives the timing in plain words ('right now', 'from 2030', 'for the next few years'); if there is no period ahead, say what they can lean on now instead of saying nothing is coming. Never say switched on, subdued, quiet, active, window, promise or strength. Use only the years given.\nAREAS:\n${x.areas.filter((a) => [7, 5, 4].includes(a.h)).map((a) => `- h${a.h} ${a.title}: birth-chart promise ${a.strength}, "${a.promise}"; ${a.now}; coming periods: ${a.next.map((w) => `${new Date(w.s).getUTCFullYear()}–${new Date(w.e).getUTCFullYear()} ${w.outcome}`).join(", ") || "none in the next fifteen years"}`).join("\n")}${tail}`,
-      schema: O({ rows: A(O({ h: { type: "integer", enum: [4, 5, 7] }, line: S })) }) },
+      schema: O({ months: A(O({ key: { type: "string", enum: months }, gist: S }), months.length) }) },
+    { name: "bond", user: `BOND AREAS (this person's own chart only; there is no partner chart, so never describe what the partner is like). The screen already shows these points about how they love, so do not repeat any of them:\n${bondShown || "(none)"}\nTASK: Write one rows[].line per area. Show how the supplied period may affect an interaction. Offer words the reader could use in that situation. Let the app give dates. No years, forecasts of events or restatement of the main bond reading.\nAREAS:\n${x.areas.filter((a) => [7, 5, 4].includes(a.h)).map((a) => `- h${a.h} ${a.title}: birth-chart promise ${a.strength}, "${a.promise}"; ${a.now}; coming periods: ${a.next.map((w) => `${new Date(w.s).getUTCFullYear()}–${new Date(w.e).getUTCFullYear()} ${w.outcome}`).join(", ") || "none in the next fifteen years"}`).join("\n")}${tail}`,
+      schema: O({ rows: A(O({ h: { type: "integer", enum: [4, 5, 7] }, line: S }), 3) }) },
   ];
   return reqs.map((q) => ({ ...q, system: S0 }));
 }
@@ -90,14 +86,14 @@ function assemble(x: ReturnType<typeof buildScreensPro>, L: ReadingLocale, outs:
   const at = new Date().toISOString(), lt = L as "en" | "te" | "hi";
   const tc = [...((outs.today_a?.cards ?? []) as unknown[]), ...((outs.today_b?.cards ?? []) as unknown[])] as { h: number; variant: number; title: string; text: string; tip: string }[];
   const today_pro = { version: SCREENS_PRO_VERSION, locale: L, at, md: x.md.planet, ad: x.ad.planet,
-    areas: x.areas.map((a) => ({ h: a.h, strength: a.strength, on: a.on, cards: [0, 1].map((v) => tc.find((k) => k.h === a.h && k.variant === v) ?? null).filter(Boolean) })),
+    areas: x.areas.map((a) => ({ h: a.h, strength: a.strength, on: a.on, cards: [0, 1, 2].map((v) => tc.find((k) => k.h === a.h && k.variant === v) ?? null).filter(Boolean) })),
     tara: Object.fromEntries(Object.entries(TARA_MEANING).map(([k, v]) => [k, v[lt] ?? v.en])) };
   const calendar_pro = { version: SCREENS_PRO_VERSION, locale: L, at,
     days: x.days.map((d) => ({ ...d, star_name: starName(d.star, lt) })),
     months: ((outs.calendar?.months ?? []) as { key: string; gist: string }[]).map((m) => ({ ...m, best: x.days.filter((d) => d.date.startsWith(m.key) && d.best).map((d) => d.date), best_on: x.days.filter((d) => d.date.startsWith(m.key) && d.best && d.on).map((d) => d.date) })) };
   const b = outs.bond ?? {};
   // Headline, needs, click and rub live once, in the v7 bond blocks; bond_pro carries only the area rows (no duplicate points).
-  const bond_pro = { version: SCREENS_PRO_VERSION, locale: L, at, headline: "", needs: "", click: [], rub: null,
+  const bond_pro = { version: SCREENS_PRO_VERSION, locale: L, at, 
     rows: [7, 5, 4].map((h) => { const a = x.areas.find((y) => y.h === h)!; return { h, strength: a.strength, on: a.on, line: ((b.rows ?? []) as { h: number; line: string }[]).find((r) => r.h === h)?.line ?? "", next: a.next.map((w) => ({ start_iso: iso(w.s), end_iso: iso(w.e), outcome: w.outcome, md: w.md, ad: w.ad })) }; }) };
   return { today_pro, calendar_pro, bond_pro };
 }
@@ -121,13 +117,29 @@ export async function writeScreensPro(admin: SupabaseClient, readingIds: string[
     const ob = ((r.content?.v7 as Record<string, unknown> | undefined)?.bond ?? {}) as Record<string, unknown>;
     const shown = (["headline", "needs", "rub"] as const).map((k) => (ob[k] as { text?: string } | undefined)?.text).concat(((ob.click ?? []) as { text?: string }[]).map((z) => z.text)).filter(Boolean).map((t) => `- ${t}`).join("\n");
     await Promise.all(screensRequests(x, r.locale, shown).filter((q) => !opts.only || q.name.startsWith(opts.only)).map(async (q) => { const o = await call(ctx, q.system, q.user, `v7_pro1_${q.name}`, q.schema, 12000, "medium"); if (o.out) outs[q.name] = o.out; }));
-    const ok = (opts.only === "today" ? ["today_a", "today_b"] : opts.only === "bond" ? ["bond"] : opts.only === "calendar" ? ["calendar"] : ["today_a", "today_b", "calendar", "bond"]).every((k) => outs[k]);
+    const expected = opts.only === "today" ? ["today_a", "today_b"] : opts.only ? [opts.only] : ["today_a", "today_b", "calendar", "bond"];
+    const ok = expected.every(k => {
+      if (!outs[k]) return false;
+      if (k.startsWith("today")) {
+        const cards = outs[k].cards as { h: number; variant: number; title: string; text: string; tip: string }[];
+        return cards?.length === 18 && new Set(cards.map(c => [c.h,c.variant].join("/"))).size === 18 &&
+          cards.every(c => c.title.trim() && c.text.trim() && c.tip.trim()) &&
+          new Set(cards.map(c => c.text.trim())).size === 18;
+      }
+      if (k === "calendar") {
+        const months = outs[k].months as { key: string; gist: string }[];
+        const required = new Set(x.days.map(d => d.date.slice(0,7)));
+        return months?.length === required.size && months.every(m => m.gist.trim() && required.delete(m.key));
+      }
+      const rows = outs[k].rows as { h: number; line: string }[];
+      return rows?.length === 3 && rows.every(r => r.line.trim()) && new Set(rows.map(r => r.h)).size === 3;
+    });
     per.push({ locale: r.locale, ms: Date.now() - t1, calls: tot.calls, cost: Number(tot.cost.toFixed(5)), ok });
     const asm = ok ? assemble(x, r.locale, outs) : null;
     results.push({ r, v: asm && opts.only === "today" ? { today_pro: asm.today_pro } as typeof asm : asm && opts.only === "bond" ? { bond_pro: asm.bond_pro } as typeof asm : asm && opts.only === "calendar" ? { calendar_pro: asm.calendar_pro } as typeof asm : asm });
   }
   const summary = { total_ms: Date.now() - t0, per_locale: per, md: x.md.planet, ad: x.ad.planet, on_now: x.areas.filter((a) => a.on).map((a) => a.h) };
-  if (opts.dryRun) return { ok: true, dry_run: true, ...summary, preview: results.map((y) => y.v) };
+  if (opts.dryRun) return { ok: results.every(y => !!y.v), dry_run: true, ...summary, preview: results.map((y) => y.v) };
   const saved: string[] = [];
   for (const y of results) {
     if (!y.v) continue;

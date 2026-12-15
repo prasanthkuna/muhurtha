@@ -256,7 +256,7 @@ function BondInner() {
   if (!status.link) {
     return (
       <div className="space-y-5">
-        {v7?.bond ? <BondV7 v={v7} /> : null}
+        {v7?.bond && v7.locale === locale ? <BondV7 v={v7} /> : null}
         {/* One way in: the quick match (its result has the save button); no duplicate "Add your partner" link. */}
         <StagePicker stage={stage} onChange={setStage} />
         <QuickMatch

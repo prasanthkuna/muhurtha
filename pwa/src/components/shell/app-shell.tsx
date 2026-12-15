@@ -23,16 +23,13 @@ import {
   NavIconToday,
 } from "./nav-icons";
 
-/** Decode (your birth-star profile) is the main tab and the landing screen; Today sits next to it.
- *  Ask moved to the header so five tabs fit at 360px. Find-a-date (/timing) keeps Calendar lit.
- *  This list is fixed: no flag, plan, locale, stored preference or route may drop a tab,
- *  and Decode must always be first (Free and Pro alike). */
+/** Five primary tabs. Relationships stay accessible from the header and the reading. */
 const tabKeys = [
   { href: "/you", key: "nav.decode", primary: true, Icon: NavIconDecode, also: ["/decode"] as string[] },
   { href: "/life", key: "nav.life", Icon: NavIconLife, also: [] as string[] },
-  { href: "/calendar", key: "nav.calendar", Icon: NavIconCalendar, also: ["/timing"] },
-  { href: "/bond", key: "nav.bond", Icon: NavIconBond, also: [] as string[] },
   { href: "/today", key: "nav.today", Icon: NavIconToday, also: [] as string[] },
+  { href: "/calendar", key: "nav.calendar", Icon: NavIconCalendar, also: ["/timing", "/plans"] },
+  { href: "/ask", key: "nav.ask", Icon: NavIconAsk, also: [] as string[] },
 ] as const;
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -98,18 +95,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
         <div className="ml-1.5 flex shrink-0 items-center gap-0.5 min-[400px]:ml-2 min-[400px]:gap-1">
         <Link
-          href="/ask"
-          data-testid="header-ask"
-          aria-label={t("nav.ask")}
+          href="/bond"
+          data-testid="header-bond"
+          aria-label={t("nav.bond")}
           className={cn(
             "flex h-10 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-sm min-[400px]:gap-1.5 min-[400px]:px-3 font-medium transition-colors",
-            pathname === "/ask" || pathname.startsWith("/ask/")
+            pathname === "/bond" || pathname.startsWith("/bond/")
               ? "border-gold-accent/60 bg-gold-wash/40 text-gold-text"
               : "border-line text-ink-secondary hover:border-gold-accent/40 hover:text-gold-text",
           )}
         >
-          <NavIconAsk className="h-5 w-5" active={pathname === "/ask" || pathname.startsWith("/ask/")} />
-          <span className="hidden min-[360px]:inline">{t("nav.ask")}</span>
+          <NavIconBond className="h-5 w-5" active={pathname === "/bond" || pathname.startsWith("/bond/")} />
+          <span className="hidden min-[360px]:inline">{t("nav.bond")}</span>
         </Link>
         <Link
           href="/settings"

@@ -7,6 +7,7 @@
  * MUH-25: the Life map is the guide (life_guide.ts); the old chapter list and sheets are no longer written. Checks run
  * once at the end and are only logged. Telugu: one script guard per call here, one repair pass at the end (v7_repair.ts).
  */
+import { composeBook, type Consultation } from "./consultation.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { costUsd, createResponse, readingModel, type ResponseObject } from "./openai_responses.ts";
 import type { ReadingLocale, V2Facts } from "./reading_v2.ts";
@@ -151,7 +152,7 @@ function factsList(c: Cards): string {
 // ---------------------------------------------------------------- parts
 export type Ctx = { admin: SupabaseClient | null; profileId: string; readingId: string; L: ReadingLocale; tot: { cost: number; calls: number }; ids: string[] };
 // "id"/"src" are code keys: the Telugu script guard must never rewrite them (it turned sub-phase ids into Telugu, so stories went unmatched).
-const NO_CLEAN = new Set(["basis", "topic_id", "planet", "house", "variant", "chapter_id", "id", "src"]);
+const NO_CLEAN = new Set(["basis", "topic_id", "planet", "house", "variant", "chapter_id", "id", "src", "key"]);
 /** Free code-side cleanup: whitespace and stray joiners, a semicolon becomes a sentence break. Never changes words. */
 export function cleanText(t: string, L: ReadingLocale): string {
   let x = String(t ?? "").replace(/[\u200c\u200d]/g, "").replace(/\s+/g, " ").trim();
@@ -349,6 +350,7 @@ const alreadySaid = (v: Partial<V7>) => claimsOf(v).filter((c) => c.screen === "
 // ---------------------------------------------------------------- types
 export type V7 = {
   version: string; locale: ReadingLocale; at: string;
+  book?: Consultation;
   decode: {
     title: Line; hook: Line; sides: Record<"outer" | "inner" | "core", { headline: string; text: string; basis: string[]; why?: string[] }>;
     misread: { seen_as: string; really: string; basis: string[]; why?: string[] };
@@ -490,11 +492,11 @@ function todayFlags(c: Cards, x: Record<string, unknown>, L: ReadingLocale): Fla
 const BOND_IDS = (c: Cards) => [...c.ids].filter((i) => ["h5", "h7", "p:venus", "p:moon", "p:mars", "h4", "h8"].includes(i) || /^a:\w+>(5|7)$/.test(i) || /^c:.*(venus|moon|mars)/.test(i));
 function bondUser(c: Cards, said: string) {
   return [
-    "TASK: the Bond screen for this person, without a partner yet: their love blueprint as JSON, from their own chart only.",
-    "- headline (two short sentences): how they are in a close relationship.",
-    "- needs (two short sentences): what they need from a partner.",
-    "- click: exactly two {label (2-3 words), text (two short sentences)}: where they shine with a partner.",
-    "- rub: {label (2-3 words), text (two short sentences), fix (4-8 words, verb-first phrase)}: where friction usually comes from, and one fix.",
+    "Interpret close relationships using only this person's chart. No assumptions about their relationship status or anyone else's personality.",
+    "- headline: the central tension in how the reader gives and receives affection. Keep it brief.",
+    "- needs: explain one emotional need with a chart reason and a conditional example.",
+    "- click: exactly two distinct examples of how connection can develop, one about communication and one about shared responsibilities. Give each a short label.",
+    "- rub: give a short label and describe a misunderstanding. In fix, write a line the reader could actually say to repair it.",
     `Every item has basis from these ids: ${BOND_IDS(c).join(", ")}.`,
     `FACTS: love area: ${houseFacts(c, 5)} Partnership area: ${houseFacts(c, 7)} Home area: ${houseFacts(c, 4)}`,
     `Planet notes: ${["Venus", "Moon", "Mars"].map((p) => c.planets[p] ? `${p}: house ${c.planets[p].house}${c.planets[p].dignity ? `, ${c.planets[p].dignity}` : ""} (${c.planets[p].hint})` : "").join("; ")}`,
@@ -587,16 +589,27 @@ export async function writeV7(admin: SupabaseClient | null, readingId: string, o
     vc = admin && bid ? await chartForReading(admin, bid) : null;
     if (vc) { spine = buildSpine(vc, Date.now()); v.spine = spine; }
   } catch (e) { console.log("[v7] spine skipped", String(e).slice(0, 120)); }
-  let localizeFrom: V7["decode"] | undefined;
-  if (opts.pairedEnglish && admin && L === "te") {
-    const { data, error } = await admin.from("readings").select("birth_input_id").eq("id", readingId).maybeSingle();
-    if (error || !data?.birth_input_id) return { ok: false, error: "editorial_birth_missing" };
-    const en = await editorialEnglish(admin, r.profile_id, data.birth_input_id);
-    if (en?.decode_revision !== DECODE_CONTENT_REVISION || !en.decode) return { ok: false, error: "editorial_english_pending" };
-    localizeFrom = en.decode;
-  }
   const tDec = Date.now();
-  if (screens.has("decode")) {
+  if (screens.has("decode") && vc?.exact && vc.resolution?.state !== "conflict" &&
+      (L === "en" || L === "te") && (f.age ?? 0) >= 18) {
+    const book = await composeBook(vc, L, async (name, system, payload, schema, limit) =>
+      (await call({ ...ctx, ids: [] }, system, payload, name, schema, limit, "low", { guard: false })).out
+    );
+    if (!book) return { ok: false, error: "consultation_validation", cost_usd: ctx.tot.cost, calls: ctx.tot.calls };
+    v.book = book;
+    v.decode_revision = book.version;
+    delete v.decode;
+  } else if (screens.has("decode")) {
+    if (!vc && v.book) return { ok: false, error: "chart_unavailable" };
+    delete v.book;
+    let localizeFrom: V7["decode"] | undefined;
+    if (opts.pairedEnglish && admin && L === "te") {
+      const { data, error } = await admin.from("readings").select("birth_input_id").eq("id", readingId).maybeSingle();
+      if (error || !data?.birth_input_id) return { ok: false, error: "editorial_birth_missing" };
+      const en = await editorialEnglish(admin, r.profile_id, data.birth_input_id);
+      if (en?.decode_revision !== DECODE_CONTENT_REVISION || !en.decode) return { ok: false, error: "editorial_english_pending" };
+      localizeFrom = en.decode;
+    }
     // V2: classical signal layer + remedy engine from the real chart (pure code, never model-chosen).
     let deep: Fact[] = [], balance: RemedyPlan | undefined;
     if (vc) { const now = Date.now(); deep = classicalFacts(vc, now).filter((x) => x.hero).slice(0, 8); balance = selectRemedies(vc, now, L === "hi" ? "hi" : L === "te" ? "te" : "en"); }
@@ -634,16 +647,21 @@ export async function writeV7(admin: SupabaseClient | null, readingId: string, o
       precision: vc ? { lagna_known: vc.exact, birth_state: vc.resolution?.state ?? null, label: vc.exact ? null : "moon_based" } : null,
     };
   }
+  const prior = v.book?.chapters.map(ch => ch.title).join("\n") || alreadySaid({ decode: v.decode });
   timings.decode = Date.now() - tDec;
-  const runToday = async () => { if (screens.has("today")) await timed("today", async () => {
-    const p = await call(ctx, system(L, "Today"), todayUser(c, alreadySaid({ decode: v.decode })) + spineText(spine), "v7_today", TODAY_SCHEMA, 8000);
+  const runToday = async () => { if (screens.has("today") && !(v.book && featureOn("SCREENS_PRO"))) await timed("today", async () => {
+    const p = await call(ctx, system(L, "Today"), todayUser(c, prior) + spineText(spine), "v7_today", TODAY_SCHEMA, 8000);
     if (p.out) {
       const weeks = (p.out.weeks as Line[]).map((x) => withWhy(x, c, L));
       v.today = { days: (p.out.days as V7["today"]["days"]).sort((a, b) => a.house - b.house || (a.variant ?? 0) - (b.variant ?? 0)).map((x) => withWhy(x, c, L)), period: weeks[0], weeks };
     } else missing.push("today");
   }); };
   const runBond = async () => { if (screens.has("bond")) await timed("bond", async () => {
-    const p = await call(ctx, system(L, "Bond (relationships)"), bondUser(c, alreadySaid({ decode: v.decode })) + spineText(spine), "v7_bond", BOND_SCHEMA, 5000);
+    const bondVoice = [
+      "Return a grounded Jyotisha relationship reading as JSON. Use one to three supplied fact IDs per basis. Connect the symbolism to a recognizable moment. No predictions, diagnoses or stereotypes.",
+      L === "te" ? "సహజమైన తెలుగులో, మీరు అని సంబోధిస్తూ రాయండి. సంభాషణ రోజువారీ మాటల్లా ఉండాలి. తెలుగు లిపినే వాడండి." : L === "hi" ? V7_LANG.hi : "Write natural English in Latin script.",
+    ].join("\n");
+    const p = await call({ ...ctx, ids: BOND_IDS(c) }, bondVoice, bondUser(c, prior) + spineText(spine), "v7_bond", BOND_SCHEMA, 5000);
     if (p.out) {
       const b = p.out as unknown as V7["bond"];
       v.bond = { headline: withWhy(b.headline, c, L), needs: withWhy(b.needs, c, L), click: b.click.map((x) => withWhy(x, c, L)), rub: withWhy(b.rub, c, L) };
@@ -666,16 +684,13 @@ export async function writeV7(admin: SupabaseClient | null, readingId: string, o
   const byReason: Record<string, number> = {};
   for (const x of finalFlags) byReason[x.reason] = (byReason[x.reason] ?? 0) + 1;
   const res = { timings, logged_flags: finalFlags.length, by_reason: byReason, cost_usd: Number(ctx.tot.cost.toFixed(5)), calls: ctx.tot.calls, signatures: sig.map((s) => `${s.planet}:${s.score}`), stats: v.stats };
+  if (missing.length && !opts.dryRun && admin) return { ok: false, error: "missing_" + missing.join("_"), ...res };
   if (opts.dryRun || opts.row || !admin) return { ok: true, ...res, preview: v };
-  let cur = { content: r.content, updated_at: r.updated_at };
-  for (let i = 0; i < 3; i++) {
-    const { data: upd } = await admin.from("readings").update({ content: { ...cur.content, v7: v }, updated_at: new Date().toISOString() }).eq("id", r.id).eq("updated_at", cur.updated_at).eq("status", "ready").select("id");
-    if ((upd ?? []).length) return { ok: true, saved: true, ...res };
-    const { data: fresh } = await admin.from("readings").select("content, updated_at, status").eq("id", r.id).maybeSingle();
-    const fr = fresh as { content: Record<string, unknown>; updated_at: string; status: string } | null;
-    if (!fr || fr.status !== "ready") return { ok: false, error: "not_ready_anymore", ...res };
-    cur = { content: fr.content, updated_at: fr.updated_at };
-  }
+  // A blind retry would replace newer chapters or periods from a different worker.
+  const { data: upd } = await admin.from("readings")
+    .update({ content: { ...r.content, v7: v }, updated_at: new Date().toISOString() })
+    .eq("id", r.id).eq("updated_at", r.updated_at).eq("status", "ready").select("id");
+  if (upd?.length) return { ok: true, saved: true, ...res };
   return { ok: false, error: "concurrent_update", ...res };
 }
 

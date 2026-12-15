@@ -20,6 +20,8 @@ import { fill, nakLabel } from "@/lib/messages-bond";
 import { formatWindowRange } from "@/lib/format-time";
 import { ExplainTerm } from "@/components/explainer/explain-term";
 import { DecodeV6 } from "@/components/decode/decode-v6";
+import { ReadingBook } from "@/components/v7/reading-book";
+import { edition } from "@/lib/consultation";
 import { DecodeV7 } from "@/components/v7/decode-v7";
 import { v7User } from "@/lib/v7";
 import { isGuide4 } from "@/components/v7/life-guide";
@@ -27,8 +29,10 @@ import { isGuide4 } from "@/components/v7/life-guide";
 /** MUH-25: Decode's chapter title is the Life map's current stretch (falls back to the older chapter list). */
 const guideNowTitle = (g: unknown): string | undefined => {
   if (!isGuide4(g)) return undefined;
-  const md = g.mds.find((m) => m.section === "current");
-  return md?.ads.find((a) => a.tense === "current")?.title || md?.title || undefined;
+  const now = Date.now();
+  const live = (x: { start_iso: string; end_iso: string }) => Date.parse(x.start_iso) <= now && now < Date.parse(x.end_iso);
+  const md = g.mds.find(live);
+  return md?.ads.find(live)?.title || md?.title || undefined;
 };
 
 const ADULT_ONLY_DOMAINS = new Set(["career", "money", "business", "relationship"]);
@@ -49,7 +53,9 @@ export default function DecodePage() {
   // Decode v6 (MUH-12): only when the reading carries the new content; older readings keep the tiles below.
   // MUH-16 v7 (owner allowlist only) takes precedence over v6 when the reading carries it.
   const v7 = !isChildStage(activeLifeStage) && v7User(userId) ? views.v7 : null;
-  if (v7?.decode) return <DecodeV7 v={v7} sign={views.natalLuck} chapterTitle={guideNowTitle(v7.life?.guide) ?? v7.life?.chapters?.find((x) => x.chapter_id === v7.life?.current_chapter_id)?.title ?? views.currentChapter()?.title} footer={<AfterReadingInstall userId={userId} />} />;
+  const book = edition(v7?.book, locale);
+  if (book) return <><ReadingBook book={book} /><AfterReadingInstall userId={userId} /></>;
+  if (v7?.decode && v7.locale === locale) return <DecodeV7 v={v7} sign={views.natalLuck} chapterTitle={guideNowTitle(v7.life?.guide) ?? v7.life?.chapters?.find((x) => x.chapter_id === v7.life?.current_chapter_id)?.title ?? views.currentChapter()?.title} footer={<AfterReadingInstall userId={userId} />} />;
   const d6 = isChildStage(activeLifeStage) ? null : views.decode6;
   if (d6) return <DecodeV6 d6={d6} luck={luck} footer={<AfterReadingInstall userId={userId} />} />;
   const birthStar = today?.birthStar ? nakLabel(today.birthStar, locale) : null;

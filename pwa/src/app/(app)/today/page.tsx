@@ -30,7 +30,7 @@ import { calWhyLine, tithiLabel } from "@/lib/cal-text";
 import { fill, nakLabel } from "@/lib/messages-bond";
 import { shortDate } from "@/lib/bond";
 import { VerdictCard } from "@/components/v5/verdict-card";
-import { v7DayFor, v7User } from "@/lib/v7";
+import { readingForDate, v7User } from "@/lib/v7";
 import { TodayV7 } from "@/components/v7/today-v7";
 
 /** How far the day browser goes from today (days). */
@@ -196,7 +196,7 @@ export default function TodayPage() {
   const isToday = offset === 0;
   // MUH-16 v7 (owner allowlist only): the day's purpose and line from his saved, chart-grounded library.
   const v7 = !childChart && v7User(userId) ? views?.v7 ?? null : null;
-  const v7On = Boolean(v7?.today && v7.calendar && v7DayFor(v7, date));
+  const v7On = v7?.locale === locale && !!v7 && !!readingForDate(v7, date);
   const dayLoading = !isToday && other?.key !== otherKey;
   const dayError = !isToday && other?.key === otherKey ? other.error : null;
   const day: TodayPayload | null = isToday ? today : other?.key === otherKey ? other.data : null;
@@ -309,11 +309,6 @@ export default function TodayPage() {
           v={v7}
           date={date}
           isToday={isToday}
-          dateLabel={dateLabel}
-          sign={luck}
-          tone={cal ? t(`verdict.${cal.tone}`) : undefined}
-          best={cal?.best && (!isToday || upcomingWindows([cal.best], date, profileTimezone, nowMs).length) ? cal.best : liveGood[0]}
-          slow={liveCaution[0]}
           onTomorrow={() => go(1)}
         />
       ) : luck?.moonSignLabel || luck?.moonSymbol ? (

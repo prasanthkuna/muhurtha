@@ -42,8 +42,9 @@ export type V7Guide4 = {
 export type V7ProDay = { date: string; star: string; star_name: string; tara: string; tara_good: boolean; from_moon: number; chandra_good: boolean; h: number; on: boolean; best: boolean; low: boolean };
 export type V7TodayPro = { version: string; locale: string; md: string; ad: string; areas: { h: number; strength: string; on: string | null; cards: { h: number; variant: number; title: string; text: string; tip: string }[] }[]; tara: Record<string, string> };
 export type V7CalendarPro = { version: string; locale: string; days: V7ProDay[]; months: { key: string; gist: string; best: string[]; best_on: string[] }[] };
-export type V7BondPro = { version: string; locale: string; headline: string; needs: string; click: { label: string; text: string }[]; rub: { label: string; text: string; fix: string } | null; rows: { h: number; strength: string; on: string | null; line: string; next: { start_iso: string; end_iso: string; outcome: string; md: string; ad: string }[] }[] };
+export type V7BondPro = { version: string; locale: string; rows: { h: number; strength: string; on: string | null; line: string; next: { start_iso: string; end_iso: string; outcome: string; md: string; ad: string }[] }[] };
 export type V7View = {
+  book?: import("./consultation").Consultation;
   version: string;
   locale: "en" | "te" | "hi";
   decode?: {
@@ -79,10 +80,11 @@ export const forceName = (lord: string, locale: string) => {
   return f ? (locale === "te" ? f.te : f.en) : "";
 };
 
-/** Telugu tab names (every user, features.ts V7) (no borrowed English): మీరు / జీవిత పటం / రోజులు / బంధం / ఈరోజు. */
-const NAV_TE: Record<string, string> = { "nav.decode": "మీరు", "nav.life": "జీవిత పటం", "nav.calendar": "రోజులు", "nav.bond": "బంధం", "nav.today": "ఈరోజు" };
+const NAV_TE: Record<string, string> = { "nav.decode": "జాతకం", "nav.life": "దశలు", "nav.calendar": "క్యాలెండర్", "nav.bond": "బంధం", "nav.today": "ఈరోజు", "nav.ask": "అడగండి" };
+const NAV_EN: Record<string, string> = { "nav.decode": "Reading", "nav.life": "Life map", "nav.calendar": "Calendar", "nav.today": "Today", "nav.ask": "Ask" };
 export function v7NavLabel(key: string, locale: string, uid: string | null | undefined, fallback: string): string {
-  return v7User(uid) && locale === "te" && NAV_TE[key] ? NAV_TE[key] : fallback;
+  if (!v7User(uid)) return fallback;
+  return (locale === "te" ? NAV_TE[key] : locale === "en" ? NAV_EN[key] : undefined) ?? fallback;
 }
 
 const addDays = (d: string, n: number) => {
@@ -114,4 +116,30 @@ export function v7LuckyDay(v: V7View, date: string): boolean {
 export function v7MonthYear(iso: string | undefined, locale: string): string {
   if (!iso) return "";
   return new Date(iso).toLocaleDateString(locale === "te" ? "te-IN" : "en-IN", { month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
+}
+
+/** One day, one reading across Today, Ask and Share. Stored cards can arrive out of order. */
+export function readingForDate(v: V7View, date: string) {
+  const days = v.calendar_pro?.days;
+  const day = days?.find(d => d.date === date);
+  if (day && days && v.calendar_pro?.locale === v.locale && v.today_pro?.locale === v.locale) {
+    const cards = v.today_pro.areas.find(a => a.h === day.h)?.cards.filter(c => c?.text && c?.title) ?? [];
+    if (cards.length) {
+      let run = 0;
+      while (run < 3 && days.some(d => d.date === addDays(date, -run - 1) && d.h === day.h)) run++;
+      const ordered = [...cards].sort((a,b) => a.variant - b.variant);
+      return ordered[run % ordered.length];
+    }
+  }
+  const base = v7CardFor(v,date);
+  return base ? { title: base.title, text: base.text, tip: base.do?.[0] } : null;
+}
+
+export function currentPeriod(v?: V7View | null, now = Date.now()) {
+  const guide = v?.life?.guide;
+  if (!guide || !("mds" in guide)) return;
+  const live = (x: { start_iso: string; end_iso: string }) => Date.parse(x.start_iso) <= now && now < Date.parse(x.end_iso);
+  const md = guide.mds.find(live);
+  const ad = md?.ads.find(live);
+  if (md && ad) return { md, ad };
 }

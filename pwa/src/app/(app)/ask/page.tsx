@@ -16,6 +16,8 @@ import { bondPost, shortDate, type CalDay } from "@/lib/bond";
 import { fill } from "@/lib/messages-bond";
 import { askStream } from "@/lib/ask-stream";
 import { TypingDots } from "@/components/ask/typing-dots";
+import { currentPeriod, readingForDate, v7User } from "@/lib/v7";
+import { edition } from "@/lib/consultation";
 import { ExplainButton } from "@/components/explainer/explain-sheet";
 
 type SessionRow = { id: string; title: string; updatedAt: string };
@@ -124,8 +126,10 @@ function AskInner() {
     return <ReadingUnavailable title={t("nav.ask")} />;
   }
 
-  const currentChapter = views.currentChapter();
-  const todayTitle = today?.date ? views.todayCard(today.date)?.title?.toString() : "";
+  const v = v7User(userId) && views.v7?.locale === locale ? views.v7 : null;
+  const selected = edition(v?.book, locale)?.chapters.find(ch => ch.id === params.get("chapter"));
+  const currentChapter = selected ?? currentPeriod(v)?.ad ?? views.currentChapter();
+  const todayTitle = today?.date ? (v && readingForDate(v, today.date)?.title) || views.todayCard(today.date)?.title?.toString() : "";
   const areaLabel = (a: string | undefined) => (a ? t(`cal.area.${a}`).toLowerCase() : "");
   const keyArea = keyDay?.favours.find((a) => a !== "rest");
   const todayArea = today?.calendar?.favours.find((a) => a !== "rest");
@@ -308,15 +312,21 @@ function AskInner() {
       {currentChapter?.title ? (
         <div className="mb-4 rounded-2xl border border-line bg-gold-wash/40 px-4 py-3">
           <p className="text-xs font-semibold uppercase tracking-wide text-gold-text">
-            {t("ask.fromLife")}
+            {selected ? (locale === "te" ? "మీ జాతకం నుంచి" : "From your reading") : t("ask.fromLife")}
           </p>
           <p className="mt-1 text-sm font-medium text-ink">{currentChapter.title}</p>
           <button
             type="button"
             className="mt-2 min-h-9 text-sm font-medium text-gold-text"
-            onClick={() =>
-              void send(fill(t("ask.chapterQ"), { title: currentChapter.title }))
-            }
+            disabled={busy}
+            onClick={() => {
+              if (!selected) return void send(fill(t("ask.chapterQ"), { title: currentChapter.title }));
+              const quote = clipWords(selected.paragraphs[0], 180);
+              setInput(locale === "te"
+                ? `“${selected.title}” అధ్యాయంలో “${quote}” అని ఉంది. నా జాతకంలో ఏ అంశాల వల్ల ఇలా చెప్పారో ఒక ఉదాహరణతో వివరించగలరా?`
+                : `In “${selected.title}” I read “${quote}”. Which chart factors explain this, and how might it show up in daily life?`);
+              document.getElementById("ask-input")?.focus();
+            }}
           >
             {t("ask.askChapter")}
           </button>
@@ -397,6 +407,7 @@ function AskInner() {
         }}
       >
         <input
+          id="ask-input"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder={t("ask.placeholder")}

@@ -3,7 +3,7 @@
 import { Dot, NakshatraMark, PlanetMark } from "@/components/celestial/marks";
 import { cn } from "@/components/ui/cn";
 import { grahaName } from "@/design-system/graha";
-import type { V7ProDay, V7View } from "@/lib/v7";
+import type { V7View } from "@/lib/v7";
 import { useV7Label, v7Tile } from "./why";
 import { ShareUnit } from "@/components/share/share-unit";
 
@@ -25,36 +25,26 @@ const lg = (l: string): Lg => (l === "te" || l === "hi" ? l : "en");
 const fmt = (iso: string, l: Lg, o: Intl.DateTimeFormatOptions) => new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso).toLocaleDateString(l === "te" ? "te-IN" : l === "hi" ? "hi-IN" : "en-IN", { ...o, timeZone: "Asia/Kolkata" });
 const pill = (ok: boolean) => cn("inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold", ok ? "border-emerald-700/30 bg-emerald-50 text-emerald-800" : "border-rose-700/25 bg-rose-50 text-rose-800");
 
-function variantFor(days: V7ProDay[], date: string) {
-  const i = days.findIndex((d) => d.date === date);
-  return i > 0 && days[i - 1].h === days[i].h ? 1 : 0;
-}
-
-export function TodayPro({ v, date }: { v: V7View; date: string }) {
-  const tp = v.today_pro, cp = v.calendar_pro;
-  const label = useV7Label();
-  if (!tp || !cp) return null;
-  const l = lg(tp.locale), t = T[l];
-  const d = cp.days.find((x) => x.date === date);
+export function DayFactors({ v, date }: { v: V7View; date: string }) {
+  const cp = v.calendar_pro;
+  if (!cp || cp.locale !== v.locale) return null;
+  const l = lg(cp.locale), t = T[l];
+  const d = cp.days.find(x => x.date === date);
   if (!d) return null;
-  const a = tp.areas.find((x) => x.h === d.h);
-  const card = a?.cards[variantFor(cp.days, date)] ?? a?.cards[0];
+  const meaning = v.today_pro?.locale === v.locale ? v.today_pro.tara[d.tara] : null;
   return (
-    <ShareUnit source="today" title={card?.title || t.today} line={card?.text || card?.title || ""}>
-    <section className={v7Tile} data-testid="pro-today">
-      <p className={label}>{t.today}</p>
-      {card ? <h2 className="mt-1 font-serif text-[22px] leading-snug text-ink">{card.title}</h2> : null}
-      {card ? <p className="mt-2 text-[15px] leading-relaxed text-ink">{card.text}</p> : null}
-      {card?.tip ? <p className="mt-2 text-[14px] text-ink-secondary"><span className="font-semibold text-gold-text">{t.tip}: </span>{card.tip}</p> : null}
+    <details className="mt-4 border-t border-line pt-2" data-testid="pro-today">
+      <summary className="cursor-pointer py-2 text-sm font-semibold text-gold-text">
+        {l === "te" ? "నక్షత్రం, తారాబలం, చంద్రబలం" : l === "hi" ? "नक्षत्र और चंद्र बल" : "Star and Moon factors"}
+      </summary>
       <table className="mt-3 w-full text-[13px]"><tbody>
         <tr className="border-t border-line/60"><td className="py-1.5 text-ink-tertiary">{t.area}</td><td className="py-1.5 text-right font-semibold text-ink">{AREA[l][d.h - 1]}{d.on ? ` · ${t.on}` : ""}</td></tr>
         <tr className="border-t border-line/60"><td className="py-1.5 text-ink-tertiary">{t.star}</td><td className="py-1.5 text-right font-semibold text-ink"><span className="inline-flex items-center gap-1.5"><NakshatraMark size={14} className="text-gold-text" />{d.star_name}</span></td></tr>
         <tr className="border-t border-line/60"><td className="py-1.5 text-ink-tertiary">{t.tara}</td><td className="py-1.5 text-right"><span className={pill(d.tara_good)}><Dot tone={d.tara_good ? "good" : "weak"} />{taraName(d.tara, l)} · {d.tara_good ? t.good : t.weak}</span></td></tr>
         <tr className="border-t border-line/60"><td className="py-1.5 text-ink-tertiary">{t.chandra}</td><td className="py-1.5 text-right"><span className={pill(d.chandra_good)}><Dot tone={d.chandra_good ? "good" : "weak"} />{d.chandra_good ? t.good : t.weak}</span></td></tr>
       </tbody></table>
-      {tp.tara[d.tara] ? <p className="mt-2 text-[13px] leading-relaxed text-ink-secondary first-letter:uppercase">{tp.tara[d.tara]}</p> : null}
-    </section>
-    </ShareUnit>
+      {meaning ? <p className="text-ink-secondary">{meaning}</p> : null}
+    </details>
   );
 }
 
@@ -86,30 +76,24 @@ export function CalendarPro({ v, month }: { v: V7View; month: string }) {
 }
 
 /** Bond windows more than 15 years out say little for today; keep the near ones. */
-const near = <W extends { start_iso: string }>(ws: W[]) => ws.filter((w) => new Date(w.start_iso).getFullYear() <= new Date().getFullYear() + 15);
+const near = <W extends { start_iso: string; end_iso: string }>(ws: W[]) =>
+  ws.filter(w => Date.parse(w.end_iso) > Date.now() && new Date(w.start_iso).getFullYear() <= new Date().getFullYear() + 15);
 
 export function BondPro({ v }: { v: V7View }) {
   const bp = v.bond_pro;
   const label = useV7Label();
-  if (!bp) return null;
+  if (!bp || bp.locale !== v.locale || !bp.rows?.length) return null;
   const l = lg(bp.locale), t = T[l];
   const sw = (s: string) => (s === "strong" ? t.strong : s === "weak" ? t.weakS : t.mixed);
   return (
-    <ShareUnit source="bond" title={t.bond} line={bp.headline || bp.needs || t.bond}>
-    <section className={v7Tile} data-testid="pro-bond">
-      <p className={label}>{t.bond}</p>
-      {bp.headline ? <h2 className="mt-1 font-serif text-[20px] leading-snug text-ink">{bp.headline}</h2> : null}
-      {bp.needs ? <><p className="mt-3 text-[12px] font-semibold text-gold-text">{t.needs}</p><p className="text-[14px] leading-relaxed text-ink">{bp.needs}</p></> : null}
-      {bp.click.length ? <><p className="mt-3 text-[12px] font-semibold text-gold-text">{t.click}</p>{bp.click.map((k) => <p key={k.label} className="mt-1 text-[14px] leading-relaxed text-ink"><span className="font-semibold">{k.label}: </span>{k.text}</p>)}</> : null}
-      {bp.rub ? <><p className="mt-3 text-[12px] font-semibold text-gold-text">{t.rub}</p><p className="text-[14px] leading-relaxed text-ink"><span className="font-semibold">{bp.rub.label}: </span>{bp.rub.text}</p><p className="mt-1 text-[13px] text-ink-secondary">{t.fix}: {bp.rub.fix}</p></> : null}
-      <p className="mt-4 text-[12px] font-semibold text-gold-text">{t.areas}</p>
+    <details className={v7Tile} data-testid="pro-bond">
+      <summary className={label + " cursor-pointer"}>{t.areas}</summary>
       <table className="mt-1 w-full text-[12px]"><tbody>{bp.rows.map((r) => (
         <tr key={r.h} className="border-t border-line/60 align-top">
           <td className="py-1.5 pr-2 font-semibold text-ink">{AREA[l][r.h - 1]}<br /><span className="inline-flex items-center gap-1.5 font-normal text-ink-tertiary"><Dot tone={r.strength === "strong" ? "good" : r.strength === "weak" ? "weak" : "gold"} />{sw(r.strength)}</span></td>
           <td className="py-1.5 text-ink-secondary">{r.line}<br />{near(r.next).length ? <span className="text-ink-tertiary">{t.next}: {near(r.next).map((w, i) => <span key={i} className="mr-2 inline-block whitespace-nowrap">{fmt(w.start_iso, l, { year: "numeric" })}–{fmt(w.end_iso, l, { year: "numeric" })} <PlanetMark planet={w.ad} className="text-gold-text" /> {grahaName(w.ad, l) || w.ad}, {t[w.outcome] ?? w.outcome}</span>)}</span> : r.next.length ? null : <span className="text-ink-tertiary">{t.next}: {t.none}</span>}</td>
         </tr>
       ))}</tbody></table>
-    </section>
-    </ShareUnit>
+    </details>
   );
 }

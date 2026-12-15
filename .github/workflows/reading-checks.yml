@@ -1,0 +1,41 @@
+name: Reading checks
+on:
+  push:
+    branches: ["codex/consultation-en-te"]
+  pull_request:
+    paths:
+      - "pwa/**"
+      - "supabase/functions/muhurtha-api/**"
+permissions:
+  contents: read
+jobs:
+  reader:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: pwa
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.4
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun run build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+  writer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno test --allow-env consultation_test.ts screens_pro_test.ts editorial_test.ts
+        working-directory: supabase/functions/muhurtha-api

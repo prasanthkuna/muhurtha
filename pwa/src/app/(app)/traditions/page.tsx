@@ -48,10 +48,10 @@ export default function TraditionsPage() {
               <ProseBlock key={i}>
                 <p className="font-medium text-ink">{r.title?.toString() ?? t("traditions.remedy")}</p>
                 <p className="mt-2 text-sm text-ink-secondary">{r.body?.toString() ?? ""}</p>
-                <p className="mt-2 text-xs text-ink-tertiary">{t("traditions.remedyHint")}</p>
               </ProseBlock>
             );
           })}
+          <p className="text-xs text-ink-tertiary">{t("traditions.remedyHint")}</p>
         </section>
       ) : (
         <ProseBlock>

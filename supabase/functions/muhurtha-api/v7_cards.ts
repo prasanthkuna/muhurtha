@@ -14,6 +14,12 @@ import { AREA_SHORT, YOGA } from "./guide_text.ts";
 export const PLANETS = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"] as const;
 export type Planet = typeof PLANETS[number];
 export const SIGNS = ["aries", "taurus", "gemini", "cancer", "leo", "virgo", "libra", "scorpio", "sagittarius", "capricorn", "aquarius", "pisces"];
+const rashiNames = ["mesha", "vrishabha", "mithuna", "karka", "simha", "kanya", "tula", "vrischika", "dhanu", "makara", "kumbha", "meena"];
+export function canonicalSign(value: unknown): string | null {
+  const key = String(value ?? "").trim().toLowerCase();
+  const alias: Record<string, string> = { karkataka: "karka", karkata: "karka", vrishchika: "vrischika", dhanuṣ: "dhanu", dhanus: "dhanu", mina: "meena" };
+  return SIGNS.includes(key) ? key : SIGNS[rashiNames.indexOf(alias[key] ?? key)] ?? null;
+}
 const SIGN_LORD: Record<string, Planet> = {
   aries: "Mars", taurus: "Venus", gemini: "Mercury", cancer: "Moon", leo: "Sun", virgo: "Mercury",
   libra: "Venus", scorpio: "Mars", sagittarius: "Jupiter", capricorn: "Saturn", aquarius: "Saturn", pisces: "Jupiter",
@@ -38,7 +44,7 @@ export function buildCards(f: V2Facts): Cards {
   const evs = (f.chart?.evidence ?? []) as Ev[];
   const n = (f.natal ?? {}) as Record<string, unknown>;
   const lagnaEv = evs.find((e) => e.id === "lagna");
-  const lagna = (lagnaEv?.ref.match(/Lagna (\w+)/i)?.[1] ?? String(f.chart?.ref_sign ?? "")).toLowerCase() || null;
+  const lagna = canonicalSign(lagnaEv?.ref.match(/Lagna (\w+)/i)?.[1]) ?? canonicalSign(f.chart?.ref_sign);
   const exact = f.chart?.ref === "lagna";
   const planets: Record<string, PlanetCard> = {};
   for (const p of PLANETS) {
@@ -48,7 +54,7 @@ export function buildCards(f: V2Facts): Cards {
     const rules = [...e.ref.matchAll(/(1[0-2]|[1-9])(?:st|nd|rd|th)/g)].map((x) => Number(x[1])).slice(1);
     const dig = (m?.[3] ?? "").toLowerCase();
     planets[p] = {
-      id: e.id, planet: p, sign: (m?.[1] ?? "").toLowerCase(), house: Number(m?.[2] ?? 0),
+      id: e.id, planet: p, sign: canonicalSign(m?.[1]) ?? "", house: Number(m?.[2] ?? 0),
       dignity: (["exalted", "own", "friendly", "neutral", "enemy", "debilitated"].includes(dig) ? dig : "") as Dignity,
       rules: /rules/.test(e.ref) ? rules : [], with: [], aspects: [], aspected_by: [], hint: "",
     };
@@ -99,7 +105,7 @@ export function buildCards(f: V2Facts): Cards {
   for (let h = 1; h <= 12; h++) ids.add(`tm:h${h}`);
   const refs: Record<string, string> = Object.fromEntries(evs.map((e) => [e.id, e.ref]));
   return {
-    lagna_sign: lagna, moon_sign: String(n.moon_sign ?? "").toLowerCase() || null, exact, planets, houses, yogas,
+    lagna_sign: lagna, moon_sign: canonicalSign(n.moon_sign) ?? canonicalSign(planets.Moon?.sign), exact, planets, houses, yogas,
     time: { md: md ? cap(md) as Planet : null, ad: ad ? cap(ad) as Planet : null, md_id: md ? `md:${md}` : null, ad_id: ad ? `ad:${ad}` : null, transits },
     ids, refs,
   };
@@ -383,14 +389,14 @@ export const PURPOSE: Record<number, { icon: string; en: string; te: string; hi:
   11: { icon: "🌐", en: "People and gains", te: "పరిచయాలు, లాభం", hi: "लोग और लाभ" },
   12: { icon: "🌙", en: "Rest and let go", te: "విశ్రాంతి", hi: "आराम" },
 };
-/** Moon house (from the rising sign, else from the natal Moon) for each local date at noon IST. */
+/** Moon house (from the rising sign, else from the natal Moon) for each local date at 06:00 IST. */
 export function moonDays(c: Cards, from: string, n: number): { date: string; house: number; from_moon: number }[] {
   const ref = c.lagna_sign ?? c.moon_sign;
   const r = ref ? SIGNS.indexOf(ref) : -1;
-  const mo = c.moon_sign ? SIGNS.indexOf(c.moon_sign) : r;
-  if (r < 0) return [];
+  const mo = c.moon_sign ? SIGNS.indexOf(c.moon_sign) : -1;
+  if (r < 0 || mo < 0) return [];
   const out = [];
-  const d0 = new Date(`${from}T06:30:00Z`);
+  const d0 = new Date(`${from}T00:30:00Z`);
   for (let i = 0; i < n; i++) {
     const d = new Date(d0.getTime() + i * 86_400_000);
     const s = Math.floor(moonSiderealLongitudeDeg(d) / 30);

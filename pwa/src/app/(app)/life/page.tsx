@@ -448,7 +448,7 @@ export default function LifeIndexPage() {
     return <ReadingUnavailable title={t("life.title")} />;
   }
   const arcs = views.lifeArcs();
-  const v7 = v7User(userId) ? views.v7 : null;
+  const v7 = v7User(userId) && views.v7?.locale === locale ? views.v7 : null;
   // MUH-16 Life map guide4 (t180u): shared Vedic engine; older guide versions fall back to the v7 map below.
   const guide = v7?.life?.guide;
   if (isGuide4(guide)) return <LifeGuide g={guide} />;

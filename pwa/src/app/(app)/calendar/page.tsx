@@ -383,8 +383,8 @@ export default function CalendarPage() {
 
   // MUH-16 v7 (owner allowlist only): a purpose calendar from his own chart replaces the colour verdicts.
   const v7 = v7User(userId) ? views?.v7 : null;
-  if (v7?.calendar && v7.today) {
-    const todayIst = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+  const todayIst = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+  if (v7 && v7.locale === locale && v7.calendar?.days.some(d => d.date === (data?.today ?? todayIst))) {
     return (
       <div className="mx-auto max-w-lg">
         <PageHeader eyebrow={v7NavLabel("nav.calendar", locale, userId, t("nav.calendar"))} title={locale === "te" ? "ఏ రోజు దేనికి మంచిది" : "What each day is good for"} className="mb-5" />

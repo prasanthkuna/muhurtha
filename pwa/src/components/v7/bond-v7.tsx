@@ -15,7 +15,6 @@ export function BondV7({ v }: { v: V7View }) {
   return (
     <>
       <section className="space-y-4" data-testid="v7-bond">
-        <BondPro v={v} />
         <ShareUnit source="bond" title={c("bondTitle")} line={b.headline.text}>
         <div className="rounded-3xl border border-gold-accent/35 bg-gradient-to-br from-paper via-paper to-gold-wash/30 px-5 py-5">
           <p className={`${label} pr-9`}>{c("bondTitle")}</p>
@@ -43,6 +42,7 @@ export function BondV7({ v }: { v: V7View }) {
           <p className="mt-1 text-sm text-ink"><span className="font-semibold text-gold-text">{c("fix")}: </span>{b.rub.fix}</p>
         </div>
         </ShareUnit>
+        <BondPro v={v} />
       </section>
     </>
   );

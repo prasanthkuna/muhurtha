@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SIGN_TE, NAK_TE } from "@/lib/consultation";
 import { ChevronRight } from "@/components/celestial/muh-icon";
 import { PageHeader } from "@/components/editorial/page-header";
 import { cn } from "@/components/ui/cn";
@@ -16,12 +17,12 @@ import { useV7Label, v7Tile } from "./why";
 type L = "en" | "te" | "hi";
 const COPY: Record<"en" | "te", Record<string, string>> = {
   en: {
-    eyebrow: "Your life map", title: "Your life, stretch by stretch", how: "How to read this",
+    eyebrow: "Your life map", title: "Your planetary periods", how: "How to read this",
     howText: "Your life moves in long periods of several years. Each period has a main mood. Inside it, shorter stretches of a few months to a few years add their own flavour. Tap any card to open it.",
     chart: "Rising sign: {l} · Moon sign: {m} · Birth star: {s}", ak: "Planet closest to your heart: {p}",
     timeline: "Your long periods", now: "Now", nowCard: "Where you are now", left: "about {n} months left in this stretch",
     planets: "Your planets", planetsHint: "Tap a planet to see what it does for you", job: "What it does for you", nature: "How it treats you",
-    yogas: "Your special strengths", career: "Your work style", md: "period", ad: "stretch", slices: "The next few weeks and months",
+    yogas: "Chart combinations", career: "Your work style", md: "Mahadasha", ad: "Antardasha", slices: "The next few weeks and months",
     early: "Early years", earlyHint: "Ages {a} · tap to open", past: "Past", future: "Ahead", ages: "Ages {a}",
     opening: "Start", turning: "Turning point", ending: "End", subs: "Shorter stretches", along: "How it fits this period",
     sky: "Big moment", tip: "Try this", suggest: "One thing to do now", support: "Goes well", mixed: "Mixed", cost: "Takes effort", weak: "",
@@ -34,7 +35,7 @@ const COPY: Record<"en" | "te", Record<string, string>> = {
     chart: "ఉదయ రాశి: {l} · చంద్ర రాశి: {m} · జన్మ నక్షత్రం: {s}", ak: "మనసుకు దగ్గరి గ్రహం: {p}",
     timeline: "మీ పెద్ద కాలాలు", now: "ఇప్పుడు", nowCard: "మీరు ఇప్పుడు ఇక్కడ ఉన్నారు", left: "ఈ భాగంలో ఇంకా సుమారు {n} నెలలు",
     planets: "మీ గ్రహాలు", planetsHint: "మీకు ఏం చేస్తుందో చూడటానికి గ్రహాన్ని నొక్కండి", job: "మీకు ఇది ఏం చేస్తుంది", nature: "మీతో ఇది ఎలా ఉంటుంది",
-    yogas: "మీ ప్రత్యేక బలాలు", career: "మీ పని తీరు", md: "కాలం", ad: "భాగం", slices: "రాబోయే కొన్ని వారాలు, నెలలు",
+    yogas: "గ్రహ యోగాలు", career: "మీ పని తీరు", md: "మహాదశ", ad: "అంతర్దశ", slices: "రాబోయే కొన్ని వారాలు, నెలలు",
     early: "చిన్ననాటి సంవత్సరాలు", earlyHint: "వయసు {a} · తెరవడానికి నొక్కండి", past: "గతం", future: "ముందు", ages: "వయసు {a}",
     opening: "మొదలు", turning: "మలుపు", ending: "ముగింపు", subs: "చిన్న భాగాలు", along: "ఈ కాలంతో ఎలా కలుస్తుంది",
     sky: "పెద్ద సందర్భం", tip: "ఇలా చేయండి", suggest: "ఇప్పుడు చేయాల్సిన ఒక పని", support: "కలిసొస్తుంది", mixed: "మిశ్రమం", cost: "కష్టం అడుగుతుంది", weak: "",
@@ -42,8 +43,7 @@ const COPY: Record<"en" | "te", Record<string, string>> = {
     "s.strong": "బలంగా ఉంది", "s.mixed": "మిశ్రమం", "s.weak": "జాగ్రత్త కావాలి", "o.comes easily": "బాగా కలిసొస్తుంది", "o.mixed": "మిశ్రమం", "o.needs work": "జాగ్రత్త కావాలి", switches: "ఇప్పుడు నడుస్తున్నవి",
   },
 };
-const SIGN_TE: Record<string, string> = { Aries: "మేషం", Taurus: "వృషభం", Gemini: "మిథునం", Cancer: "కర్కాటకం", Leo: "సింహం", Virgo: "కన్య", Libra: "తుల", Scorpio: "వృశ్చికం", Sagittarius: "ధనుస్సు", Capricorn: "మకరం", Aquarius: "కుంభం", Pisces: "మీనం" };
-const NAK_TE: Record<string, string> = { Ashwini: "అశ్విని", Bharani: "భరణి", Krittika: "కృత్తిక", Rohini: "రోహిణి", Mrigashira: "మృగశిర", Ardra: "ఆరుద్ర", Punarvasu: "పునర్వసు", Pushya: "పుష్యమి", Ashlesha: "ఆశ్లేష", Magha: "మఖ", "Purva Phalguni": "పుబ్బ", "Uttara Phalguni": "ఉత్తర", Hasta: "హస్త", Chitra: "చిత్త", Swati: "స్వాతి", Vishakha: "విశాఖ", Anuradha: "అనూరాధ", Jyeshtha: "జ్యేష్ఠ", Mula: "మూల", "Purva Ashadha": "పూర్వాషాఢ", "Uttara Ashadha": "ఉత్తరాషాఢ", Shravana: "శ్రవణం", Dhanishta: "ధనిష్ఠ", Shatabhisha: "శతభిషం", "Purva Bhadrapada": "పూర్వాభాద్ర", "Uttara Bhadrapada": "ఉత్తరాభాద్ర", Revati: "రేవతి" };
+
 const ROW_T: Record<"en" | "te", Record<string, string>> = {
   en: { Comfort: "How at ease it is", Notes: "Worth knowing", "Soul planet": "Closest to your heart" },
   te: { Comfort: "ఎంత హాయిగా ఉంది", Notes: "తెలుసుకోవాల్సింది", "Soul planet": "మనసుకు దగ్గరగా" },
@@ -127,7 +127,7 @@ function Timeline({ g }: { g: V7Guide4 }) {
         <div className="flex h-9 overflow-hidden rounded-xl border border-line/70">
           {t.map((x) => (
             <div key={x.start_iso} title={pn(x.planet)} style={{ width: `${((Date.parse(x.end_iso) - Date.parse(x.start_iso)) / span) * 100}%` }}
-              className={cn("flex items-center justify-center border-r border-paper/70 text-[13px] font-semibold text-paper", BAR_CLS[x.tone], x.current ? "ring-2 ring-inset ring-ink/60" : "")}>
+              className={cn("flex items-center justify-center border-r border-paper/70 text-[13px] font-semibold text-paper", BAR_CLS[x.tone], liveTense(x) === "current" ? "ring-2 ring-inset ring-ink/60" : "")}>
               <span aria-hidden>{sym(x.planet)}</span>
             </div>
           ))}
@@ -184,8 +184,8 @@ function Yogas({ g }: { g: V7Guide4 }) {
         {g.yogas.map((y) => (
           <li key={y.key} className="rounded-xl border border-line/70 px-3 py-2">
             <p className="text-[14px] font-semibold text-ink"><span aria-hidden className="mr-1">{y.planets.map(sym).join(" ")}</span>{y.name}</p>
-            <p className="mt-0.5 text-[13px] leading-relaxed text-ink-secondary">{y.gloss}</p>
-            {y.weak ? <p className="mt-0.5 text-[13px] leading-relaxed text-ink-secondary">{y.weak}</p> : null}
+            <p className="mt-1 text-[14px] leading-relaxed text-ink-secondary">{y.cond || y.gloss}</p>
+            {y.weak && !/half strength|సగం బలం/i.test(y.weak) ? <p className="mt-1 text-[14px] leading-relaxed text-ink-secondary">{y.weak}</p> : null}
           </li>
         ))}
       </ul>
@@ -267,11 +267,12 @@ function LifeAreas({ g }: { g: V7Guide4 }) {
   );
 }
 
-function AdRow({ a, g, md }: { a: V7GAd; g: V7Guide4; md: string }) {
+function AdRow({ a, g }: { a: V7GAd; g: V7Guide4 }) {
   const { c, pn, mon } = useG(g);
   const { locale } = useLocale();
   const cur = liveTense(a) === "current";
   const [open, setOpen] = useState(cur);
+  const shownAbove = cur && g.phases?.some(p => p.ad_id === a.id && liveTense(p) === "current");
   return (
     <li id={cur ? "current-chapter" : undefined} className={cn("rounded-2xl border", cur ? "border-gold-accent bg-gold-wash/25" : "border-line bg-paper", liveTense(a) === "past" ? "opacity-90" : "")} data-testid={`guide-ad-${a.id}`}>
       {cur && a.tense !== "current" ? <p className="px-3 pt-2 text-[11px] text-ink-tertiary" data-testid="guide-stale">{STALE[(locale === "te" || locale === "hi" ? locale : "en") as keyof typeof STALE]}</p> : null}
@@ -294,15 +295,15 @@ function AdRow({ a, g, md }: { a: V7GAd; g: V7Guide4; md: string }) {
       {open ? (
         <ShareUnit source="life" title={a.title || pn(a.planet)} line={a.story ?? ""} planet={a.planet} className="border-t border-line/70">
         <div className="space-y-1 px-4 pb-4 pt-2">
-          {a.story ? <p className="pt-1 pr-9 text-[15px] leading-relaxed text-ink">{a.story}</p> : null}
-          {cur && a.suggestion ? (
+          {shownAbove ? <a href="#now" className="reading-link">{c("nowCard")} ↑</a>
+            : a.story ? <p className="pt-1 pr-9 text-[15px] leading-relaxed text-ink">{a.story}</p> : null}
+          {cur && !shownAbove && a.suggestion ? (
             <div className="mt-2 rounded-xl border border-gold-accent/40 bg-paper px-3 py-2">
               <p className="text-[12px] font-semibold text-gold-text">{c("suggest")}</p>
               <p className="text-[14px] font-medium leading-relaxed text-ink">{a.suggestion}</p>
             </div>
           ) : null}
           {liveTense(a) === "future" && a.tip ? <Fact label={c("tip")}>{a.tip}</Fact> : null}
-          <Fact label={c("along", { p: pn(md) })}>{a.along}</Fact>
           <Sky xs={a.sky} c={c} />
           {cur && a.slices.length ? (
             <div className="pt-2">
@@ -365,7 +366,7 @@ function MdCard({ m, g }: { m: V7GMd; g: V7Guide4 }) {
             ))}
           </ol>
           <p className="pb-2 pt-3 text-[12px] font-semibold text-gold-text">{c("subs")}</p>
-          <ol className="space-y-2">{m.ads.map((a) => <AdRow key={a.id} a={a} g={g} md={m.planet} />)}</ol>
+          <ol className="space-y-2">{m.ads.map((a) => <AdRow key={a.id} a={a} g={g} />)}</ol>
         </div>
         </ShareUnit>
       ) : null}
@@ -377,14 +378,15 @@ export function LifeGuide({ g }: { g: V7Guide4 }) {
   const { c, pn, mon } = useG(g);
   const label = useV7Label();
   const [early, setEarly] = useState(false);
-  const hasPhases = !!g.phases?.length;
-  const [full, setFull] = useState(!hasPhases);
+  const hasPhases = !!g.phases?.some(p => liveTense(p) === "current");
+  const [expanded, setFull] = useState(false);
+  const full = expanded || !hasPhases;
   const fullLabel = g.locale === "te" ? "పూర్తి కాలక్రమం" : g.locale === "hi" ? "पूरी समयरेखा" : "Your full timeline";
   const curMd = g.mds.find((m) => liveTense(m) === "current");
   const curAd = curMd?.ads.find((a) => liveTense(a) === "current");
-  const earlyMds = g.mds.filter((m) => m.section === "early");
-  const pastMds = g.mds.filter((m) => m.section === "recent");
-  const futMds = g.mds.filter((m) => m.section === "next" || m.section === "later");
+  const earlyMds = g.mds.filter(m => m.section === "early" && liveTense(m) === "past");
+  const pastMds = g.mds.filter(m => m.section !== "early" && liveTense(m) === "past");
+  const futMds = g.mds.filter(m => liveTense(m) === "future");
   return (
     <div className={cn("space-y-5", g.locale === "te" ? "[&_p]:leading-[1.75] [&_li]:leading-[1.7] [&_span]:leading-[1.65]" : "")} lang={g.locale === "te" ? "te" : undefined} data-testid="life-loaded" data-life-version={g.version}>
       <PageHeader eyebrow={c("eyebrow")} title={c("title")} className="mb-0" />
@@ -406,7 +408,6 @@ export function LifeGuide({ g }: { g: V7Guide4 }) {
             </div>
           </div>
           {curAd.title ? <h2 className="mt-3 pr-8 font-serif text-[24px] leading-tight text-ink">{curAd.title}</h2> : null}
-          <p className="mt-2 text-[15px] leading-relaxed text-ink-secondary">{curAd.story}</p>
           <div className="mt-4">
             <div className="h-1.5 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-gold-accent" style={{ width: `${progress(curAd.start_iso, curAd.end_iso, nowIso())}%` }} /></div>
             <p className="mt-1.5 text-[12px] font-semibold text-ink-secondary">{mon(curAd.start_iso)} – {mon(curAd.end_iso)} · {c("left", { n: monthsLeft(curAd.end_iso, nowIso()) })}</p>
@@ -414,9 +415,13 @@ export function LifeGuide({ g }: { g: V7Guide4 }) {
         </a>
         </ShareUnit>
       ) : null}
-      <Planets g={g} />
-      <Yogas g={g} />
       <LifeAreas g={g} />
+      <details className="group">
+        <summary className="cursor-pointer py-3 font-semibold text-gold-text">
+          {g.locale === "te" ? "గ్రహస్థితులు, యోగాలు" : g.locale === "hi" ? "ग्रह और योग" : "Planets and chart combinations"}
+        </summary>
+        <div className="space-y-3"><Planets g={g} /><Yogas g={g} /></div>
+      </details>
       {hasPhases ? (
         <button type="button" onClick={() => setFull(!full)} aria-expanded={full} className="flex w-full items-center justify-between rounded-2xl border border-line bg-paper px-4 py-3 text-left" data-testid="guide-full-toggle">
           <span className="font-serif text-[18px] text-ink">{fullLabel}</span>

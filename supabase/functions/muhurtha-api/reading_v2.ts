@@ -629,7 +629,7 @@ function cleanDayCopy<T extends V2DayCopy>(d: T, allowedWindows: Set<string> | n
   };
 }
 
-const POLISH_SKIP = new Set(["date", "weekday", "window_id", "area_id", "period_key", "topic"]);
+const POLISH_SKIP = new Set(["v7", "date", "weekday", "window_id", "area_id", "period_key", "topic"]);
 
 export function sanitizeContent(c: V2Content, facts: V2Facts): V2Content {
   return polishDeep(sanitizeRaw(c, facts), facts.locale, POLISH_SKIP);
@@ -1275,7 +1275,11 @@ export function scriptGuard(c: V2Content, facts: V2Facts): V2Content {
     : v && typeof v === "object" ? Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, deep(x)]))
     : v;
   if (!hasAlien(JSON.stringify(c), L)) return c;
-  const out = deep(c) as V2Content;
+  // V7 validates scripts per prose field. A recursive string scrub here would
+  // also translate or erase structural keys and evidence IDs.
+  const { v7, ...base } = c;
+  const out = deep(base) as V2Content;
+  if (v7) out.v7 = v7;
   const chF = new Map(facts.chapters.map((f) => [f.chapter_id, f]));
   const dayF = new Map(facts.days.map((d) => [d.date, d]));
   const summary = new Set(facts.chapters.filter((f) => f.kind === "summary").map((f) => f.chapter_id));

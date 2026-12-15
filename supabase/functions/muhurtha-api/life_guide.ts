@@ -14,8 +14,8 @@ import type { ReadingLocale } from "./reading_v2.ts";
 import { type BioRow, natalChartFor } from "./engine.ts";
 import { call, editorialEnglish, localizeEditorial, type Ctx, type Flag } from "./v7.ts";
 import { featureOn } from "./features.ts";
-import { alongLine, AREA_SHORT, type Bi, bestHeavyLine, comfortText, doubleMean, EV_TEXT, gradeText, jobLine, KARAKA, natureText, notesText, PLANET_TE, PROMISE, SOUL, workLine, YOGA, YOGA_WEAK } from "./guide_text.ts";
-import { AVOID as AVOID_WORDS, EXAMPLES, LANG, PLAIN, TE_TAIL as TAIL } from "./plain_voice.ts";
+import { alongLine, AREA_SHORT, type Bi, bestHeavyLine, comfortText, doubleMean, EV_TEXT, gradeText, jobLine, KARAKA, natureText, notesText, PLANET_TE, PROMISE, SOUL, workLine, YOGA } from "./guide_text.ts";
+import { AVOID as AVOID_WORDS, LANG, TE_TAIL as TAIL } from "./plain_voice.ts";
 import { heroFacts, stretchRead } from "./classical.ts";
 import { buildSpine, spineText } from "./spine.ts";
 import { stretchRemedies } from "./remedy_engine.ts";
@@ -129,7 +129,36 @@ export function buildGuide(c: Chart, nowMs: number) {
   const tense = (s: number, e: number) => e <= nowMs ? "past" : s > nowMs ? "future" : "current";
   // planets section
   const planets = DASHA_ORDER.slice().sort((a, b) => ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"].indexOf(a) - ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"].indexOf(b)).map((p) => planetSheet(c, p));
-  const yogas = c.yogas.filter((y) => YOGA[y.key.split(":")[0]]).map((y) => { const t = YOGA[y.key.split(":")[0]]; return { key: y.key, name: y.name, planets: y.planets, title: t.title, gloss: t.gloss, weak: y.weak ? YOGA_WEAK : null }; });
+  const yogas = c.yogas.filter(y => YOGA[y.key.split(":")[0]]).map(y => {
+    const kind = y.key.split(":")[0];
+    const names: Record<string, string> = {
+      gajakesari: "గజకేసరి యోగం", budha_aditya: "బుధాదిత్య యోగం", chandra_mangala: "చంద్రమంగళ యోగం",
+      mahapurusha: ({ Saturn: "శశ", Jupiter: "హంస", Mercury: "భద్ర", Venus: "మాలవ్య", Mars: "రుచక" } as Record<string,string>)[y.planets[0]] + " యోగం",
+      yogakaraka: "యోగకారక గ్రహం", raja: "రాజయోగం", dhana: "ధనయోగం", vipareeta: "విపరీత రాజయోగం",
+      parivartana: "పరివర్తన యోగం", neecha_bhanga: "నీచభంగం", kemadruma: "కేమద్రుమ యోగం",
+    };
+    const te: Record<string, string> = {
+      gajakesari: c.planets.Jupiter.sign === c.moonSign ? "చంద్రుడు, గురుడు ఒకే రాశిలో ఉన్నారు." : "చంద్రుని నుంచి గురుడు కేంద్ర స్థానంలో ఉన్నాడు.",
+      budha_aditya: "సూర్యుడు, బుధుడు ఒకే రాశిలో ఉన్నారు. వారి మధ్య దూరం కూడా పరిశీలించాలి.",
+      chandra_mangala: "చంద్రుడు, కుజుడు ఒకే రాశిలో ఉన్నారు లేదా ఒకరినొకరు చూస్తున్నారు.",
+      mahapurusha: "లగ్నం నుంచి కేంద్ర స్థానంలో ఈ గ్రహం స్వరాశిలో లేదా ఉచ్చ రాశిలో ఉంది.",
+      yogakaraka: "ఈ గ్రహానికి ఒక కేంద్ర స్థానంపైనా, ఒక త్రికోణ స్థానంపైనా ఆధిపత్యం ఉంది.",
+      raja: "కేంద్ర, త్రికోణ స్థానాల అధిపతుల మధ్య సంబంధం ఉంది.",
+      dhana: "ఆదాయం, పొదుపుతో సంబంధం ఉన్న భావాల అధిపతుల మధ్య సంబంధం ఉంది.",
+      parivartana: "ఈ రెండు గ్రహాలు ఒకదాని రాశిలో మరొకటి ఉన్నాయి.",
+      neecha_bhanga: "నీచస్థితి ప్రభావాన్ని తగ్గించే నియమం వర్తిస్తుంది. గ్రహం ఉన్న రాశి మారదు.",
+      vipareeta: "దుఃస్థానాధిపతి మరో దుఃస్థానంలో ఉన్నాడు.",
+      kemadruma: "చంద్రునికి ఇరువైపులా ఉన్న రాశుల్లో సహాయక గ్రహాలు లేవు.",
+    };
+    const strict = y.key === "gajakesari" && y.weak.includes("unfriendly");
+    return { key: y.key, name: y.name, planets: y.planets, title: { en: y.name, te: names[kind] },
+      cond: { en: y.cond, te: te[kind] },
+      weak: !y.weak ? null : strict
+        ? { en: "Jupiter occupies an unfriendly sign. The broader rule applies, but the stricter definition excludes this combination.",
+            te: "గురుడు శత్రురాశిలో ఉన్నందున సాధారణ నియమం సరిపోతుంది. కఠినమైన నిర్వచనం ప్రకారం ఈ యోగం ఏర్పడదు." }
+        : { en: "Interpret with care given the following condition — " + y.weak + ".",
+            te: "గ్రహస్థితిలో పరిమితులు ఉన్నాయి. యోగం ఏర్పడినంత మాత్రాన పూర్తి ఫలితం వస్తుందని చెప్పలేం." } };
+  });
   // events per card
   // Audit P0 #43: Moon-sign-based sky events and double-transit windows only when the Moon sign is settled.
   const moonSure = c.exact || (c.resolution?.plausibleSigns.length ?? 1) === 1;
@@ -262,24 +291,13 @@ export const AVOID = AVOID_WORDS;
 export const TE_RULES = LANG.te;
 export const TE_TAIL = TAIL;
 function sys(L: ReadingLocale) {
-  const V = L === "te" ? "te" : "en";
   return [
-    "You write the Life map screen of a personal-insight app built on the reader's own birth chart, like a sharp, warm friend who knows them well. Output JSON only, matching the schema.",
-    "HOW THIS WORKS: code has already read the chart. Each card gives you its AREAS, each with a plain MEANING, how it goes in that period (comes easily, mixed, needs work) and sometimes a TIMING note. Your only job is to turn those into natural lines about everyday life. Never add themes that are not in the card's areas.",
-    "RULES:",
-    "1. Grounded: every story is built from its own areas' meanings, and `src` lists the area ids you used. Never write a line that would fit anyone.",
-    "2. Real life, no inventions: what THIS person does or feels day to day. Never invent an event, purchase, job, person, illness, move, marriage or trip.",
-    "3. Every text field is exactly two full sentences, six to sixteen words each. Dates belong to the app. Never write dates or month/year ranges in narrative text.",
-    "4. Tense: past = describe the themes of the period without asserting any event, behaviour or feeling happened. current = possible focus, with a distinct action only in now_suggestion. future = describe possibilities, never promise outcomes.",
-    "5. Each line adds a new idea about this person. Never repeat a point, and never start two lines with the same word. Neighbouring stories paint different everyday pictures.",
-    `6. Never use these words: ${AVOID_WORDS.join(", ")}.`,
-    "7. Titles: two to four plain words in sentence case, for example 'Home comes first', 'Money finds its rhythm'. No planet names in titles.",
-    "8. Age-appropriate: under five = home, care, play and family warmth only. Five to fourteen = home, learning, friends and play. No career, money or romance before eighteen.",
-    "9. Kind and practical. No fear, no guarantees, never assume gender, job or marital status. No digits except the years given.",
-    "10. Sound like a person: if a sentence would sound odd read aloud to a friend, rewrite it. Never list area names, never string three nouns together. Turn each meaning into one concrete everyday picture.",
-    LANG[V],
-    PLAIN[V],
-    EXAMPLES[V],
+    "Write the Vimshottari portion of a private Jyotisha consultation. Return JSON matching the schema.",
+    "Use only the supplied factors. Explain how the subperiod modifies the main period in recognizable daily life. Name the lords naturally when useful. Explain their relevance.",
+    "Dates belong to the app. No calendar years or ranges in prose. Each story should add a new angle. Let sentence length vary. Titles should be short and specific.",
+    "Describe possibilities. Never claim past events happened, promise an outcome, or assume gender, occupation, wealth or relationship status. No medical, legal, fertility or investment predictions.",
+    "Under five, discuss home and care. At five to fourteen discuss home, friends, school and play. Never discuss careers, money or romance before eighteen.",
+    L === "te" ? "పాఠకుడిని ‘మీరు’ అని సంబోధించండి. సహజమైన తెలుగులో రాయండి. మహాదశలోని అంతర్దశ వల్ల ఏ విషయం ఎలా మారవచ్చో ఒక ఉదాహరణతో వివరించండి. సంకేత పదాలు తప్ప మిగతా వాక్యాలన్నీ తెలుగు లిపిలో ఉండాలి." : L === "hi" ? "Write in natural Hindi in Devanagari." : "Use idiomatic English and Latin script.",
   ].join("\n");
 }
 const Sx = { type: "string" };
@@ -306,9 +324,13 @@ export function handoffFacts(g: Guide) {
 export function buildRequests(g: Guide, L: ReadingLocale) {
   const reqs: { name: string; system: string; user: string; schema: Record<string, unknown> }[] = [];
   const S = sys(L);
+  const lord = (planet: keyof Chart["planets"]) => {
+    const p = g.c.planets[planet];
+    return g.exact ? { planet, rules: p.rules, house: p.house, sign: SIGN_EN[p.sign], dignity: p.dignity } : { planet };
+  };
   reqs.push({
     name: "planets", system: S,
-    user: `${head(g)}\n\nTASK: for each planet write gist (keep the planet field exactly as given, in English, e.g. \"Sun\"): two plain, friendly sentences on how this planet shows up in this person's everyday life, built from its two most telling facts. Write about the person ('You…'), not about abstract nouns; each sentence has a clear subject and verb and names at most one life area; never a comma list like 'earnings, friendships, personal initiative'. Present tense, no advice, no planet names or chart words in the gist. Example of the voice: 'You speak up when something feels unfair. At work that honesty earns you respect over time.'\n\nPLANETS:\n${g.planets.map((p) => JSON.stringify({ planet: p.p, about: p.one_line.en, job: p.job.en, for_you: p.nature.en, strength: p.rows.map((r) => r.v.en).join(" "), chart: p.facts })).join("\n")}`,
+    user: `${head(g)}\n\nTASK: for each planet write gist (keep the planet field exactly as given, in English, e.g. \"Sun\"): explain how two chart facts combine to shape one recognizable habit. Show a tradeoff, without predictions or advice.\n\nPLANETS:\n${g.planets.map((p) => JSON.stringify({ planet: p.p, about: p.one_line.en, job: p.job.en, for_you: p.nature.en, strength: p.rows.map((r) => r.v.en).join(" "), chart: p.facts })).join("\n")}`,
     schema: O({ planets: A(O({ planet: { type: "string", enum: g.planets.map((p) => p.p) }, gist: Sx })) }),
   });
   const HOW: Record<Tone, string> = { support: "easier stretch", mixed: "mixed stretch", cost: "harder stretch" };
@@ -336,7 +358,7 @@ export function buildRequests(g: Guide, L: ReadingLocale) {
     const distinct = m.areas.filter((x) => !common.includes(x.id)).map((x) => frame(x, mEnd).title);
     reqs.push({
       name: `md_${m.planet.toLowerCase()}`, system: S,
-      user: `${head(g)}\n\nMAIN PERIOD: ${m.when}, ages ${m.ages}, ${m.stage}, tense ${m.tense}, overall a ${HOW[m.tone as Tone]}.\nWHAT THIS MAIN PHASE SWITCHES ON (strongest first):\n${m.areas.map((x) => areaLine(frame(x, mEnd))).join("\n")}\nDISTINCT ANGLE: lead the title and gist with what is special to this phase${distinct.length ? ` (${distinct.join(", ")})` : ""}. These themes recur across the whole life, so mention each at most once in this answer and never as an opening: ${commonTitles.join(", ")}.\nOPENING FACT (${m.opening.when}): ${m.opening.fact}\nTURNING FACT: ${m.turning?.fact ?? "none; return an empty string"}\nENDING FACT (${m.ending.when}): ${m.ending.fact}\n\nQUESTIONS (answer each one separately):\n- title: a short plain name for this main period, from its first area.\n- gist: what is this main period mainly about in their life? Two sentences from the areas above.\n- opening, turning, ending: what the start, the turning point and the close feel like, each anchored on its fact (past looks back, current is present, future says plainly what comes).\n- For EVERY sub-phase below, in order: title; story = sentence one says what this stretch is about in daily life from its LEAD area's meaning and how it goes; sentence two adds one other area or its timing note; neighbouring stories must not open with the same theme, and no phrase of four or more words may appear twice anywhere in this answer (for example never write 'Teachers and classmates noticed' in two stories); tip = future only (one sentence), else empty string; src = the area ids you used. DEEPER (classical read, never quote its words or name it): let 'deeper' set the felt texture of the story, how the stretch feels from inside. Do not repeat date chips or name any month or year. In the next phase, the first sentence explains the handoff from the current sub-phase, based on HANDOFF facts. Start with what changes, not with a later window. Current advice must add an action, not repeat either story sentence.${cur ? "\n- now_suggestion: one gentle suggestion sentence for the current sub-phase, from its areas." : "\n- now_suggestion: empty string."}\n\nHANDOFF (include only in the next sub-phase story): ${JSON.stringify(handoffFacts(g))}\n\nSUB-PHASES:\n${m.ads.map((a) => JSON.stringify({ id: a.id, when: a.when, age: a.age, stage: a.stage, tense: a.tense, how: HOW[a.tone], lead: leadOf(a.areas), areas: a.areas.map((x) => frame(x, ageNum(a.age))).map((x) => ({ id: x.id, title: x.title, outcome: x.outcome, meaning: x.meaning, timing: x.timing })), key: a.key, deeper: a.cl.hint_en, open_window: Boolean(a.cl.open), heavy_window: Boolean(a.cl.heavy) })).join("\n")}`,
+      user: `${head(g)}\n\nMAIN PERIOD: ${m.when}, ages ${m.ages}, ${m.stage}, tense ${m.tense}, overall a ${HOW[m.tone as Tone]}.\nWHAT THIS MAIN PHASE SWITCHES ON (strongest first):\n${m.areas.map((x) => areaLine(frame(x, mEnd))).join("\n")}\nDISTINCT ANGLE: lead the title and gist with what is special to this phase${distinct.length ? ` (${distinct.join(", ")})` : ""}. These themes recur across the whole life, so mention each at most once in this answer and never as an opening: ${commonTitles.join(", ")}.\nOPENING FACT (${m.opening.when}): ${m.opening.fact}\nTURNING FACT: ${m.turning?.fact ?? "none; return an empty string"}\nENDING FACT (${m.ending.when}): ${m.ending.fact}\n\nQUESTIONS (answer each one separately):\n- title: a short plain name for this main period, from its first area.\n- gist: explain how the major period lord sets a theme, with a practical example. Main lord and verified placement: ${JSON.stringify(lord(m.planet))}.\n- opening, turning and ending: one observation each based only on its specific fact. Leave missing turning points empty.\n- For EVERY sub-phase return id, title, story, tip and src in order. Develop the lead area through an interaction between the two lords, using the supplied areas, deeper context and timing. In the current story give a fuller explanation of an everyday tension. Contrast it with what came before. Use HANDOFF only for the immediate next phase. No repeated advice. tip = one possible action for a future period, otherwise empty. src = only the area ids used.${cur ? "\n- now_suggestion: one gentle suggestion sentence for the current sub-phase, from its areas." : "\n- now_suggestion: empty string."}\n\nHANDOFF (include only in the next sub-phase story): ${JSON.stringify(handoffFacts(g))}\n\nSUB-PHASES:\n${m.ads.map((a) => JSON.stringify({ id: a.id, lord: lord(a.planet), when: a.when, age: a.age, stage: a.stage, tense: a.tense, how: HOW[a.tone], lead: leadOf(a.areas), areas: a.areas.map((x) => frame(x, ageNum(a.age))).map((x) => ({ id: x.id, title: x.title, outcome: x.outcome, meaning: x.meaning, timing: x.timing })), key: a.key, deeper: a.cl.hint_en, open_window: Boolean(a.cl.open), heavy_window: Boolean(a.cl.heavy) })).join("\n")}`,
       schema: O({ title: Sx, gist: Sx, opening: Sx, turning: Sx, ending: Sx, now_suggestion: Sx, ads: A(O({ id: Sx, title: Sx, story: Sx, tip: Sx, src: A({ type: "string", enum: HIDS }) })) }),
     });
   }
@@ -349,7 +371,6 @@ export function buildRequests(g: Guide, L: ReadingLocale) {
     });
   }
   // Telugu: restate the script rule at the end of every request (the model drifted into Tamil/Malayalam letters mid-answer)
-  if (L === "te") for (const r of reqs) r.user += `\n\n${TE_TAIL}`;
   return reqs;
 }
 // ---------------------------------------------------------------- assemble
@@ -385,7 +406,7 @@ export function assemble(g: Guide, L: ReadingLocale, outs: Out[]) {
     moon_sign: (g.c.resolution?.plausibleSigns.length ?? 1) > 1 ? null : g.moon_sign, star: (g.c.resolution?.plausibleNaks.length ?? 1) > 1 ? null : g.star,
     pada: g.c.exact || (g.c.resolution?.plausiblePadas.length ?? 1) === 1 ? g.pada : null, atmakaraka: g.c.exact ? g.atmakaraka : null,
     planets: g.planets.map((p) => ({ planet: p.p, sign: g.c.exact ? SIGN_EN[g.c.planets[p.p].sign] : null, house: g.c.exact ? g.c.planets[p.p].house : null, one_line: T(p.one_line), job: T(p.job), nature: T(p.nature), rows: p.rows.map((r) => ({ k: r.k, v: T(r.v) })), gist: pl.get(p.p) ?? "", func: p.func })),
-    yogas: g.yogas.map((y) => ({ key: y.key, planets: y.planets, name: T(y.title), gloss: T(y.gloss), cond: "", weak: T(y.weak) })),
+    yogas: g.yogas.map((y) => ({ key: y.key, planets: y.planets, name: T(y.title), gloss: "", cond: T(y.cond), weak: T(y.weak) })),
     d10: g.d10 ? T(g.d10) : null,
     phases: g.phases.map((p) => ({ key: p.key, ad_id: p.ad_id, md: p.md, ad: p.ad, start_iso: iso(p.s), end_iso: iso(p.e), geo: p.cl.geo,
       open: p.cl.open ? { start_iso: p.cl.open.start_iso, end_iso: p.cl.open.end_iso, label: L === "te" ? p.cl.open.te : p.cl.open.en } : null,
@@ -426,11 +447,7 @@ export async function chartForReading(admin: SupabaseClient, birthInputId: strin
   setGuideZone((bi as BioRow).birth_timezone ?? "Asia/Kolkata");
   return c;
 }
-/** Light checks on the finished guide (logged, never rewritten): wrong script, semicolons, chart words in prose. */
-const GUIDE_JARGON: Record<"en" | "te", RegExp> = {
-  en: /\b(Mahadasha|Antardasha|Pratyantar|Lagna|nakshatra|navamsa|D9|D10|kendra|trikona|drishti|Yogakaraka|Atmakaraka|Ashtakavarga|Sade Sati|Ashtama|sub-phase|main phase|lord of)\b/i,
-  te: /(మహాదశ|అంతర్దశ|ప్రత్యంతర|లగ్నం|నవాంశ|దశాంశ|కేంద్ర|త్రికోణ|యోగకారక|ఆత్మకారక|అష్టకవర్గ|అష్టమ శని|అర్ధాష్టమ|ఏలినాటి|అధిపతి|విభాగం|గోచారం)/,
-};
+/** Script and formatting checks for saved prose. */
 export function guideChecks(guide: LifeGuide, L: ReadingLocale): Flag[] {
   const out: Flag[] = [];
   const V = L === "te" ? "te" : "en";
@@ -439,7 +456,6 @@ export function guideChecks(guide: LifeGuide, L: ReadingLocale): Flag[] {
       if (/(_iso|^k$|\.k$|planets\.\d+|(^|\.)(md|ad|at)|planet|id|tone|tense|section|locale|version|outcome|strength|ages|lagna|moon_sign|star|atmakaraka|best|heavy|key|when|birth_state|geo|category|kind|dates_exact)$/.test(at)) return;
       if (!v.trim()) return;
       if (v.includes(";")) out.push({ at, reason: "semicolon" });
-      const j = v.match(GUIDE_JARGON[V]); if (j) out.push({ at, reason: "jargon", hit: j[0] });
       if (V === "te" && /(?![\u0C00-\u0C7F])\p{L}/u.test(v)) out.push({ at, reason: "wrong_script" });
     } else if (Array.isArray(v)) v.forEach((x, i) => walk(x, `${at}.${i}`));
     else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) walk(x, at ? `${at}.${k}` : k);
