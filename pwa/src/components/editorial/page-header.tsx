@@ -12,15 +12,15 @@ export function PageHeader({
   className?: string;
 }) {
   return (
-    <header className={cn("mb-8 space-y-2", className)}>
+    <header className={cn("mb-4 space-y-1.5", className)}>
       {eyebrow ? (
         <p className="text-xs font-medium uppercase tracking-[0.12em] text-gold-text">
           {eyebrow}
         </p>
       ) : null}
-      <h1 className="font-serif text-[1.75rem] leading-tight text-ink">{title}</h1>
+      <h1 className="font-serif text-[1.625rem] leading-tight text-ink">{title}</h1>
       {subtitle ? (
-        <p className="text-base leading-relaxed text-ink-secondary">{subtitle}</p>
+        <p className="text-[15px] leading-relaxed text-ink-secondary">{subtitle}</p>
       ) : null}
     </header>
   );

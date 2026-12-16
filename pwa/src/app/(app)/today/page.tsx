@@ -109,7 +109,7 @@ function DayNav({
           <button
             type="button"
             onClick={onToday}
-            className="mt-0.5 inline-flex min-h-8 items-center rounded-full border border-gold-accent/40 bg-gold-wash px-3 text-xs font-semibold text-gold-text"
+            className="mt-0.5 inline-flex min-h-10 items-center rounded-full border border-gold-accent/40 bg-gold-wash px-3 text-xs font-semibold text-gold-text"
             data-testid="today-back-to-today"
           >
             {relative ? `${relative} · ` : ""}
@@ -295,7 +295,7 @@ export default function TodayPage() {
   };
 
   return (
-    <div className="space-y-6" data-testid="today-loaded" data-date={date}>
+    <div className="space-y-4" data-testid="today-loaded" data-date={date}>
       <DayNav
         offset={offset}
         dateLabel={dateLabel}

@@ -32,12 +32,12 @@ export function PurposeRemind({ month, purpose, watched }: { month: string; purp
   };
   return (
     <div className="space-y-2" data-testid="calp-remind">
-      <p className="text-center text-[11px] leading-relaxed text-ink-tertiary" data-testid="calp-shortlist-note">{c.note}</p>
+      <p className="text-center text-xs leading-relaxed text-ink-tertiary" data-testid="calp-shortlist-note">{c.note}</p>
       <button type="button" onClick={() => void toggle()} aria-pressed={on} aria-busy={busy}
         className="mx-auto block min-h-10 rounded-full border border-line px-4 text-[13px] font-semibold text-ink-secondary">
         {on ? c.off : c.on}
       </button>
-      {err ? <p role="alert" className="text-center text-[12px] font-semibold text-rose-700" data-testid="calp-remind-error">{c.err}</p> : null}
+      {err ? <p role="alert" className="text-center text-xs font-semibold text-rose-700" data-testid="calp-remind-error">{c.err}</p> : null}
     </div>
   );
 }

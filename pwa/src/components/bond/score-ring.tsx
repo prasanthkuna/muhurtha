@@ -73,7 +73,7 @@ export function ScoreRing({ total, band, size = 184, names }: { total: number; b
           <span className="font-serif text-[3.2rem] leading-none tabular-nums text-ink" data-testid="score-total">
             {Number.isInteger(shown) ? shown : shown.toFixed(1)}
           </span>
-          <span className="mt-1 text-[11px] font-medium uppercase tracking-[0.14em] text-ink-tertiary">{t("bond.score.of")}</span>
+          <span className="mt-1 text-xs font-medium uppercase tracking-[0.14em] text-ink-tertiary">{t("bond.score.of")}</span>
         </div>
       </div>
       {names ? (

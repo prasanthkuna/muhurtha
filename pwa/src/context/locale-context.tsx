@@ -39,6 +39,9 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     if (saved) setLocaleState(normalizeLocale(saved));
   }, []);
 
+  // The document language drives font choice, line breaking and :lang() rules.
+  useIsomorphicLayoutEffect(() => { document.documentElement.lang = locale; }, [locale]);
+
   useEffect(() => {
     // A locale saved on this device is good enough to start loading immediately;
     // the profile value is reconciled in the background instead of blocking every load

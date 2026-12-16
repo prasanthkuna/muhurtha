@@ -77,6 +77,20 @@ body {
   }
 }
 
+/* Small controls keep their look but get a 44px invisible hit area. :where() keeps specificity 0 so utilities like `absolute` still win. */
+@media (pointer: coarse) {
+  :where(main button, main [role="tab"], main [role="radio"], main a[class*="rounded-full"]) { position: relative; }
+  :where(main button, main [role="tab"], main [role="radio"], main a[class*="rounded-full"])::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+}
+
 .font-serif {
   font-family: var(--font-fraunces), var(--font-telugu), Georgia, serif;
 }
@@ -174,21 +188,21 @@ body {
   .ngl-bar { transition: none !important; }
 }
 
-/* Long-form readings share the app's ink, paper and type scale. */
+/* Long-form readings share the app's ink, paper and type scale: body 15px, secondary 13-14px, titles 20-26px. */
 .reading-book, .reading-day { color: var(--ink); overflow-wrap: anywhere; }
-.reading-book > header, .reading-day {
-  padding: 1.3rem;
-  border-radius: 1.35rem;
+.reading-day {
+  padding: 1rem;
+  border-radius: 1rem;
   border: 1px solid var(--line);
   background: radial-gradient(ellipse at top right, var(--gold-wash), transparent 80%), var(--paper);
 }
 .reading-kicker, .reading-index, .reading-link, .reading-book label, .reading-book footer a {
   color: var(--gold-text);
   font-weight: 600;
-  font-size: .9rem;
+  font-size: .8125rem;
 }
 .reading-kicker:lang(en) { letter-spacing: .1em; text-transform: uppercase; font-size: .75rem; }
-.reading-signature { margin-top: .45rem; line-height: 1.7; font-size: .96rem; }
+.reading-signature { margin-top: .25rem; line-height: 1.5; font-size: .875rem; }
 .reading-book nav, .reading-book footer {
   display: flex;
   align-items: center;
@@ -196,48 +210,47 @@ body {
   gap: 1rem;
   background: var(--canvas);
   border-bottom: 1px solid var(--line);
-  padding: .6rem .15rem;
+  padding: .4rem .15rem;
 }
 .reading-book nav { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 15; }
 .reading-book nav select {
   min-width: 0;
-  max-width: 70%;
+  max-width: 100%;
   font: inherit;
-  font-size: 1rem;
+  font-size: 1rem; /* 16px keeps iOS from zooming on focus */
   color: var(--ink);
   background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: .8rem;
+  border-radius: .75rem;
   padding-inline: .65rem;
-  min-height: 2.8rem;
+  min-height: 2.75rem;
 }
-.reading-chapter, .reading-book #houses { scroll-margin-top: calc(6rem + env(safe-area-inset-top)); }
-.reading-chapter { padding: 1.65rem .25rem .75rem; }
+.reading-chapter, .reading-book #houses { scroll-margin-top: calc(4.5rem + env(safe-area-inset-top)); }
+.reading-chapter { padding: 1rem .25rem .25rem; }
 .reading-chapter :is(h1, h2), .reading-day h1 {
   font-family: var(--font-fraunces), var(--font-telugu), Georgia, serif;
   font-weight: 520;
-  font-size: clamp(1.55rem, 6vw, 2rem);
-  line-height: 1.22;
+  font-size: 1.375rem;
+  line-height: 1.25;
   text-wrap: balance;
 }
-.reading-chapter h1 { font-size: clamp(1.9rem, 7.4vw, 2.5rem); }
-.reading-chapter p, .reading-day p:not(.reading-kicker) { font-size: 1.065rem; line-height: 1.78; margin-top: 1rem; text-wrap: pretty; }
-.reading-chapter h1 + p { font-size: 1.15rem; }
-.reading-index { display: flex; align-items: center; gap: .9rem; margin-bottom: .7rem; font-variant-numeric: tabular-nums; }
+.reading-chapter h1 { font-size: 1.625rem; }
+.reading-chapter p, .reading-day p:not(.reading-kicker) { font-size: .9375rem; line-height: 1.65; margin-top: .75rem; text-wrap: pretty; }
+.reading-chapter h1 + p { font-size: 1rem; }
+.reading-index { display: flex; align-items: center; gap: .75rem; margin-bottom: .5rem; font-variant-numeric: tabular-nums; }
 .reading-index::after { content: ""; flex: 1; height: 1px; background: var(--line); }
-.reading-link, .reading-book footer a { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.8rem; margin-top: .4rem; }
-.reading-facts { padding: .5rem 1rem; background: var(--paper); border-radius: 1rem; border: 1px solid var(--line); }
-.reading-facts summary { cursor: pointer; font-weight: 600; padding: .65rem 0; }
-.reading-facts p, .reading-facts dt { font-size: .88rem; color: var(--ink-secondary); }
-.reading-facts li { padding-block: .9rem; border-top: 1px solid var(--line); margin-top: .5rem; }
-.reading-facts h3 { font-weight: 600; color: var(--gold-text); margin-bottom: .4rem; }
-.reading-facts dl { display: grid; grid-template-columns: 35% 1fr; gap: .35rem; }
-.reading-book:lang(te) :is(h1, h2, h3), .reading-day:lang(te) h1 { line-height: 1.55; letter-spacing: normal; }
-.reading-book:lang(te) p, .reading-day:lang(te) p:not(.reading-kicker) { line-height: 1.95; }
-.reading-book:lang(te) :is(dd, li):not(.reading-facts li) { line-height: 1.9; }
+.reading-link, .reading-book footer a { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; margin-top: .25rem; }
+.reading-facts { padding: .25rem .875rem; background: var(--canvas); border-radius: .875rem; border: 1px solid var(--line); }
+.reading-facts summary { cursor: pointer; font-weight: 600; font-size: .9375rem; min-height: 2.75rem; display: flex; align-items: center; }
+.reading-facts p, .reading-facts dt { font-size: .8125rem; color: var(--ink-secondary); }
+.reading-facts li { padding-block: .6rem; border-top: 1px solid var(--line); margin-top: .35rem; }
+.reading-facts h3 { font-weight: 600; font-size: .9375rem; color: var(--gold-text); margin-bottom: .25rem; }
+.reading-facts dl { display: grid; grid-template-columns: 35% 1fr; gap: .25rem; font-size: .875rem; }
+/* Telugu glyphs are tall: a modest line height reads as airy already. Utilities in cards set their own sizes. */
+.reading-book:lang(te) :is(h1, h2, h3), .reading-day:lang(te) h1 { line-height: 1.45; letter-spacing: normal; }
+.reading-book:lang(te) :is(p, dd, li), .reading-day:lang(te) p:not(.reading-kicker) { line-height: 1.7; }
 .reading-book :focus-visible, .reading-day :focus-visible { outline: 2px solid var(--gold-text); outline-offset: 3px; }
 .reading-book .rashi-cell:focus-visible { outline: none; }
 .reading-book .rashi-cell:focus-visible .rashi-cell-bg { stroke: var(--gold-text); stroke-width: 4; }
 .reading-book .rashi-cell:active .rashi-cell-bg { fill: var(--gold-wash); }
 .reading-hero, .reading-card { overflow-wrap: break-word; }
-.reading-book > nav { margin-top: 0; }

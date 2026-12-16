@@ -22,7 +22,7 @@ export default function TraditionsPage() {
   const remedyList = Array.isArray(remedies) ? remedies.slice(0, 4) : [];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         eyebrow={t("traditions.eyebrow")}
         title={t("traditions.title")}

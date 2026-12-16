@@ -99,7 +99,7 @@ export default function SharePage() {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader eyebrow={t("share.eyebrow")} title={t("shareCard.title")} subtitle={t("shareCard.privacyNote")} />
       <ul className="space-y-3">
         {items.map((it) => (

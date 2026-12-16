@@ -51,10 +51,10 @@ function AiAnswer({ ai, locale }: { ai: AskAi; locale: string }) {
   const L = AI_LABELS[(locale === "te" || locale === "hi" ? locale : "en") as keyof typeof AI_LABELS];
   return (
     <div data-testid="ask-ai">
-      <p className="mt-2 font-serif text-[19px] font-semibold leading-snug text-ink">{ai.headline}</p>
+      <p className="mt-2 font-serif text-[17px] font-semibold leading-snug text-ink">{ai.headline}</p>
       {ai.why.length ? (
         <div className="mt-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-tertiary">{L.why}</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-tertiary">{L.why}</p>
           <ul className="mt-2 space-y-2.5">
             {ai.why.map((w) => (
               <li key={w.text} className="flex gap-2.5 text-[15px] leading-relaxed text-ink-secondary">
@@ -71,7 +71,7 @@ function AiAnswer({ ai, locale }: { ai: AskAi; locale: string }) {
       ) : null}
       {ai.when.length ? (
         <div className="mt-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-tertiary">{L.when}</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-tertiary">{L.when}</p>
           <ul className="mt-2 divide-y divide-line/70 rounded-xl border border-line/80">
             {ai.when.map((w) => (
               <li key={`${w.from}-${w.to}`} className="flex gap-2.5 px-3 py-2.5">
@@ -87,7 +87,7 @@ function AiAnswer({ ai, locale }: { ai: AskAi; locale: string }) {
       ) : null}
       {ai.tip ? (
         <div className="mt-4 border-l-2 border-gold-accent/70 pl-3">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-gold-text">{L.tip}</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-gold-text">{L.tip}</p>
           <p className="mt-1 text-[15px] leading-relaxed text-ink">{ai.tip}</p>
         </div>
       ) : null}
@@ -229,7 +229,7 @@ export function AskAnswerCard({
                 ) : (
                   <button
                     type="button"
-                    className="min-h-9 shrink-0 rounded-full border border-gold-accent/50 px-3 text-xs font-semibold text-gold-text"
+                    className="min-h-10 shrink-0 rounded-full border border-gold-accent/50 px-3 text-xs font-semibold text-gold-text"
                     onClick={() => {
                       void enginePost("memory_save", { fact: f, source: "ask" }).then((ok) => ok && setSaved((s) => ({ ...s, [f]: true })));
                     }}
@@ -253,7 +253,7 @@ export function AskAnswerCard({
                   key={c.label}
                   type="button"
                   disabled={reminded}
-                  className="min-h-9 rounded-full border border-success-ink/30 bg-success-wash/40 px-3 py-1.5 text-sm text-success-ink disabled:opacity-70"
+                  className="min-h-10 rounded-full border border-success-ink/30 bg-success-wash/40 px-3 py-1.5 text-sm text-success-ink disabled:opacity-70"
                   onClick={() => {
                     savePlan({
                       purposeType: "ask",
@@ -270,7 +270,7 @@ export function AskAnswerCard({
                 <button
                   key={c.label}
                   type="button"
-                  className="min-h-9 rounded-full border border-line bg-paper px-3 py-1.5 text-left text-sm text-ink-secondary hover:border-gold-accent/50"
+                  className="min-h-10 rounded-full border border-line bg-paper px-3 py-1.5 text-left text-sm text-ink-secondary hover:border-gold-accent/50"
                   onClick={() => onAsk?.(c.value)}
                 >
                   {c.label}

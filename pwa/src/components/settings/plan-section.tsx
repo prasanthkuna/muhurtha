@@ -96,7 +96,7 @@ export function PlanSection() {
             )}
           </div>
           {cancelled && isPro ? (
-            <span className="rounded-full bg-warning-wash px-2 py-0.5 text-[11px] font-semibold text-warning-ink">
+            <span className="rounded-full bg-warning-wash px-2 py-0.5 text-xs font-semibold text-warning-ink">
               {t("billing.cancelled")}
             </span>
           ) : null}
@@ -125,7 +125,7 @@ export function PlanSection() {
               used={status.usage.timing_find}
               limit={status.access.limits?.findDatePerDay ?? 3}
             />
-            <p className="text-[11px] text-ink-tertiary">{t("billing.resets")}</p>
+            <p className="text-xs text-ink-tertiary">{t("billing.resets")}</p>
           </div>
         ) : null}
 
@@ -145,7 +145,7 @@ export function PlanSection() {
               type="button"
               disabled={busy}
               onClick={() => void onCancel()}
-              className="w-full rounded-full border border-line py-2.5 text-sm font-medium text-ink-secondary disabled:opacity-60"
+              className="min-h-11 w-full rounded-full border border-line py-2.5 text-sm font-medium text-ink-secondary disabled:opacity-60"
             >
               {t("billing.cancel")}
             </button>
@@ -153,10 +153,10 @@ export function PlanSection() {
             <p className="text-xs text-ink-tertiary">{t("billing.cancelPlay")}</p>
           ) : null}
           {msg ? <p className="mt-2 text-sm text-ink-secondary">{msg}</p> : null}
-          <div className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs">
-            <Link href="/pricing" className="text-gold-text">{t("billing.legal.pricing")}</Link>
-            <Link href="/refund" className="text-gold-text">{t("billing.legal.refund")}</Link>
-            <Link href="/contact" className="text-gold-text">{t("billing.legal.contact")}</Link>
+          <div className="mt-1 flex flex-wrap justify-center gap-x-4 text-xs">
+            <Link href="/pricing" className="inline-flex min-h-10 items-center text-gold-text">{t("billing.legal.pricing")}</Link>
+            <Link href="/refund" className="inline-flex min-h-10 items-center text-gold-text">{t("billing.legal.refund")}</Link>
+            <Link href="/contact" className="inline-flex min-h-10 items-center text-gold-text">{t("billing.legal.contact")}</Link>
           </div>
         </div>
       </div>

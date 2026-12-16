@@ -61,8 +61,8 @@ function Row({ ch, locale, dim = false }: { ch: V7Chapter; locale: string; dim?:
     >
       <IconMedallion kind="force" id={ch.ad || ch.md || ""} size="md" active={cur} className="mt-0.5" />
       <div className="min-w-0 flex-1">
-        <p className="text-[12px] font-semibold text-ink-tertiary">
-          {cur ? <span className="mr-1.5 rounded-full bg-gold-accent px-1.5 py-0.5 text-[11px] text-paper">{c("now")}</span> : null}
+        <p className="text-xs font-semibold text-ink-tertiary">
+          {cur ? <span className="mr-1.5 rounded-full bg-gold-accent px-1.5 py-0.5 text-xs text-paper">{c("now")}</span> : null}
           {ages(ch) ? `${c("age")} ${ages(ch)} · ` : ""}{span(ch, locale)}
         </p>
         <p className="mt-0.5 font-serif text-[17px] leading-snug text-ink">{ch.title}</p>
@@ -84,7 +84,7 @@ function StageRow({ label, chs, locale }: { label: string; chs: V7Chapter[]; loc
           {chs.slice(0, 3).map((x) => <IconMedallion key={x.chapter_id} kind="force" id={x.ad || x.md || ""} size="xs" className="bg-paper" />)}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-[12px] font-semibold text-ink-tertiary">{c("age")} {a.age_from}–{b.age_to} · {fillN(c("chaptersN"), chs.length)}</span>
+          <span className="block text-xs font-semibold text-ink-tertiary">{c("age")} {a.age_from}–{b.age_to} · {fillN(c("chaptersN"), chs.length)}</span>
           <span className="block font-serif text-[17px] text-ink">{label}</span>
           <span className="block text-[13px] leading-snug text-ink-secondary">{chs.map((x) => x.title).join(" · ")}</span>
         </span>
@@ -113,19 +113,19 @@ export function LifeV7({ v, header }: { v: V7View; header?: React.ReactNode }) {
       {header}
       {cur ? (
         <ShareUnit source="life" title={cur.title} line={cur.text || cur.title || ""} planet={cur.ad || cur.md}>
-        <Link href={v7ChapterHref(cur.chapter_id)} className="relative block overflow-hidden rounded-2xl border border-gold-accent/40 bg-gradient-to-br from-paper via-paper to-gold-wash/40 px-5 py-5" data-testid="v7-now">
+        <Link href={v7ChapterHref(cur.chapter_id)} className="relative block overflow-hidden rounded-2xl border border-gold-accent/40 bg-gradient-to-br from-paper via-paper to-gold-wash/40 px-4 py-4" data-testid="v7-now">
           <div className="flex items-center gap-3">
             <IconMedallion kind="force" id={cur.ad || cur.md || ""} size="lg" active />
             <div className="min-w-0 pr-8">
               <p className={label}>{c("chapter")}</p>
-              <p className="text-[12px] font-semibold text-ink-tertiary">{ages(cur) ? `${c("age")} ${ages(cur)} · ` : ""}{span(cur, locale)}</p>
+              <p className="text-xs font-semibold text-ink-tertiary">{ages(cur) ? `${c("age")} ${ages(cur)} · ` : ""}{span(cur, locale)}</p>
             </div>
           </div>
           <h2 className="mt-3 font-serif text-[26px] leading-tight text-ink">{cur.title}</h2>
           <p className="mt-2 text-[15px] leading-relaxed text-ink-secondary">{cur.text}</p>
           <div className="mt-4">
             <div className="h-1.5 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-gold-accent" style={{ width: `${progress(cur)}%` }} /></div>
-            <div className="mt-1.5 flex items-center justify-between text-[12px] font-semibold">
+            <div className="mt-1.5 flex items-center justify-between text-xs font-semibold">
               <span className="text-ink-tertiary">{fillN(c("monthsLeft"), monthsLeft(cur))}</span>
               <span className="text-gold-text">{c("openCh")} →</span>
             </div>
@@ -170,12 +170,12 @@ export function ChapterSheetV7({ v, id, backHref = "/life" }: { v: V7View; id: n
       <div className="space-y-4" data-testid="v7-chapter-sheet">
         <Link href={backHref} className="inline-flex items-center gap-1 text-sm font-semibold text-gold-text"><ChevronLeft className="h-4 w-4" aria-hidden />{c("lifeBack")}</Link>
         <ShareUnit source="life" title={ch.title} line={ch.text || ch.title || ""} planet={ch.ad || ch.md}>
-        <section className={cn("rounded-2xl border px-5 py-5", cur ? "border-gold-accent/50 bg-gradient-to-br from-paper via-paper to-gold-wash/40" : "border-line bg-paper")}>
+        <section className={cn("rounded-2xl border px-4 py-4", cur ? "border-gold-accent/50 bg-gradient-to-br from-paper via-paper to-gold-wash/40" : "border-line bg-paper")}>
           <div className="flex items-center gap-3">
             <IconMedallion kind="force" id={ch.ad || ch.md || ""} size="lg" active={cur} />
             <div className="min-w-0 pr-8">
               <p className={label}>{cur ? c("chapter") : past ? c("past") : c("future")}</p>
-              <p className="text-[12px] font-semibold text-ink-tertiary">{ages(ch) ? `${c("age")} ${ages(ch)} · ` : ""}{span(ch, locale)}</p>
+              <p className="text-xs font-semibold text-ink-tertiary">{ages(ch) ? `${c("age")} ${ages(ch)} · ` : ""}{span(ch, locale)}</p>
             </div>
           </div>
           <h1 className="mt-3 font-serif text-[26px] leading-tight text-ink">{ch.title}</h1>
@@ -183,7 +183,7 @@ export function ChapterSheetV7({ v, id, backHref = "/life" }: { v: V7View; id: n
           {cur ? (
             <div className="mt-4">
               <div className="h-1.5 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-gold-accent" style={{ width: `${progress(ch)}%` }} /></div>
-              <p className="mt-1.5 text-[12px] font-semibold text-ink-tertiary">{fillN(c("monthsLeft"), monthsLeft(ch))}</p>
+              <p className="mt-1.5 text-xs font-semibold text-ink-tertiary">{fillN(c("monthsLeft"), monthsLeft(ch))}</p>
             </div>
           ) : null}
         </section>
@@ -232,7 +232,7 @@ export function ChapterSheetV7({ v, id, backHref = "/life" }: { v: V7View; id: n
           <Link href={v7ChapterHref(next.chapter_id)} className="flex items-center gap-3 rounded-2xl border border-dashed border-line bg-paper px-4 py-3" data-testid="v7-sheet-next">
             <IconMedallion kind="force" id={next.ad || next.md || ""} size="sm" />
             <span className="min-w-0 flex-1">
-              <span className="block text-[12px] font-semibold text-ink-tertiary">{c("nextCh")}{ages(next) ? ` · ${c("age")} ${ages(next)}` : ""}</span>
+              <span className="block text-xs font-semibold text-ink-tertiary">{c("nextCh")}{ages(next) ? ` · ${c("age")} ${ages(next)}` : ""}</span>
               <span className="block text-[15px] font-medium text-ink">{next.title}</span>
             </span>
             <ChevronRight className="h-4 w-4 text-gold-text" aria-hidden />

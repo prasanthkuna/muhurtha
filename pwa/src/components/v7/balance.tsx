@@ -87,9 +87,9 @@ export function PhaseSwitcher({ g }: { g: V7Guide4 }) {
             <p className="text-[13px] font-semibold text-ink-secondary">{fmt(p.start_iso, locale)} – {fmt(p.end_iso, locale)}</p>
           </div>
           <p className="mt-3 text-sm font-semibold text-gold-text">{heading}</p>
-          {p.key === "current" && md?.gist && md.gist !== ad?.story ? <p className="mt-2 text-base leading-relaxed text-ink-secondary">{md.gist}</p> : null}
+          {p.key === "current" && md?.gist && md.gist !== ad?.story ? <p className="mt-2 text-[15px] leading-relaxed text-ink-secondary">{md.gist}</p> : null}
           {ad?.title ? <h2 className="mt-2 font-serif text-[24px] leading-snug text-ink">{ad.title}</h2> : null}
-          {ad?.story ? <p className="mt-3 text-base leading-relaxed text-ink">{ad.story}</p> : null}
+          {ad?.story ? <p className="mt-3 text-[15px] leading-relaxed text-ink">{ad.story}</p> : null}
           {p.key === "current" && ad?.suggestion ? <p className="mt-3 border-l-2 border-gold-accent pl-3 text-[15px] leading-relaxed text-ink-secondary">{ad.suggestion}</p> : null}
           {p.key === "next" && ad?.tip ? <p className="mt-2 text-sm text-ink-secondary">{ad.tip}</p> : null}
         </div>
@@ -98,12 +98,12 @@ export function PhaseSwitcher({ g }: { g: V7Guide4 }) {
         <div className="mt-3 grid gap-2" data-testid="phase-windows">
           {p.open ? (
             <ShareUnit source="life" title={c("open")} line={p.open.label} planet={p.ad}>
-              <div className="rounded-xl border border-line bg-paper px-3 py-2 pr-10"><p className="text-[12px] font-semibold uppercase tracking-wide text-gold-text">{c("open")}</p><p className="text-[15px] font-semibold text-ink">{p.open.label}</p></div>
+              <div className="rounded-xl border border-line bg-paper px-3 py-2 pr-10"><p className="text-xs font-semibold uppercase tracking-wide text-gold-text">{c("open")}</p><p className="text-[15px] font-semibold text-ink">{p.open.label}</p></div>
             </ShareUnit>
           ) : null}
           {p.heavy ? (
             <ShareUnit source="life" title={c("heavy")} line={p.heavy.label} planet={p.ad}>
-              <div className="rounded-xl border border-line bg-paper px-3 py-2 pr-10"><p className="text-[12px] font-semibold uppercase tracking-wide text-ink-tertiary">{c("heavy")}</p><p className="text-[15px] font-semibold text-ink">{p.heavy.label}</p></div>
+              <div className="rounded-xl border border-line bg-paper px-3 py-2 pr-10"><p className="text-xs font-semibold uppercase tracking-wide text-ink-tertiary">{c("heavy")}</p><p className="text-[15px] font-semibold text-ink">{p.heavy.label}</p></div>
             </ShareUnit>
           ) : null}
         </div>

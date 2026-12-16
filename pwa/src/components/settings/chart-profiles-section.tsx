@@ -128,7 +128,7 @@ export function ChartProfilesSection() {
         <h2 className="text-sm font-semibold text-gold-text">{t("chart.sectionTitle")}</h2>
       </div>
       <p className="text-sm text-ink-secondary">{t("chart.sectionHint")}</p>
-      <Link href="/family" className="inline-block text-sm font-semibold text-gold-text underline-offset-4 hover:underline" data-testid="open-family">{t("fam.open")} →</Link>
+      <Link href="/family" className="inline-flex min-h-10 items-center text-sm font-semibold text-gold-text underline-offset-4 hover:underline" data-testid="open-family">{t("fam.open")} →</Link>
 
       <button
         type="button"
@@ -175,7 +175,7 @@ export function ChartProfilesSection() {
           </button>
           <button
             type="button"
-            className="rounded-lg p-2 text-warning-ink hover:bg-warning-wash/40"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-warning-ink hover:bg-warning-wash/40"
             aria-label={`${t("common.delete")} ${p.label}`}
             onClick={() => {
               if (window.confirm(`${t("chart.confirmDelete")} ${p.label}?`)) {
@@ -202,7 +202,7 @@ export function ChartProfilesSection() {
           {isPro ? <Plus className="h-4 w-4" aria-hidden /> : <Lock className="h-4 w-4" aria-hidden />}
           {t("chart.addTitle")}
           {!isPro ? (
-            <span className="rounded-full bg-gold-button px-1.5 py-0.5 text-[10px] font-bold uppercase text-ink">
+            <span className="rounded-full bg-gold-button px-1.5 py-0.5 text-xs font-bold uppercase text-ink">
               {t("billing.badge")}
             </span>
           ) : null}

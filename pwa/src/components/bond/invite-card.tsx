@@ -55,7 +55,7 @@ export function InviteCard({ link, myName, onChanged }: { link: LinkView; myName
           >
             {copied ? t("bond.invite.copied") : t("bond.invite.copy")}
           </button>
-          <p className="text-center text-[11px] text-ink-tertiary">{t("bond.invite.expires")}</p>
+          <p className="text-center text-xs text-ink-tertiary">{t("bond.invite.expires")}</p>
         </div>
       ) : (
         <button type="button" disabled={busy} onClick={() => void create()} className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-full bg-gold-button text-sm font-semibold text-ink disabled:opacity-60" data-testid="invite-create">

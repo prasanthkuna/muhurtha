@@ -81,7 +81,7 @@ function SampleCard({ p }: { p: PublicPanchang | null }) {
       data-testid="welcome-sample"
     >
       <div className="border-b border-line/70 px-5 py-3.5">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-tertiary">
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-tertiary">
           {fill(t("welcome.sampleEyebrow"), { date: dateLabel })}
         </p>
         <p className="mt-1 font-serif text-xl leading-tight text-gold-text">
@@ -91,15 +91,15 @@ function SampleCard({ p }: { p: PublicPanchang | null }) {
       </div>
       <dl className="grid grid-cols-2 gap-px bg-line/60 text-sm">
         <div className="bg-paper px-4 py-2.5">
-          <dt className="text-[11px] font-semibold uppercase text-success-ink">{t("welcome.sampleGood")}</dt>
+          <dt className="text-xs font-semibold uppercase text-success-ink">{t("welcome.sampleGood")}</dt>
           <dd className="mt-0.5 whitespace-nowrap text-[13px] font-medium text-ink">{data.good ? `${clock(data.good.start)} – ${clock(data.good.end)}` : "—"}</dd>
         </div>
         <div className="bg-paper px-4 py-2.5">
-          <dt className="text-[11px] font-semibold uppercase text-warning-ink">{t("welcome.sampleEasy")}</dt>
+          <dt className="text-xs font-semibold uppercase text-warning-ink">{t("welcome.sampleEasy")}</dt>
           <dd className="mt-0.5 whitespace-nowrap text-[13px] font-medium text-ink">{data.rahu ? `${clock(data.rahu.start)} – ${clock(data.rahu.end)}` : "—"}</dd>
         </div>
       </dl>
-      <p className="px-5 py-2 text-[11px] text-ink-tertiary">{t("welcome.sampleCity")}</p>
+      <p className="px-5 py-2 text-xs text-ink-tertiary">{t("welcome.sampleCity")}</p>
     </section>
   );
 }
@@ -215,7 +215,7 @@ export function WelcomeScreen({ panchang }: { panchang: PublicPanchang | null })
 
       <div className="mt-5">
         <OAuthButtons onGoogle={() => void google("hero")} busy={busy} label={t("welcome.google")} />
-        <p className="mt-2 text-center text-[11px] text-ink-tertiary">{t("welcome.reassure")}</p>
+        <p className="mt-2 text-center text-xs text-ink-tertiary">{t("welcome.reassure")}</p>
         {error ? <p className="mt-2 text-center text-xs text-warning-ink" role="alert">{error}</p> : null}
       </div>
 
@@ -228,12 +228,12 @@ export function WelcomeScreen({ panchang }: { panchang: PublicPanchang | null })
       </div>
 
       <section className="mt-6">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-tertiary">{t("welcome.how")}</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-tertiary">{t("welcome.how")}</p>
         <ol className="mt-2 grid grid-cols-3 gap-2 text-center">
           {["how1", "how2", "how3"].map((k, i) => (
             <li key={k} className="rounded-xl border border-line bg-paper px-2 py-2.5">
               <span className="mx-auto flex h-6 w-6 items-center justify-center rounded-full bg-gold-wash text-xs font-bold text-gold-text">{i + 1}</span>
-              <span className="mt-1.5 block text-[11px] leading-snug text-ink-secondary">{t(`welcome.${k}`)}</span>
+              <span className="mt-1.5 block text-xs leading-snug text-ink-secondary">{t(`welcome.${k}`)}</span>
             </li>
           ))}
         </ol>
@@ -248,7 +248,7 @@ export function WelcomeScreen({ panchang }: { panchang: PublicPanchang | null })
       </div>
 
       <div className="mt-auto pt-8">
-        <p className="text-center text-[11px] text-ink-tertiary">{t("welcome.disclaimer")}</p>
+        <p className="text-center text-xs text-ink-tertiary">{t("welcome.disclaimer")}</p>
         <nav className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-ink-tertiary">
           <a href="/pricing" className="hover:text-gold-text">Pricing</a>
           <a href="/refund" className="hover:text-gold-text">Refunds</a>

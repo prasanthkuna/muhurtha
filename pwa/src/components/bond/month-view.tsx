@@ -33,7 +33,7 @@ export function MonthView({ facts, text, today }: { facts: MonthFactsView; text:
       ) : null}
 
       <section className="rounded-3xl border border-line bg-paper px-3 py-4">
-        <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-ink-tertiary">
+        <div className="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-ink-tertiary">
           {wd.map((w, i) => <span key={i}>{w}</span>)}
         </div>
         <div className="mt-1 grid grid-cols-7 gap-1">
@@ -61,7 +61,7 @@ export function MonthView({ facts, text, today }: { facts: MonthFactsView; text:
             );
           })}
         </div>
-        <div className="mt-3 flex flex-wrap justify-center gap-x-3 gap-y-1 text-[11px] text-ink-secondary">
+        <div className="mt-3 flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs text-ink-secondary">
           {legend.map((k) => (
             <span key={k} className="inline-flex items-center gap-1">
               <span className={cn("h-2 w-2 rounded-full", DAY_STYLE[k].dot)} />
@@ -73,7 +73,7 @@ export function MonthView({ facts, text, today }: { facts: MonthFactsView; text:
           <div className="mx-1 mt-3 rounded-2xl bg-canvas px-4 py-3" data-testid="mday-detail">
             <div className="flex items-center justify-between gap-2">
               <p className="text-sm font-semibold text-ink">{shortDate(pickedDay.date, locale)}</p>
-              <span className={cn("rounded-full px-2.5 py-0.5 text-[11px] font-semibold", DAY_STYLE[pickedDay.type].chip)}>{t(`bond.day.${pickedDay.type}`)}</span>
+              <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", DAY_STYLE[pickedDay.type].chip)}>{t(`bond.day.${pickedDay.type}`)}</span>
             </div>
             <p className="mt-1.5 text-sm text-ink-secondary">{fill(t(`bond.dayLine.${pickedDay.type}`), nameVars)}</p>
             {actions.get(pickedDay.date) ? <p className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-medium text-ink"><Dot tone="gold" />{actions.get(pickedDay.date)}</p> : null}

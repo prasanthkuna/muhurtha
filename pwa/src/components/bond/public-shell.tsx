@@ -21,7 +21,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
         <Link href="/" className="font-serif text-lg text-ink">Muhūrta</Link>
         <div className="flex gap-1 rounded-full border border-line bg-paper p-0.5">
           {LANGS.map((l) => (
-            <button key={l.id} type="button" onClick={() => previewLocale(l.id)} className={cn("rounded-full px-2.5 py-1 text-[11px] font-semibold", locale === l.id ? "bg-gold-wash text-gold-text" : "text-ink-tertiary")}>
+            <button key={l.id} type="button" onClick={() => previewLocale(l.id)} className={cn("rounded-full px-2.5 py-1 text-xs font-semibold", locale === l.id ? "bg-gold-wash text-gold-text" : "text-ink-tertiary")}>
               {l.label}
             </button>
           ))}

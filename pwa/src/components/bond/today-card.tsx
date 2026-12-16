@@ -32,8 +32,8 @@ export function TodayCard({ status, partnerName }: { status: BondStatus; partner
   return (
     <section className="rounded-3xl border border-gold-accent/25 bg-gradient-to-br from-paper to-gold-wash/40 px-5 py-5" data-testid="bond-today">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gold-text">{t("bond.today.title")}</p>
-        <span className={cn("rounded-full px-2.5 py-0.5 text-[11px] font-semibold", DAY_STYLE[ct.type].chip)}>{t(`bond.day.${ct.type}`)}</span>
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gold-text">{t("bond.today.title")}</p>
+        <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", DAY_STYLE[ct.type].chip)}>{t(`bond.day.${ct.type}`)}</span>
       </div>
       <p className="mt-2 text-sm text-ink-secondary">{fill(t(`bond.dayLine.${ct.type}`), { name: partnerName })}</p>
       <div className="mt-3 flex items-center gap-3">

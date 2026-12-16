@@ -41,7 +41,7 @@ function PurposeGrid({ data, picked, onPick }: { data: PurposeResp; picked: stri
   const wd = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(locale === "te" ? "te-IN" : locale === "hi" ? "hi-IN" : "en-IN", { weekday: "narrow" }));
   return (
     <section className="rounded-3xl border border-line bg-paper px-3 py-4" data-testid="calp-month">
-      <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-ink-tertiary">{wd.map((w, i) => <span key={i}>{w}</span>)}</div>
+      <div className="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-ink-tertiary">{wd.map((w, i) => <span key={i}>{w}</span>)}</div>
       <div className="mt-1 grid grid-cols-7 gap-1">
         {Array.from({ length: lead }, (_, i) => <span key={`x${i}`} />)}
         {data.days.map((d) => (
@@ -81,11 +81,11 @@ function PurposeDetail({ d, purpose, today }: { d: PurposeDay; purpose: PurposeI
     <div className="rounded-2xl border border-line bg-paper px-4 py-4" data-testid={`calp-detail-${d.date}`}>
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-semibold text-ink">{t(`calp.p.${purpose}`)} · {shortDate(d.date, locale)}</p>
-        <span className={cn("rounded-full px-2.5 py-0.5 text-[11px] font-semibold", PTONE[d.tone].chip)}>{t(`calp.tone.${d.tone}`)}</span>
+        <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", PTONE[d.tone].chip)}>{t(`calp.tone.${d.tone}`)}</span>
       </div>
       <p className="mt-2 text-sm leading-relaxed text-ink-secondary" data-testid="calp-why">{t(`calp.why.${d.why}`)}</p>
-      <p className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-ink-tertiary">{t("calp.checks")}</p>
-      <div className="mt-1 flex flex-wrap gap-1.5 text-[11px]">
+      <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-ink-tertiary">{t("calp.checks")}</p>
+      <div className="mt-1 flex flex-wrap gap-1.5 text-xs">
         {checks.map((k) => (
           <span key={k} className={cn("rounded-full px-2 py-0.5", d.checks[k] ? "bg-[#cfe7d7] text-success-ink" : "bg-canvas text-ink-tertiary line-through")}>
             <span className="inline-flex items-center gap-1.5"><Dot tone={d.checks[k] ? "good" : "weak"} />{t(`calp.c.${k}`)}</span>
@@ -170,7 +170,7 @@ function DayDetail({ d, label, today, zone, nowMs }: { d: CalDay; label?: string
       <div className="flex items-center justify-between gap-2 pr-9">
         <p className="text-sm font-semibold text-ink">{label ? `${label} · ` : ""}{shortDate(d.date, locale)}</p>
         <span className="flex items-center gap-1">
-          <span className={cn("rounded-full px-2.5 py-0.5 text-[11px] font-semibold", TONE[d.tone].chip)}>{t(`cal.tone.${d.tone}`)}</span>
+          <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", TONE[d.tone].chip)}>{t(`cal.tone.${d.tone}`)}</span>
         </span>
       </div>
       {calWhyLine(d, t, locale) ? (
@@ -219,7 +219,7 @@ function MonthGrid({ data, picked, onPick }: { data: MonthResp; picked: string |
   const wd = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(locale === "te" ? "te-IN" : locale === "hi" ? "hi-IN" : "en-IN", { weekday: "narrow" }));
   return (
     <section className="rounded-3xl border border-line bg-paper px-3 py-4" data-testid="cal-month">
-      <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-ink-tertiary">{wd.map((w, i) => <span key={i}>{w}</span>)}</div>
+      <div className="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-ink-tertiary">{wd.map((w, i) => <span key={i}>{w}</span>)}</div>
       <div className="mt-1 grid grid-cols-7 gap-1">
         {Array.from({ length: lead }, (_, i) => <span key={`x${i}`} />)}
         {data.days.map((d) => (
@@ -265,7 +265,7 @@ function YearList({ data }: { data: YearResp }) {
               ))}
             </ul>
           ) : null}
-          <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-medium">
+          <div className="mt-2 flex flex-wrap gap-1.5 text-xs font-medium">
             <span className={cn("rounded-full px-2 py-0.5", TONE.supportive.chip)}>{fill(t("cal.year.supportive"), { n: m.supportive_days })}</span>
             <span className={cn("rounded-full px-2 py-0.5", TONE.rest.chip)}>{fill(t("cal.year.rest"), { n: m.rest_days })}</span>
             {m.jupiter_lift ? <span className="rounded-full bg-gold-wash px-2 py-0.5 text-gold-text">♃ {t("cal.year.jupiter")}</span> : null}
@@ -273,7 +273,7 @@ function YearList({ data }: { data: YearResp }) {
             {m.chandrashtama_days ? <span className="rounded-full bg-canvas px-2 py-0.5 text-ink-secondary">{fill(t("cal.year.ch8"), { n: m.chandrashtama_days })}</span> : null}
             {m.ad_change ? <span className="rounded-full bg-canvas px-2 py-0.5 text-ink-secondary">{t("cal.year.adChange")}</span> : null}
           </div>
-          {m.backdrop ? <p className="mt-1.5 text-[11px] text-ink-tertiary">{fill(t("cal.year.backdrop"), { theme: t(`cal.theme.${m.backdrop}`) })}</p> : null}
+          {m.backdrop ? <p className="mt-1.5 text-xs text-ink-tertiary">{fill(t("cal.year.backdrop"), { theme: t(`cal.theme.${m.backdrop}`) })}</p> : null}
           {m.best_dates.length ? (
             <p className="mt-2 text-sm text-ink">
               <span className="text-ink-tertiary">{t("cal.year.best")}: </span>
@@ -441,9 +441,9 @@ export default function CalendarPage() {
         ) : (
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <button type="button" aria-label="previous month" onClick={() => setMonth(shiftMonth(data.month, -1))} className="rounded-full p-2 text-ink-secondary hover:bg-gold-wash/40"><ChevronLeft className="h-5 w-5" /></button>
+              <button type="button" aria-label="previous month" onClick={() => setMonth(shiftMonth(data.month, -1))} className="rounded-full p-3 text-ink-secondary hover:bg-gold-wash/40"><ChevronLeft className="h-5 w-5" /></button>
               <p className="font-serif text-lg text-ink">{monthLabel(data.month, locale)}</p>
-              <button type="button" aria-label="next month" onClick={() => setMonth(shiftMonth(data.month, 1))} className="rounded-full p-2 text-ink-secondary hover:bg-gold-wash/40" data-testid="cal-next"><ChevronRight className="h-5 w-5" /></button>
+              <button type="button" aria-label="next month" onClick={() => setMonth(shiftMonth(data.month, 1))} className="rounded-full p-3 text-ink-secondary hover:bg-gold-wash/40" data-testid="cal-next"><ChevronRight className="h-5 w-5" /></button>
             </div>
             <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="radiogroup" aria-label={t("calp.title")} data-testid="calp-picker">
               {([null, ...PURPOSE_IDS] as (PurposeId | null)[]).map((p) => (
@@ -453,7 +453,7 @@ export default function CalendarPage() {
                   role="radio"
                   aria-checked={purpose === p}
                   onClick={() => setPurpose(p)}
-                  className={cn("shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold", purpose === p ? "border-ink bg-ink text-paper" : "border-line bg-paper text-ink-secondary")}
+                  className={cn("min-h-10 shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold", purpose === p ? "border-ink bg-ink text-paper" : "border-line bg-paper text-ink-secondary")}
                   data-testid={`calp-pick-${p ?? "general"}`}
                 >
                   {p ? t(`calp.p.${p}`) : t("calp.general")}
@@ -463,7 +463,7 @@ export default function CalendarPage() {
             {purpose && pdata ? (
               <>
                 <PurposeGrid data={pdata} picked={picked} onPick={setPicked} />
-                <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-[11px] text-ink-secondary">
+                <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs text-ink-secondary">
                   {(["favourable", "mixed", "caution"] as const).map((k) => (
                     <span key={k} className="inline-flex items-center gap-1"><span className={cn("h-3.5 w-3.5 rounded border", PTONE[k].dot)} />{t(`calp.tone.${k}`)}</span>
                   ))}
@@ -471,14 +471,14 @@ export default function CalendarPage() {
                 <p className="text-center text-xs text-ink-secondary" data-testid="calp-count">{favCount ? fill(t("calp.count"), { n: favCount }) : t("calp.none")}</p>
                 <PurposeRemind month={pdata.month} purpose={purpose} watched={(pdata as { watched?: boolean }).watched} />
                 {pickedPurposeDay ? <PurposeDetail d={pickedPurposeDay} purpose={purpose} today={pdata.today} /> : null}
-                <p className="text-center text-[11px] text-ink-tertiary">{t("calp.engineNote")}</p>
+                <p className="text-center text-xs text-ink-tertiary">{t("calp.engineNote")}</p>
               </>
             ) : purpose ? (
               <MonthSkeleton />
             ) : (
             <>
             <MonthGrid data={data} picked={picked} onPick={setPicked} />
-            <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-[11px] text-ink-secondary">
+            <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs text-ink-secondary">
               {(["supportive", "mixed", "rest"] as const).map((k) => (
                 <span key={k} className="inline-flex items-center gap-1"><span className={cn("h-3.5 w-3.5 rounded border", TONE[k].dot)} />{t(`cal.tone.${k}`)}</span>
               ))}

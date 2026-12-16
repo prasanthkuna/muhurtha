@@ -21,7 +21,7 @@ export function WindowTimePill({
     >
       <span>{formatWindowRange(w.start, w.end)}</span>
       {w.label ? (
-        <span className="mt-0.5 text-[10px] font-medium opacity-90">{w.label}</span>
+        <span className="mt-0.5 text-xs font-medium opacity-90">{w.label}</span>
       ) : null}
     </span>
   );

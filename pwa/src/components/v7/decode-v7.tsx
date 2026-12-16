@@ -38,7 +38,7 @@ export function DecodeV7({ v, chapterTitle, footer, sign }: { v: V7View; chapter
             {sign?.moonSignKey || sign?.moonSymbol ? (
               <div className="flex shrink-0 flex-col items-center gap-1" data-testid="v7-sign">
                 <SignMedallion signKey={sign.moonSignKey} symbol={sign.moonSymbol} size="md" />
-                {sign.moonSignLabel ? <span className="text-[12px] font-semibold text-gold-text">{sign.moonSignLabel}</span> : null}
+                {sign.moonSignLabel ? <span className="text-xs font-semibold text-gold-text">{sign.moonSignLabel}</span> : null}
               </div>
             ) : null}
           </div>

@@ -87,7 +87,7 @@ function SummaryRow({
         >
           {glyphs}
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-tertiary">{eyebrow}</p>
+            <p className="truncate text-xs font-semibold uppercase tracking-[0.08em] text-ink-tertiary">{eyebrow}</p>
             <p className="truncate text-xs text-ink-tertiary">{period}</p>
           </div>
           <Lock className="h-3.5 w-3.5 shrink-0 text-gold-text" aria-hidden />
@@ -96,7 +96,7 @@ function SummaryRow({
         <div className="flex items-start gap-3 rounded-lg border border-dashed border-line bg-canvas px-3 py-2">
           <span className="pt-0.5">{glyphs}</span>
           <div className="min-w-0 flex-1">
-            {inArc ? null : <p className="truncate text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-tertiary">{eyebrow}</p>}
+            {inArc ? null : <p className="truncate text-xs font-semibold uppercase tracking-[0.08em] text-ink-tertiary">{eyebrow}</p>}
             {showTitle ? <p className="text-sm font-medium text-ink">{c.title}</p> : null}
             <p className="text-xs text-ink-tertiary">{period}</p>
             {c.highlight ? <p className="mt-1 line-clamp-2 text-xs text-ink-secondary">{c.highlight}</p> : null}
@@ -395,7 +395,7 @@ function ArcTimeline({
       <ChapterRow key={c.id} c={c} isPro={isPro} locale={locale} t={t} onLocked={onLocked} hideAnchor />
     );
   return (
-    <div className="space-y-6" data-testid="life-arcs">
+    <div className="space-y-4" data-testid="life-arcs">
       {hiddenCount > 0 ? (
         <DisclosureButton open={false} onToggle={() => setShowEarlier(true)}>
           {fill(t("life5.earlier"), { n: hiddenCount })}
@@ -475,7 +475,7 @@ export default function LifeIndexPage() {
     );
 
   return (
-    <div className="space-y-6" data-testid="life-loaded">
+    <div className="space-y-4" data-testid="life-loaded">
       <PageHeader eyebrow={t("life.atlasEyebrow")} title={t("life.atlasTitle")} className="mb-2" />
       <Link href="/you" className="-mt-2 inline-flex text-sm font-semibold text-gold-text underline-offset-4 hover:underline" data-testid="life-open-decode">
         {t("life.openDecode")} →

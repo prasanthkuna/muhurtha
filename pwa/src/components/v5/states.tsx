@@ -74,7 +74,7 @@ export function ChartFactsCard({ chart, className }: { chart: ChartFacts | null 
   ].filter((r): r is [string, string] => Boolean(r[1]));
   return (
     <section className={className ?? "w-full max-w-sm rounded-2xl border border-gold-accent/30 bg-paper px-4 py-4 text-left"} data-testid="chart-facts">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gold-text">{t("chartFacts.title")}</p>
+      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gold-text">{t("chartFacts.title")}</p>
       <dl className="mt-3 space-y-2">
         {rows.map(([k, v]) => (
           <div key={k} className="flex items-baseline justify-between gap-3">

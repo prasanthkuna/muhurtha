@@ -86,7 +86,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col overflow-x-clip bg-canvas text-ink">
-      <header className="flex items-center justify-between px-4 min-[400px]:px-5 pt-[max(0.75rem,env(safe-area-inset-top))]">
+      <header className="flex items-center justify-between px-4 pt-[max(0.5rem,env(safe-area-inset-top))]">
         <div className="flex min-w-0 flex-1 items-center gap-2 min-[400px]:gap-3">
           <span className="shrink-0 text-xs font-semibold uppercase tracking-[0.08em] text-gold-text min-[400px]:tracking-[0.12em]">
             Muhūrta
@@ -117,7 +117,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </Link>
         </div>
       </header>
-      <main className="flex-1 px-5 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-2">
+      <main className="flex-1 px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-2">
         <PendingInviteAccept />
         <ChartProfileBanner />
         <PageTransition>{children}</PageTransition>
@@ -141,7 +141,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 data-testid={`tab-${tab.href.slice(1)}`}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 text-[11px] font-medium leading-none transition-colors",
+                  "flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 text-xs font-medium leading-none transition-colors",
                   active ? "text-gold-text" : "text-ink-tertiary",
                   "primary" in tab && tab.primary && "font-semibold",
                   "primary" in tab && tab.primary && (active ? "bg-gold-wash/50" : "text-gold-text/80"),

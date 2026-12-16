@@ -50,7 +50,7 @@ export default function FamilyPage() {
                 <p className="mt-0.5 text-sm leading-relaxed text-ink-secondary">{t(`fam.th.${p.theme}`)}</p>
               </div>
             ))}
-            <p className="text-[11px] leading-relaxed text-ink-tertiary" data-testid="fam-note">{t("fam.outlookNote")}</p>
+            <p className="text-xs leading-relaxed text-ink-tertiary" data-testid="fam-note">{t("fam.outlookNote")}</p>
           </section>
 
           <section className="space-y-2" data-testid="fam-members">
@@ -65,7 +65,7 @@ export default function FamilyPage() {
                 <div key={m.id} className="rounded-2xl border border-line bg-paper px-4 py-3" data-testid={`fam-member-${m.id}`}>
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-sm font-semibold text-ink">{m.label}{m.child ? <span className="ml-2 text-xs font-normal text-ink-tertiary">{t("fam.child")}</span> : null}</p>
-                    {m.today_tone ? <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", TONE_CHIP[m.today_tone])}>{t("fam.today")}: {t(`cal.tone.${m.today_tone}`)}</span> : null}
+                    {m.today_tone ? <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", TONE_CHIP[m.today_tone])}>{t("fam.today")}: {t(`cal.tone.${m.today_tone}`)}</span> : null}
                   </div>
                   {m.timing ? (
                     <>

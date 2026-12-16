@@ -26,7 +26,7 @@ export function CelestialHeaderCard({
   const key = normalizeRashiKey(moonSignKey ?? moonSymbol);
 
   return (
-    <section className="relative overflow-hidden rounded-2xl border border-gold-accent/35 bg-gradient-to-br from-paper via-paper to-gold-wash/30 px-5 py-5 shadow-[0_10px_32px_rgba(119,84,31,0.08)]">
+    <section className="relative overflow-hidden rounded-2xl border border-gold-accent/35 bg-gradient-to-br from-paper via-paper to-gold-wash/30 px-4 py-4 shadow-[0_10px_32px_rgba(119,84,31,0.08)]">
       <OrbitBackdrop />
       <div className="relative flex gap-4">
         <SignMedallion

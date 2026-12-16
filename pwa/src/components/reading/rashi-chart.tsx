@@ -96,18 +96,20 @@ export function RashiChart({
 function PlanetToken({ p, loc, at, lit }: { p: Planet; loc: Loc; at: { x: number; y: number; size: number }; lit: boolean }) {
   const d = dignityOf(p);
   const w = at.size * 1.45;
+  const abbr = planetAbbr(loc, p.name);
+  const half = Math.max(abbr.length * at.size * 0.36, at.size * 0.6);
   return (
     <g>
       {lit ? <rect x={at.x - w / 2 - 3} y={at.y - at.size} width={w + 6} height={at.size + 8} rx={7} className="fill-gold-accent/30 stroke-gold-accent" strokeWidth={1.5} /> : null}
       <text x={at.x} y={at.y} textAnchor="middle" className={cn("font-semibold", lit ? "fill-gold-text" : d === "debilitated" ? "fill-danger-ink" : "fill-ink")} style={{ fontSize: at.size }}>
-        {planetAbbr(loc, p.name)}
-        {p.retro ? <tspan dy={-at.size * 0.35} style={{ fontSize: at.size * 0.55 }}>↺</tspan> : null}
-        {d === "exalted" ? <tspan dy={p.retro ? 0 : -at.size * 0.35} style={{ fontSize: at.size * 0.6 }}>↑</tspan> : null}
+        {abbr}
+        {d === "exalted" ? <tspan dy={-at.size * 0.3} style={{ fontSize: at.size * 0.8 }}>↑</tspan> : null}
       </text>
+      {/* Moving backward: a dashed line under the name. Readable at any size, in any language. */}
+      {p.retro ? <line x1={at.x - half} x2={at.x + half} y1={at.y + 4} y2={at.y + 4} className="stroke-gold-text" strokeWidth={2} strokeDasharray="4 3" /> : null}
     </g>
   );
 }
-
 export function ChartDetail({ book, loc, house }: { book: Consultation; loc: Loc; house: number }) {
   const names = signNames(loc);
   const sign = (book.lagna + house - 1) % 12;
@@ -123,8 +125,8 @@ export function ChartDetail({ book, loc, house }: { book: Consultation; loc: Loc
     ].filter(Boolean).join(" · ");
   };
   return (
-    <div className="space-y-2.5 text-[15px] leading-relaxed text-ink-secondary" aria-live="polite" data-testid="chart-detail">
-      <h3 className="font-serif text-xl text-ink">{tr(loc, "house", { n: house })} · {names[sign]}</h3>
+    <div className="space-y-1.5 text-sm leading-relaxed text-ink-secondary" aria-live="polite" data-testid="chart-detail">
+      <h3 className="font-serif text-lg text-ink">{tr(loc, "house", { n: house })} · {names[sign]}</h3>
       {occupants.length ? (
         <ul className="space-y-1">
           {occupants.map(p => (

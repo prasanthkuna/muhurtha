@@ -10,7 +10,7 @@ export default function DisclaimerPage() {
   const { t } = useLocale();
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <Link
         href="/settings"
         className="inline-flex items-center gap-1 text-sm font-medium text-gold-text"

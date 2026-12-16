@@ -76,7 +76,7 @@ export function QuickMatch({ myName, onSave, renderExtra, hideSave = false }: { 
               glyph: "bond",
             })}
           />
-          <button type="button" onClick={() => setResult(null)} className="min-h-9 rounded-full px-3 text-xs font-semibold text-ink-secondary">
+          <button type="button" onClick={() => setResult(null)} className="min-h-10 rounded-full px-3 text-xs font-semibold text-ink-secondary">
             {t("bond.quick.again")}
           </button>
         </div>
@@ -88,7 +88,7 @@ export function QuickMatch({ myName, onSave, renderExtra, hideSave = false }: { 
         >
           {fill(t("bond.save.cta"), { name: result.partnerName })}
         </button>}
-        <p className="mt-3 text-center text-[11px] leading-relaxed text-ink-tertiary">{t("bond.myth")}</p>
+        <p className="mt-3 text-center text-xs leading-relaxed text-ink-tertiary">{t("bond.myth")}</p>
         {renderExtra ? <div className="mt-5 space-y-3">{renderExtra(result)}</div> : null}
       </section>
     );
@@ -110,7 +110,7 @@ export function QuickMatch({ myName, onSave, renderExtra, hideSave = false }: { 
                 type="button"
                 onClick={() => applyPick(c)}
                 className={
-                  "min-h-9 rounded-full border px-3 text-sm " +
+                  "min-h-10 rounded-full border px-3 text-sm " +
                   (pickedId === c.id ? "border-gold-accent bg-gold-wash text-ink" : "border-line bg-paper text-ink-secondary hover:border-gold-accent/50")
                 }
               >

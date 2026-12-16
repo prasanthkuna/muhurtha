@@ -78,7 +78,7 @@ export default function DecodePage() {
           });
 
   return (
-    <div className="space-y-6" data-testid="decode-loaded">
+    <div className="space-y-4" data-testid="decode-loaded">
       <ShareUnit source="decode" title={views.displayHook} line={views.identitySummary || views.displayHook} planet="Moon" sheet={{ type: "decode", build: buildFull }}>
       <div data-testid="decode-hero" className="space-y-3">
         {luck?.moonSignLabel || luck?.moonSymbol ? (

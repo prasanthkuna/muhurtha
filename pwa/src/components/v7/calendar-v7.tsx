@@ -45,12 +45,12 @@ export function CalendarV7({ v, today }: { v: V7View; today: string }) {
     <>
       <div className="space-y-3" data-testid="v7-calendar">
         <div className="flex items-center justify-between">
-          <button type="button" aria-label={locale === "te" ? "గత నెల" : "Previous month"} disabled={mi === 0} onClick={() => pickMonth(mi - 1)} className="rounded-full p-2 text-ink-secondary disabled:opacity-30"><ChevronLeft className="h-5 w-5" /></button>
+          <button type="button" aria-label={locale === "te" ? "గత నెల" : "Previous month"} disabled={mi === 0} onClick={() => pickMonth(mi - 1)} className="rounded-full p-3 text-ink-secondary disabled:opacity-30"><ChevronLeft className="h-5 w-5" /></button>
           <p className="font-serif text-lg text-ink">{monthName}</p>
-          <button type="button" aria-label={locale === "te" ? "వచ్చే నెల" : "Next month"} disabled={mi >= months.length - 1} onClick={() => pickMonth(mi + 1)} className="rounded-full p-2 text-ink-secondary disabled:opacity-30"><ChevronRight className="h-5 w-5" /></button>
+          <button type="button" aria-label={locale === "te" ? "వచ్చే నెల" : "Next month"} disabled={mi >= months.length - 1} onClick={() => pickMonth(mi + 1)} className="rounded-full p-3 text-ink-secondary disabled:opacity-30"><ChevronRight className="h-5 w-5" /></button>
         </div>
         <div className="grid grid-cols-7 gap-1 text-center">
-          {WEEK[locale === "te" ? "te" : "en"].map((w, i) => <span key={i} className="text-[11px] font-semibold text-ink-tertiary">{w}</span>)}
+          {WEEK[locale === "te" ? "te" : "en"].map((w, i) => <span key={i} className="text-xs font-semibold text-ink-tertiary">{w}</span>)}
           {Array.from({ length: lead }, (_, i) => <span key={`b${i}`} />)}
           {days.map((d) => (
             <button

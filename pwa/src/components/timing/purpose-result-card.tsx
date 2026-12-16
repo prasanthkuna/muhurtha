@@ -90,7 +90,7 @@ export function PurposeResultCard({
             {label} · {status}
             <span
               data-testid="timing-preliminary"
-              className="ml-2 inline-block rounded-full border border-line px-2 py-0.5 align-middle text-[10px] font-medium normal-case tracking-normal text-ink-tertiary"
+              className="ml-2 inline-block rounded-full border border-line px-2 py-0.5 align-middle text-xs font-medium normal-case tracking-normal text-ink-tertiary"
             >
               {t("timing.preliminary")}
             </span>

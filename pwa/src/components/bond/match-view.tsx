@@ -29,7 +29,7 @@ export function MatchView({ match, text }: { match: MatchFull; text: MatchText |
 
       {kuja ? (
         <section className={cn("rounded-2xl border px-4 py-4", kujaTone)} data-testid="kuja-card">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gold-text">{t("bond.kuja.title")}</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gold-text">{t("bond.kuja.title")}</p>
           <p className="mt-1.5 text-[15px] font-medium text-ink">{t(`bond.kuja.pair.${kuja.pair}`)}</p>
           {text?.kuja_note ? <p className="mt-1.5 text-sm leading-relaxed text-ink-secondary">{text.kuja_note}</p> : null}
           <div className="mt-3 grid grid-cols-2 gap-2">
@@ -40,13 +40,13 @@ export function MatchView({ match, text }: { match: MatchFull; text: MatchText |
                   <p className="text-xs text-ink-tertiary">{name}</p>
                   <p className="text-sm font-semibold text-ink">{t(`bond.kuja.status.${side.status}`)}</p>
                   {side.cancellations.slice(0, 2).map((c) => (
-                    <p key={c} className="mt-0.5 flex items-center gap-1.5 text-[11px] leading-snug text-success-ink"><Dot tone="good" />{t(`bond.kuja.rule.${c}`)}</p>
+                    <p key={c} className="mt-0.5 flex items-center gap-1.5 text-xs leading-snug text-success-ink"><Dot tone="good" />{t(`bond.kuja.rule.${c}`)}</p>
                   ))}
                 </div>
               );
             })}
           </div>
-          {kuja.a.approximate || kuja.b.approximate ? <p className="mt-2 text-[11px] text-ink-tertiary">{t("bond.kuja.approx")}</p> : null}
+          {kuja.a.approximate || kuja.b.approximate ? <p className="mt-2 text-xs text-ink-tertiary">{t("bond.kuja.approx")}</p> : null}
         </section>
       ) : null}
 
@@ -68,7 +68,7 @@ export function MatchView({ match, text }: { match: MatchFull; text: MatchText |
               </div>
               <p className="mt-2 text-[13px] leading-relaxed text-ink-secondary">{plain.get(k.id) ?? t(`bond.kootaWhat.${k.id}`)}</p>
               {k.dosha ? (
-                <p className={cn("mt-1.5 text-[12px] font-medium", k.dosha_cancelled ? "text-success-ink" : "text-warning-ink")}>
+                <p className={cn("mt-1.5 text-xs font-medium", k.dosha_cancelled ? "text-success-ink" : "text-warning-ink")}>
                   {k.dosha_cancelled ? <span className="inline-flex items-center gap-1.5"><Dot tone="good" />{t("bond.dosha.cancelled")}</span> : t("bond.dosha.present")}
                   {k.cancel_rule ? ` · ${t(`bond.cancel.${k.cancel_rule}`)}` : ""}
                 </p>

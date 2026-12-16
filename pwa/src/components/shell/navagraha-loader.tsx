@@ -274,7 +274,7 @@ export function NavagrahaLoader({ preparing, name }: { preparing: PackPreparing;
           className="mt-8 w-full max-w-sm rounded-2xl border border-gold-accent/30 bg-gold-wash/40 px-5 py-4 text-left"
           data-testid="loader-preview"
         >
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-gold-text">{t("live.previewTitle")}</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gold-text">{t("live.previewTitle")}</p>
           {preparing.preview.profile ? (
             <>
               <h2 className="mt-2 font-serif text-lg leading-snug text-ink">{preparing.preview.profile.title}</h2>
@@ -302,7 +302,7 @@ export function NavagrahaLoader({ preparing, name }: { preparing: PackPreparing;
 
       {!failed ? (
         <figure className="mt-8 w-full max-w-sm rounded-2xl border border-line bg-paper px-5 py-4 text-left shadow-[0_8px_24px_rgba(36,32,25,0.05)]">
-          <figcaption className="text-[11px] font-semibold uppercase tracking-[0.16em] text-gold-text">
+          <figcaption className="text-xs font-semibold uppercase tracking-[0.16em] text-gold-text">
             {t("loader.mythLabel")}
           </figcaption>
           <p key={myth} className="ngl-fade mt-2 min-h-[4.5rem] text-[15px] leading-relaxed text-ink" data-testid="loader-myth">

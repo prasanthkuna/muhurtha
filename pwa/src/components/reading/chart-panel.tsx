@@ -40,14 +40,14 @@ export function ChartPanel({
   book: Consultation; loc: Loc; selected: number | null; onSelect: (h: number | null) => void; highlight: Highlight; onClear: () => void; onBack?: () => void;
 }) {
   return (
-    <section id="chart" tabIndex={-1} className="reading-chart scroll-mt-20 space-y-3 rounded-[1.35rem] border border-line bg-paper p-4 sm:p-5" aria-labelledby="chart-title">
+    <section id="chart" tabIndex={-1} className="reading-chart scroll-mt-20 space-y-3 rounded-2xl border border-line bg-paper p-4" aria-labelledby="chart-title">
       <div>
-        <h2 id="chart-title" className="font-serif text-2xl text-ink">{tr(loc, "chartTitle")}</h2>
-        <p className="mt-1 text-[15px] leading-relaxed text-ink-secondary">{tr(loc, "chartHint")}</p>
+        <h2 id="chart-title" className="font-serif text-xl text-ink">{tr(loc, "chartTitle")}</h2>
+        <p className="mt-1 text-sm leading-relaxed text-ink-secondary">{tr(loc, "chartHint")}</p>
       </div>
       {highlight ? (
-        <div className="flex flex-wrap items-center justify-between gap-x-3 rounded-xl bg-gold-wash px-3 py-1.5 text-[15px]" role="status">
-          <span className="min-w-0 py-2 text-ink"><span className="text-gold-text">{tr(loc, "showing")}:</span> <span className="font-semibold">{highlight.label}</span></span>
+        <div className="flex flex-wrap items-center justify-between gap-x-3 rounded-xl bg-gold-wash px-3 py-0.5 text-sm" role="status">
+          <span className="min-w-0 py-1.5 text-ink"><span className="text-gold-text">{tr(loc, "showing")}:</span> <span className="font-semibold">{highlight.label}</span></span>
           <span className="flex shrink-0 items-center">
             {onBack ? <button type="button" onClick={onBack} className="min-h-11 px-2 font-semibold text-gold-text">{tr(loc, "back")}</button> : null}
             <button type="button" onClick={onClear} className="min-h-11 px-2 font-semibold text-gold-text">{tr(loc, "clear")}</button>
@@ -55,12 +55,12 @@ export function ChartPanel({
         </div>
       ) : null}
       <RashiChart book={book} loc={loc} selected={selected} onSelect={onSelect} highlight={highlight} />
-      <p className="text-[13px] leading-relaxed text-ink-tertiary">
+      <p className="text-xs leading-relaxed text-ink-tertiary">
         {loc === "te"
-          ? "మూల కోతతో ఉన్న ఇల్లు లగ్నం · వలయం ఉన్న రాశి జన్మరాశి · ↺ అంటే వక్రగతి · ↑ అంటే ఉచ్చ స్థితి"
-          : "Slashed corner: rising sign · Ringed sign: Moon sign · ↺: moving backward · ↑: at its best"} · {tr(loc, "chartNote")}
+          ? "మూల కోతతో ఉన్న ఇల్లు లగ్నం · వలయం ఉన్న రాశి జన్మరాశి · గీత కింద ఉంటే వక్రగతి · ↑ అంటే ఉచ్చ స్థితి"
+          : "Slashed corner: rising sign · Ringed sign: Moon sign · dashed underline: moving backward · ↑: at its best"} · {tr(loc, "chartNote")}
       </p>
-      {selected ? <div className="rounded-2xl border border-line bg-canvas/60 p-4"><ChartDetail book={book} loc={loc} house={selected} /></div> : null}
+      {selected ? <div className="rounded-xl border border-line bg-canvas/60 p-3"><ChartDetail book={book} loc={loc} house={selected} /></div> : null}
       <HouseTable book={book} loc={loc} />
     </section>
   );

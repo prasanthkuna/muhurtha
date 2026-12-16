@@ -104,7 +104,7 @@ export function ProWelcome({
           <span className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-gold-wash to-gold-accent/40 text-gold-text shadow-[0_0_40px_rgba(201,162,74,0.35)] ring-1 ring-gold-accent/40">
             <Crown className="h-8 w-8" strokeWidth={1.5} aria-hidden />
           </span>
-          <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-gold-text">{t("pwel.eyebrow")}</p>
+          <p className="mt-3 text-xs font-semibold uppercase tracking-[0.18em] text-gold-text">{t("pwel.eyebrow")}</p>
           <h1 id="pro-welcome-title" className="mt-1 font-serif text-[1.65rem] leading-tight text-ink">
             {first ? fill(t("pwel.title"), { name: first }) : t("pwel.titleNoName")}
           </h1>
@@ -120,7 +120,7 @@ export function ProWelcome({
           ) : null}
         </div>
 
-        <p className="mt-6 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-tertiary">{t("pwel.section")}</p>
+        <p className="mt-6 text-xs font-semibold uppercase tracking-[0.16em] text-ink-tertiary">{t("pwel.section")}</p>
         <div className="mt-2 grid grid-cols-2 gap-2.5" data-testid="pro-welcome-cards">
           {hero.map((f) => {
             const Icon = ICON[f] ?? Crown;
@@ -148,7 +148,7 @@ export function ProWelcome({
               key={f}
               type="button"
               onClick={() => go(f, "chip")}
-              className="rounded-full border border-line bg-paper px-2.5 py-1 text-[11px] font-medium text-ink-secondary"
+              className="rounded-full border border-line bg-paper px-2.5 py-1 text-xs font-medium text-ink-secondary"
             >
               {t(`pw.s.${f}`)}
             </button>
@@ -183,7 +183,7 @@ export function ProWelcome({
           <button type="button" onClick={onClose} className="mt-3 w-full py-2 text-sm text-ink-secondary">
             {t("pwel.later")}
           </button>
-          <p className="mt-2 text-center text-[11px] text-ink-tertiary">
+          <p className="mt-2 text-center text-xs text-ink-tertiary">
             {until ? `${fill(t("pwel.until"), { date: until })} · ` : ""}
             <Link href="/settings" onClick={onClose} className="underline underline-offset-2">
               {t("pwel.manage")}

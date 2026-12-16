@@ -253,7 +253,7 @@ export function ExplainButton({ term, screen, value, label }: { term: string; sc
         type="button"
         data-testid={`explain-${term}`}
         onClick={() => setOpen(true)}
-        className="inline-flex min-h-9 items-center gap-1 rounded-full border border-line bg-paper px-3 py-1 text-xs font-semibold text-gold-text hover:border-gold-accent/50"
+        className="inline-flex min-h-10 items-center gap-1 rounded-full border border-line bg-paper px-3 py-1 text-xs font-semibold text-gold-text hover:border-gold-accent/50"
       >
         <span aria-hidden>ⓘ</span>
         {text}

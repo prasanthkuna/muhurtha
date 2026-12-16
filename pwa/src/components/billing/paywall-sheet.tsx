@@ -150,7 +150,7 @@ export function PaywallSheet({
           <span className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-gold-wash to-gold-accent/30 text-gold-text ring-1 ring-gold-accent/30">
             <Crown className="h-6 w-6" strokeWidth={1.6} aria-hidden />
           </span>
-          <p className="mt-2.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-gold-text">{t("pw.eyebrow")}</p>
+          <p className="mt-2.5 text-xs font-semibold uppercase tracking-[0.18em] text-gold-text">{t("pw.eyebrow")}</p>
           <h2 id="paywall-title" className="mt-1 font-serif text-[1.4rem] leading-snug text-ink">{title}</h2>
           <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-ink-secondary">{sub}</p>
           {lockedCount > 0 && (r === "general" || r === "chapter") ? (
@@ -179,7 +179,7 @@ export function PaywallSheet({
                   <span className="block text-sm font-semibold text-ink">{t(`pw.f.${f}`)}</span>
                   <span className="block text-xs leading-snug text-ink-secondary">{t(`pw.fs.${f}`)}</span>
                   {f === "bond" ? (
-                    <span className="mt-1 inline-block rounded-full bg-success-wash px-2 py-0.5 text-[11px] font-semibold text-success-ink">
+                    <span className="mt-1 inline-block rounded-full bg-success-wash px-2 py-0.5 text-xs font-semibold text-success-ink">
                       {t("pw.bondBoth")}
                     </span>
                   ) : null}
@@ -190,12 +190,12 @@ export function PaywallSheet({
         </ul>
         <div className="mt-2.5 flex flex-wrap justify-center gap-1.5" data-testid="paywall-strip">
           {strip.map((f) => (
-            <span key={f} className="rounded-full border border-line bg-paper px-2.5 py-1 text-[11px] font-medium text-ink-secondary">
+            <span key={f} className="rounded-full border border-line bg-paper px-2.5 py-1 text-xs font-medium text-ink-secondary">
               {t(`pw.s.${f}`)}
             </span>
           ))}
         </div>
-        <p className="mt-2 text-center text-[11px] text-ink-tertiary">{t("pw.free")}</p>
+        <p className="mt-2 text-center text-xs text-ink-tertiary">{t("pw.free")}</p>
 
         <div className="mt-4 grid grid-cols-2 gap-3" role="radiogroup">
           {(["pro_yearly", "pro_monthly"] as PlanCode[]).map((code) => {
@@ -217,7 +217,7 @@ export function PaywallSheet({
                 )}
               >
                 {yearly ? (
-                  <span className="absolute -top-2.5 left-3 rounded-full bg-gold-button px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-ink">
+                  <span className="absolute -top-2.5 left-3 rounded-full bg-gold-button px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-ink">
                     {t("billing.bestValue")}
                   </span>
                 ) : null}
@@ -230,7 +230,7 @@ export function PaywallSheet({
                     {t(yearly ? "billing.yearlyPer" : "billing.monthlyPer")}
                   </span>
                 </span>
-                <span className={cn("mt-1 block text-[11px]", yearly ? "font-semibold text-success-ink" : "text-ink-tertiary")}>
+                <span className={cn("mt-1 block text-xs", yearly ? "font-semibold text-success-ink" : "text-ink-tertiary")}>
                   {t(yearly ? "billing.yearlyNote" : "billing.monthlyNote")}
                 </span>
               </button>
@@ -256,10 +256,10 @@ export function PaywallSheet({
         </button>
 
         {payments?.mode === "test" ? (
-          <p className="mt-2 text-center text-[11px] text-ink-tertiary">{t("billing.testMode")}</p>
+          <p className="mt-2 text-center text-xs text-ink-tertiary">{t("billing.testMode")}</p>
         ) : null}
 
-        <p className="mt-3 flex items-start justify-center gap-1.5 text-center text-[11px] leading-relaxed text-ink-tertiary">
+        <p className="mt-3 flex items-start justify-center gap-1.5 text-center text-xs leading-relaxed text-ink-tertiary">
           <ShieldCheck className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
           <span>{t("pw.fine")}</span>
         </p>

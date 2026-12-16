@@ -37,7 +37,7 @@ export function ShareCardButton({
         className={cn(
           variant === "icon"
             ? "inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-paper text-gold-text active:bg-gold-wash/50"
-            : "inline-flex min-h-9 items-center gap-1.5 rounded-full border border-gold-accent/30 bg-paper px-3 text-xs font-semibold text-gold-text active:bg-gold-wash/50",
+            : "inline-flex min-h-10 items-center gap-1.5 rounded-full border border-gold-accent/30 bg-paper px-3 text-xs font-semibold text-gold-text active:bg-gold-wash/50",
           className,
         )}
       >

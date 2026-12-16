@@ -63,7 +63,7 @@ export function ShareLanding({
         <>
           <p className="text-center font-serif text-lg leading-snug text-ink">{t("share.friend")}</p>
           <StarTeaser surface="share" onSave={() => void google("teaser")} shareUrl={shareUrl} />
-          <div className="flex items-center gap-3 text-[11px] uppercase tracking-[0.14em] text-ink-tertiary">
+          <div className="flex items-center gap-3 text-xs uppercase tracking-[0.14em] text-ink-tertiary">
             <span className="h-px flex-1 bg-line" />
             {t("welcome.or")}
             <span className="h-px flex-1 bg-line" />

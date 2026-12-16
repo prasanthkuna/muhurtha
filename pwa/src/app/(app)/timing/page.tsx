@@ -168,7 +168,7 @@ function TimingInner() {
   const month = views.horizon("month");
 
   return (
-    <div className="space-y-6" data-testid="timing-loaded">
+    <div className="space-y-4" data-testid="timing-loaded">
       <PageHeader eyebrow={t("timing.eyebrow")} title={t("timing.title")} subtitle={t("timing.subtitle")} />
 
       <div className="flex gap-2 rounded-full border border-line bg-paper p-1">
@@ -178,7 +178,7 @@ function TimingInner() {
             setMode("check");
             setResult(null);
           }}
-          className={`flex-1 rounded-full py-2 text-xs font-semibold sm:text-sm ${
+          className={`min-h-11 flex-1 rounded-full py-2 text-xs font-semibold sm:text-sm ${
             mode === "check" ? "bg-gold-wash text-gold-text" : "text-ink-secondary"
           }`}
         >
@@ -190,7 +190,7 @@ function TimingInner() {
             setMode("find");
             setResult(null);
           }}
-          className={`flex-1 rounded-full py-2 text-xs font-semibold sm:text-sm ${
+          className={`min-h-11 flex-1 rounded-full py-2 text-xs font-semibold sm:text-sm ${
             mode === "find" ? "bg-gold-wash text-gold-text" : "text-ink-secondary"
           }`}
         >
@@ -209,7 +209,7 @@ function TimingInner() {
               setResult(null);
               setErrorMsg(null);
             }}
-            className={`rounded-full px-3 py-2 text-xs font-medium transition-colors sm:text-sm ${
+            className={`min-h-10 rounded-full px-3 py-2 text-xs font-medium transition-colors sm:text-sm ${
               purpose === p.id
                 ? "bg-gold-wash text-gold-text ring-1 ring-gold-accent/30"
                 : "border border-line bg-paper text-ink-secondary hover:border-gold-accent/40"
@@ -283,7 +283,7 @@ function TimingInner() {
       ) : null}
 
       {result && purpose ? (
-        <div ref={resultRef} className="scroll-mt-4 space-y-6">
+        <div ref={resultRef} className="scroll-mt-4 space-y-4">
           <PurposeResultCard result={result} purposeId={purpose} mode={mode} />
           {result.candidateDates.length > 1 ? (
             <ProseBlock>

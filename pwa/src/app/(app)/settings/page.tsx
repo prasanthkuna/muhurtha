@@ -176,7 +176,7 @@ export default function SettingsPage() {
   const dash = birthState === "error" ? "?" : "—";
 
   return (
-    <div className="space-y-8 pb-4" data-testid="settings-loaded">
+    <div className="space-y-5 pb-4" data-testid="settings-loaded">
       <HashScroll ready={birthState !== "loading"} />
       <PageHeader
         eyebrow={t("settings.profileEyebrow")}
@@ -212,7 +212,7 @@ export default function SettingsPage() {
               type="button"
               disabled={langBusy}
               onClick={() => void changeLanguage(code)}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium transition-colors ${
+              className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium transition-colors ${
                 locale === code
                   ? "bg-gold-wash text-gold-text ring-1 ring-gold-accent/30"
                   : "border border-line bg-paper text-ink-secondary hover:border-gold-accent/40"

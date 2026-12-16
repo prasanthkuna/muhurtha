@@ -307,7 +307,7 @@ function AskInner() {
                     updateThread(key, (t) => ({ ...t, sessionId: s.id, messages: loaded }));
                   })();
                 }}
-                className="min-h-9 shrink-0 rounded-full border border-line bg-paper px-3 py-1.5 text-sm text-ink-secondary hover:border-gold-accent/50"
+                className="min-h-10 shrink-0 rounded-full border border-line bg-paper px-3 py-1.5 text-sm text-ink-secondary hover:border-gold-accent/50"
               >
                 {clipWords(s.title, 42)}
               </button>
@@ -333,7 +333,7 @@ function AskInner() {
           ) : null}
           <button
             type="button"
-            className="mt-2 min-h-9 text-sm font-medium text-gold-text"
+            className="mt-2 min-h-10 text-sm font-medium text-gold-text"
             disabled={busy}
             onClick={() => {
               if (!selected) return void send(fill(t("ask.chapterQ"), { title: currentChapter.title }));
@@ -360,7 +360,7 @@ function AskInner() {
                 key={s}
                 type="button"
                 onClick={() => void send(s)}
-                className="rounded-full border border-line bg-paper px-3 py-2 text-left text-sm text-ink-secondary hover:border-gold-accent/50"
+                className="min-h-10 rounded-full border border-line bg-paper px-3 py-2 text-left text-sm text-ink-secondary hover:border-gold-accent/50"
               >
                 {s}
               </button>
@@ -406,7 +406,7 @@ function AskInner() {
         {retryQ && !busy ? (
           <div className="rounded-2xl border border-gold-accent/40 bg-gold-wash/40 px-4 py-3 text-sm text-ink-secondary" data-testid="ask-busy">
             <p>{fill(t("ask.busy"), { s: retryQ.s })}</p>
-            <button type="button" className="mt-2 min-h-9 font-medium text-gold-text" onClick={() => void send(retryQ.q)}>
+            <button type="button" className="mt-2 min-h-10 font-medium text-gold-text" onClick={() => void send(retryQ.q)}>
               {t("ask.retry")}
             </button>
           </div>

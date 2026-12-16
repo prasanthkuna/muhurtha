@@ -80,7 +80,7 @@ export function DecodeV6({ d6, luck, footer }: { d6: Decode6View; luck: NatalLuc
         <section className={tile} data-testid="decode6-week">
           <div className="flex items-baseline justify-between gap-2">
             <p className={label}>{t("d6.week")}</p>
-            <p className="text-[11px] text-ink-tertiary">{t("d6.weekNote")}</p>
+            <p className="text-xs text-ink-tertiary">{t("d6.weekNote")}</p>
           </div>
           <p className="mt-2 text-[16px] font-medium leading-relaxed text-ink">{week}</p>
         </section>

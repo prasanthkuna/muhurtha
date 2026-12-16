@@ -75,7 +75,7 @@ export function TodayTimingPanel({
         <div className="space-y-2" data-testid="today-windows-done">
           <p className="text-sm text-ink-secondary">{t("today.windowsDone")}</p>
           {onTomorrow ? (
-            <button type="button" onClick={onTomorrow} className="min-h-9 text-sm font-medium text-gold-text">
+            <button type="button" onClick={onTomorrow} className="min-h-11 text-sm font-medium text-gold-text">
               {t("today.seeTomorrow")} →
             </button>
           ) : null}

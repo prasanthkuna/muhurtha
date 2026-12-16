@@ -53,7 +53,7 @@ export function StagePicker({ stage, onChange }: { stage: Stage | null; onChange
             role="radio"
             aria-checked={stage === s}
             onClick={() => onChange(s)}
-            className={cn("shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold", stage === s ? "border-ink bg-ink text-paper" : "border-line bg-paper text-ink-secondary")}
+            className={cn("min-h-10 shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold", stage === s ? "border-ink bg-ink text-paper" : "border-line bg-paper text-ink-secondary")}
             data-testid={`bond-stage-${s}`}
           >
             {t(`bstage.${s}`)}
@@ -128,7 +128,7 @@ export function StageInsightCard({ stage, source }: { stage: Stage | null; sourc
       {ins.stage === "married" || ins.stage === "planning_marriage" ? (
         <Link href="/family" className="inline-block text-sm font-semibold text-gold-text underline-offset-4 hover:underline" data-testid="bond-family-link">{t("fam.open")} →</Link>
       ) : null}
-      <p className="text-[11px] text-ink-tertiary">{t("bstage.noTime")}{ins.approximate ? ` ${t("bond.approx")}` : ""}</p>
+      <p className="text-xs text-ink-tertiary">{t("bstage.noTime")}{ins.approximate ? ` ${t("bond.approx")}` : ""}</p>
     </section>
     </ShareUnit>
   );
@@ -171,7 +171,7 @@ export function SavedPeople({ stage, refreshKey = 0 }: { stage: Stage | null; re
           {open === p.id ? <div className="mt-3"><StageInsightCard stage={stage} source={{ partner_id: p.id }} /></div> : null}
         </div>
       ))}
-      <p className="text-[11px] text-ink-tertiary">{t("bstage.savedNote")}</p>
+      <p className="text-xs text-ink-tertiary">{t("bstage.savedNote")}</p>
     </section>
   );
 }
@@ -193,7 +193,7 @@ export function SavePersonButton({ name, b, onSaved }: { name: string; b: Record
           setState((e as { code?: string }).code === "partners_full" ? "full" : "idle");
         }
       }}
-      className="min-h-9 rounded-full border border-gold-accent/40 px-3 text-xs font-semibold text-gold-text"
+      className="min-h-10 rounded-full border border-gold-accent/40 px-3 text-xs font-semibold text-gold-text"
       data-testid="bond-save-person"
     >
       {t("bstage.save")}

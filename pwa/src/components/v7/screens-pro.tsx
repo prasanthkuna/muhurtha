@@ -23,7 +23,7 @@ const TARA_N: Record<string, [string, string]> = { Janma: ["జన్మ", "ज�
 const taraName = (t: string, l: Lg) => (l === "en" ? t : TARA_N[t]?.[l === "te" ? 0 : 1] ?? t);
 const lg = (l: string): Lg => (l === "te" || l === "hi" ? l : "en");
 const fmt = (iso: string, l: Lg, o: Intl.DateTimeFormatOptions) => new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso).toLocaleDateString(l === "te" ? "te-IN" : l === "hi" ? "hi-IN" : "en-IN", { ...o, timeZone: "Asia/Kolkata" });
-const pill = (ok: boolean) => cn("inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold", ok ? "border-emerald-700/30 bg-emerald-50 text-emerald-800" : "border-rose-700/25 bg-rose-50 text-rose-800");
+const pill = (ok: boolean) => cn("inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-semibold", ok ? "border-emerald-700/30 bg-emerald-50 text-emerald-800" : "border-rose-700/25 bg-rose-50 text-rose-800");
 
 export function DayFactors({ v, date }: { v: V7View; date: string }) {
   const cp = v.calendar_pro;
@@ -61,8 +61,8 @@ export function CalendarPro({ v, month }: { v: V7View; month: string }) {
     <section className={v7Tile} data-testid="pro-calendar">
       <p className={label}>{t.cal}</p>
       {m?.gist ? <p className="mt-2 text-[15px] leading-relaxed text-ink">{m.gist}</p> : null}
-      <p className="mt-3 text-[12px] font-semibold text-gold-text">{t.best} ({rows.length}) · {t.bestOn} ({rows.filter((d) => d.on).length})</p>
-      <table className="mt-2 w-full text-[12px]">
+      <p className="mt-3 text-xs font-semibold text-gold-text">{t.best} ({rows.length}) · {t.bestOn} ({rows.filter((d) => d.on).length})</p>
+      <table className="mt-2 w-full text-xs">
         <thead><tr className="text-left text-ink-tertiary"><th className="py-1 font-semibold">{t.date}</th><th className="py-1 font-semibold">{t.star}</th><th className="py-1 font-semibold">{t.tara}</th><th className="py-1 font-semibold">{t.area}</th></tr></thead>
         <tbody>{rows.map((d) => (
           <tr key={d.date} className={cn("border-t border-line/60", d.on ? "font-semibold text-ink" : "text-ink-secondary")}>
@@ -88,7 +88,7 @@ export function BondPro({ v }: { v: V7View }) {
   return (
     <details className={v7Tile} data-testid="pro-bond">
       <summary className={label + " cursor-pointer"}>{t.areas}</summary>
-      <table className="mt-1 w-full text-[12px]"><tbody>{bp.rows.map((r) => (
+      <table className="mt-1 w-full text-xs"><tbody>{bp.rows.map((r) => (
         <tr key={r.h} className="border-t border-line/60 align-top">
           <td className="py-1.5 pr-2 font-semibold text-ink">{AREA[l][r.h - 1]}<br /><span className="inline-flex items-center gap-1.5 font-normal text-ink-tertiary"><Dot tone={r.strength === "strong" ? "good" : r.strength === "weak" ? "weak" : "gold"} />{sw(r.strength)}</span></td>
           <td className="py-1.5 text-ink-secondary">{r.line}<br />{near(r.next).length ? <span className="text-ink-tertiary">{t.next}: {near(r.next).map((w, i) => <span key={i} className="mr-2 inline-block whitespace-nowrap">{fmt(w.start_iso, l, { year: "numeric" })}–{fmt(w.end_iso, l, { year: "numeric" })} <PlanetMark planet={w.ad} className="text-gold-text" /> {grahaName(w.ad, l) || w.ad}, {t[w.outcome] ?? w.outcome}</span>)}</span> : r.next.length ? null : <span className="text-ink-tertiary">{t.next}: {t.none}</span>}</td>

@@ -57,7 +57,7 @@ export function MuhSegment({
           type="button"
           onClick={() => onChange(o.id)}
           className={cn(
-            "rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
+            "min-h-10 rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
             value === o.id
               ? "bg-gold-wash text-gold-text"
               : "border border-line bg-paper text-ink-secondary",

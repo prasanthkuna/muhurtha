@@ -80,7 +80,7 @@ export function InstallChip({
         onClick={() => setOpen(true)}
         data-testid="install-chip"
         className={cn(
-          "inline-flex min-h-9 items-center gap-1.5 rounded-full bg-gold-button px-3 text-xs font-semibold text-ink shadow-sm",
+          "inline-flex min-h-10 items-center gap-1.5 rounded-full bg-gold-button px-3 text-xs font-semibold text-ink shadow-sm",
           className,
         )}
       >

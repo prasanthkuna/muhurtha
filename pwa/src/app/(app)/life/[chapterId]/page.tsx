@@ -129,7 +129,7 @@ export default function LifeChapterPage() {
           });
 
   return (
-    <article className="space-y-6" data-testid="chapter-page" data-tense={chapter.tense}>
+    <article className="space-y-4" data-testid="chapter-page" data-tense={chapter.tense}>
       <Link
         href="/life"
         className="inline-flex items-center gap-1 text-sm font-medium text-gold-text transition-colors hover:text-gold-accent"
@@ -183,7 +183,7 @@ export default function LifeChapterPage() {
 
       {chapter.body ? (
         <ProseBlock>
-          <p className="whitespace-pre-wrap text-base leading-relaxed text-ink-secondary" data-testid="chapter-body">{chapter.body}</p>
+          <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-ink-secondary" data-testid="chapter-body">{chapter.body}</p>
         </ProseBlock>
       ) : null}
 

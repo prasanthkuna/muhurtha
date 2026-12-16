@@ -80,7 +80,7 @@ function MatchInner() {
             </Link>
           </div>
           <button type="button" onClick={() => setRes(null)} className="mt-3 w-full text-center text-xs font-semibold text-ink-tertiary">{t("bond.quick.again")}</button>
-          <p className="mt-3 text-center text-[11px] leading-relaxed text-ink-tertiary">{t("bond.myth")}</p>
+          <p className="mt-3 text-center text-xs leading-relaxed text-ink-tertiary">{t("bond.myth")}</p>
         </section>
       ) : (
         <div className="space-y-5" data-testid="public-match">
@@ -101,7 +101,7 @@ function MatchInner() {
           <button type="button" disabled={busy} onClick={() => void run()} className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-gold-button text-sm font-semibold text-ink shadow-sm disabled:opacity-60" data-testid="public-cta">
             {busy ? t("bond.quick.busy") : t("match.cta")}
           </button>
-          <p className="text-center text-[11px] text-ink-tertiary">{t("match.privacy")}</p>
+          <p className="text-center text-xs text-ink-tertiary">{t("match.privacy")}</p>
         </div>
       )}
     </PublicShell>

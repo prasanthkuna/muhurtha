@@ -54,7 +54,7 @@ export function ReadingBook({ book, period }: { book: Consultation; readerKey?: 
     const yogas = <YogaList book={book} loc={loc} period={period} onShow={(h, key) => show(h, "yoga:" + key, "patterns")} activeKey={activeKey?.startsWith("yoga:") ? activeKey.slice(5) : null} />;
     const hasPatterns = rest.some(c => c.id === "patterns");
     return (
-      <article className="reading-book space-y-5" data-testid="decode-loaded" data-decode-version={book.version} lang={loc} id="reading">
+      <article className="reading-book space-y-4" data-testid="decode-loaded" data-decode-version={book.version} lang={loc} id="reading">
         <ReadingHero book={book} card={portrait} onChip={c => showChip(c, "portrait")} activeChip={activeKey?.startsWith("portrait:") ? activeKey.slice(9) : null} />
         {chart}
         {rest.map(ch => (
@@ -76,8 +76,8 @@ export function ReadingBook({ book, period }: { book: Consultation; readerKey?: 
     `${starName(loc, book.star)} · ${tr(loc, "pada", { n: book.pada })}`,
   ];
   return (
-    <article className="reading-book space-y-5" data-testid="decode-loaded" data-decode-version={book.version} lang={loc} id="reading">
-      <div className="reading-hero relative overflow-hidden rounded-[1.6rem] border border-line bg-paper p-5" style={{ backgroundImage: "radial-gradient(ellipse at top right, var(--gold-wash), transparent 75%)" }}>
+    <article className="reading-book space-y-4" data-testid="decode-loaded" data-decode-version={book.version} lang={loc} id="reading">
+      <div className="reading-hero relative overflow-hidden rounded-2xl border border-line bg-paper p-4" style={{ backgroundImage: "radial-gradient(ellipse at top right, var(--gold-wash), transparent 75%)" }}>
         <OrbitBackdrop />
         <div className="relative flex items-center gap-4">
           <SignMedallion signKey={RASHI_KEYS[book.moon]} size="lg" />
