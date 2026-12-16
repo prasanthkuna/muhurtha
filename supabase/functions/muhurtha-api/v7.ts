@@ -266,7 +266,9 @@ async function scriptGuard(ctx: Ctx, out: Record<string, unknown>, name: string)
   let r: ResponseObject | null = null;
   try {
     r = await createResponse({
-      system: `${TE_FIX_SYS}\nJSON only.`,
+      system: name.startsWith("book_")
+        ? "For each indexed paragraph, render only the foreign words in natural Telugu script. Keep the full paragraph, astrological terms, names, qualifications and numbers intact. Preserve each index. Return JSON only."
+        : `${TE_FIX_SYS}\nJSON only.`,
       user: bad.map((b, i) => `${i}: ${b.text}`).join("\n"),
       schemaName: "v7_script_fix", schema: { type: "object", additionalProperties: false, required: ["lines"], properties: { lines: { type: "array", items: { type: "object", additionalProperties: false, required: ["i", "text"], properties: { i: { type: "integer" }, text: { type: "string" } } } } } },
       maxOutputTokens: 4000, reasoningEffort: "low", background: false, timeoutMs: 90_000, metadata: { reading_id: ctx.readingId, purpose: "v7", part: `${name}_script` },
@@ -593,7 +595,7 @@ export async function writeV7(admin: SupabaseClient | null, readingId: string, o
   if (screens.has("decode") && vc?.exact && vc.resolution?.state !== "conflict" &&
       (L === "en" || L === "te") && (f.age ?? 0) >= 18) {
     const book = await composeBook(vc, L, async (name, system, payload, schema, limit) =>
-      (await call({ ...ctx, ids: [] }, system, payload, name, schema, limit, "low", { guard: false })).out
+      (await call({ ...ctx, ids: [] }, system, payload, name, schema, limit, "low", { guard: name !== "book_outline" })).out
     );
     if (!book) return { ok: false, error: "consultation_validation", cost_usd: ctx.tot.cost, calls: ctx.tot.calls };
     v.book = book;
