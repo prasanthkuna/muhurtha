@@ -144,6 +144,11 @@ export function nativeText(value: unknown, lang: Language): value is string {
     : /[a-z]/i.test(value) && !/(?!\p{Script=Latin})\p{L}/u.test(value);
 }
 
+/** What made a card fail the script check (for logs only). */
+const scriptDetail = (c: Card) => [c.title, c.gist, c.strong, c.watch, c.action, ...(c.paragraphs ?? [])]
+  .map(t => String(t))
+  .flatMap(t => !(nativeText(t, "te") as boolean) ? [t.match(/[^\u0c00-\u0c7f\s.,;:!?()'"“”’–—-]/gu)?.join("").slice(0, 20) ?? "other:" + t.slice(0, 40)] : []).join(" | ");
+
 /** Tamil words written in Telugu script slip past a script check. ఱ and ఴ are not used in modern Telugu prose. */
 export const TAMIL_IN_TELUGU = /[ఱఴ]/u;
 const JARGON: Record<Language, RegExp> = {
@@ -244,18 +249,54 @@ export async function composeBook(c: Chart, lang: Language, generate: Generate):
   const groups: Brief[][] = [];
   for (let i = 0; i < plan.length; i += 3) groups.push(plan.slice(i, i + 3));
   const drafts = (await Promise.all(groups.map(group => draft(group)))).flat();
+  const fixSystem = lang === "te"
+    ? "కింది పాఠాలను అదే అర్థంతో, అదే వాక్యాల సంఖ్యతో తెలుగులో మాత్రమే తిరిగి రాయండి. తెలుగు లిపిలో లేని అక్షరాలు (తమిళం, థాయ్, ఆంగ్లం మొదలైనవి) ఒక్కటి కూడా ఉండకూడదు; వాటి స్థానంలో సహజమైన తెలుగు పదాలు వాడండి. ఱ, ఴ అక్షరాలు వాడవద్దు. గ్రహాల పేర్లు, రాశుల పేర్లు, భావాల సంఖ్యలు రాయవద్దు. JSON మాత్రమే ఇవ్వండి."
+    : "Rewrite each text with the same meaning and the same number of sentences, in plain English in Latin script only. Return only JSON.";
+  /** Foreign-script words are the usual failure in Telugu. Rewrite only the passages that carry them, not the whole card. */
+  async function fixScript(card: Card, brief: Brief): Promise<Card | null> {
+    const fields = ["title", "gist", "strong", "watch", "action"] as const;
+    const bad: { at: string; text: string }[] = [];
+    for (const f of fields) if (!(nativeText(card[f], lang) as boolean)) bad.push({ at: f, text: String(card[f]) });
+    (card.paragraphs ?? []).forEach((p, i) => { if (!(nativeText(p, lang) as boolean)) bad.push({ at: "p" + i, text: String(p) }); });
+    if (!bad.length || bad.length > 5) return null;
+    const out = await generate("book_fix_" + brief.id, fixSystem, JSON.stringify({ texts: bad.map(b => b.text) }), object({ texts: array(str, bad.length, bad.length) }), bad.length * 900);
+    const fixed = out?.texts;
+    if (!Array.isArray(fixed) || fixed.length !== bad.length) return null;
+    const next: Card = { ...card, paragraphs: [...card.paragraphs] };
+    bad.forEach((b, i) => {
+      const text = String(fixed[i]);
+      if (b.at.startsWith("p")) next.paragraphs[Number(b.at.slice(1))] = text;
+      else (next as unknown as Record<string, string>)[b.at] = text;
+    });
+    return next;
+  }
+  /** The card if it passes, after at most one passage-level script fix; otherwise null with the reason logged. */
+  async function settle(card: Card | undefined, brief: Brief): Promise<{ card: Card | null; issue: string | null }> {
+    if (!card) return { card: null, issue: "missing" };
+    const issue = cardIssue(card, brief, lang, seen);
+    if (!issue) return { card, issue };
+    if (issue.includes("script")) {
+      console.log("[book]", lang, brief.id, "script detail", scriptDetail(card));
+      const fixed = await fixScript(card, brief);
+      const after = fixed ? cardIssue(fixed, brief, lang, seen) : "fix_failed";
+      if (fixed && !after) return { card: fixed, issue: null };
+      return { card: null, issue: "after_fix:" + after };
+    }
+    return { card: null, issue };
+  }
   const seen = new Set<string>(), cards: Card[] = [];
   let repairs = 0;
   for (const brief of plan) {
-    let card = drafts.find(item => item?.id === brief.id);
-    if (!card || cardIssue(card, brief, lang, seen)) {
-      if (++repairs > 2) return null;
-      [card] = await draft([brief], cards.map(x => x.title));
-      if (!card || cardIssue(card, brief, lang, seen)) return null;
+    let res = await settle(drafts.find(item => item?.id === brief.id), brief);
+    if (!res.card) {
+      console.log("[book]", lang, brief.id, "repair", res.issue);
+      if (++repairs > 3) { console.log("[book]", lang, "too many repairs"); return null; }
+      const [again] = await draft([brief], cards.map(x => x.title));
+      res = await settle(again, brief);
+      if (!res.card) { console.log("[book]", lang, brief.id, "rejected", res.issue); return null; }
     }
-    cards.push({ ...card, chips: evidenceChips(c, card.basis, lang) });
-  }
-  return { version: BOOK_VERSION, locale: lang, lagna: c.lagna, moon: c.moonSign,
+    cards.push({ ...res.card, chips: evidenceChips(c, res.card.basis, lang) });
+  }  return { version: BOOK_VERSION, locale: lang, lagna: c.lagna, moon: c.moonSign,
     star: c.moonNak, pada: c.moonPada, chapters: cards, yogas: bookYogas(c, lang),
     planets: Object.values(c.planets).map(p => ({ name: p.p, degree: Math.floor(p.deg * 100) / 100, house: p.house, sign: p.sign,
       rules: p.rules, aspects: ["Rahu","Ketu"].includes(p.p) ? [] : p.aspects, dignity: p.dignity, retro: p.retro })) };

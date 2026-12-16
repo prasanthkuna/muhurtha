@@ -107,6 +107,36 @@ Deno.test("an edition in each language has the same cards, chips, yogas and plan
   assertEquals(orders[0], plan.map(p => p.id));
 });
 
+Deno.test("a foreign-script word in one passage is fixed in place instead of redrafting the card", async () => {
+  const target = plan[2].id, names: string[] = [];
+  const book = await composeBook(chart, "te", async (name, _system, payload) => {
+    names.push(name);
+    if (name.startsWith("book_fix_")) {
+      const { texts } = JSON.parse(payload) as { texts: string[] };
+      return { texts: texts.map(t => t.replace(/ ละเอียด/gu, "")) };
+    }
+    const { assignments } = JSON.parse(payload) as { assignments: { id: string; basis: string[] }[] };
+    return { cards: assignments.map(a => {
+      const ok = card(a.id, a.basis, "te");
+      return a.id === target ? { ...ok, paragraphs: [ok.paragraphs[0] + " ละเอียด", ok.paragraphs[1]] } : ok;
+    }) };
+  });
+  assert(book, "published after the passage fix");
+  assertEquals(names.filter(x => x.startsWith("book_fix_")).length, 1);
+  assertEquals(names.filter(x => !x.startsWith("book_fix_")).length, Math.ceil(plan.length / 3), "no card was redrafted");
+  assert(book.chapters.every(c => c.paragraphs.every(p => nativeText(p, "te"))));
+  // A fix that still leaves foreign script falls back to one redraft, then stops.
+  let drafts = 0;
+  const stuck = await composeBook(chart, "te", async (name, _system, payload) => {
+    if (name.startsWith("book_fix_")) return { texts: (JSON.parse(payload) as { texts: string[] }).texts };
+    drafts++;
+    const { assignments } = JSON.parse(payload) as { assignments: { id: string; basis: string[] }[] };
+    return { cards: assignments.map(a => { const ok = card(a.id, a.basis, "te"); return { ...ok, gist: ok.gist + " ละเอียด" }; }) };
+  });
+  assertEquals(stuck, null);
+  assert(drafts <= Math.ceil(plan.length / 3) + 4);
+});
+
 Deno.test("yogas always carry a meaning and a rule in both languages, written in the right script", () => {
   for (const lang of ["en", "te"] as const) {
     for (const y of bookYogas(chart, lang, 12)) {
