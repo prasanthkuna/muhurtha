@@ -23,7 +23,7 @@ import { DecodeV6 } from "@/components/decode/decode-v6";
 import { ReadingBook } from "@/components/v7/reading-book";
 import { edition } from "@/lib/consultation";
 import { DecodeV7 } from "@/components/v7/decode-v7";
-import { v7User } from "@/lib/v7";
+import { currentPeriod, v7User } from "@/lib/v7";
 import { isGuide4 } from "@/components/v7/life-guide";
 
 /** MUH-25: Decode's chapter title is the Life map's current stretch (falls back to the older chapter list). */
@@ -39,7 +39,7 @@ const ADULT_ONLY_DOMAINS = new Set(["career", "money", "business", "relationship
 
 export default function DecodePage() {
   const { t, locale } = useLocale();
-  const { views, loading, error, pack, preparing, activeLifeStage, activeChartProfileId, today, userId } = useAppData();
+  const { views, loading, error, pack, preparing, activeLifeStage, today, userId } = useAppData();
 
   if (loading && !pack) return <LoadingState message={t("decode.opening")} />;
   if (preparing && (!views || !pack)) return <ReadingUnavailable title={t("nav.decode")} />;
@@ -54,7 +54,10 @@ export default function DecodePage() {
   // MUH-16 v7 (owner allowlist only) takes precedence over v6 when the reading carries it.
   const v7 = !isChildStage(activeLifeStage) && v7User(userId) ? views.v7 : null;
   const book = edition(v7?.book, locale);
-  if (book) return <><ReadingBook book={book} readerKey={[userId, activeChartProfileId ?? "self"].join(":")} /><AfterReadingInstall userId={userId} /></>;
+  if (book) {
+    const now = currentPeriod(v7);
+    return <><ReadingBook book={book} period={{ md: now?.md.planet, ad: now?.ad.planet }} /><AfterReadingInstall userId={userId} /></>;
+  }
   if (v7?.decode && v7.locale === locale) return <DecodeV7 v={v7} sign={views.natalLuck} chapterTitle={guideNowTitle(v7.life?.guide) ?? v7.life?.chapters?.find((x) => x.chapter_id === v7.life?.current_chapter_id)?.title ?? views.currentChapter()?.title} footer={<AfterReadingInstall userId={userId} />} />;
   const d6 = isChildStage(activeLifeStage) ? null : views.decode6;
   if (d6) return <DecodeV6 d6={d6} luck={luck} footer={<AfterReadingInstall userId={userId} />} />;

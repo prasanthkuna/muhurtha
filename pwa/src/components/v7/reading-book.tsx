@@ -1,92 +1,99 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useState } from "react";
 import Link from "next/link";
-import { grahaName } from "@/design-system/graha";
-import { NAK_TE, SIGN_TE, type Consultation } from "@/lib/consultation";
+import { OrbitBackdrop } from "@/components/celestial/orbit-backdrop";
+import { SignMedallion } from "@/components/celestial/sign-medallion";
+import { ChartPanel } from "@/components/reading/chart-panel";
+import { signNames, starName, tr } from "@/components/reading/labels";
+import type { Highlight } from "@/components/reading/rashi-chart";
+import { ReadingCard, ReadingHero } from "@/components/reading/reading-card";
+import { YogaList, type ReadingPeriod } from "@/components/reading/yoga-list";
+import { RASHI_KEYS } from "@/design-system/rashi";
+import { isCardBook, type Chip, type Consultation } from "@/lib/consultation";
 
-const labels = (names: Record<string, string>, te: boolean) => te ? Object.values(names) : Object.keys(names);
+const smooth = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
 
-function ChartTable({ book }: { book: Consultation }) {
-  const te = book.locale === "te";
-  const signs = labels(SIGN_TE, te);
-  const planet = (p: string) => te ? grahaName(p, "te") : p;
-  const occupants = (h: number, field: "house" | "aspects") =>
-    book.planets.filter(p => field === "house" ? p.house === h : p.aspects.includes(h)).map(p => field === "house" && p.degree != null ? planet(p.name) + " " + p.degree.toFixed(2) + "°" : planet(p.name)).join(", ") || "—";
-  return (
-    <details className="reading-facts">
-      <summary>{te ? "పన్నెండు భావాలు, గ్రహస్థితులు" : "The twelve houses and their rulers"}</summary>
-      <p>{te ? "లాహిరి అయనాంశం · రాశికి ఒక భావం · రాహుకేతువుల దృష్టులు లెక్కించలేదు" : "Lahiri sidereal · Whole signs · Nodal aspects excluded"}</p>
-      <ol>
-        {Array.from({ length: 12 }, (_, i) => {
-          const h = i + 1;
-          const lord = book.planets.find(p => p.rules.includes(h));
-          return (
-            <li key={h}>
-              <h3>{h} · {signs[(book.lagna + i) % 12]}</h3>
-              <dl>
-                <dt>{te ? "గ్రహాలు" : "Occupants"}</dt><dd>{occupants(h, "house")}</dd>
-                <dt>{te ? "అధిపతి" : "Ruler"}</dt>
-                <dd>{lord ? (te ? `${planet(lord.name)} · ${lord.house}వ భావం` : `${planet(lord.name)} in house ${lord.house}`) : "—"}</dd>
-                <dt>{te ? "దృష్టులు" : "Aspected by"}</dt><dd>{occupants(h, "aspects")}</dd>
-              </dl>
-            </li>
-          );
-        })}
-      </ol>
-    </details>
-  );
+function go(id: string) {
+  const el = document.getElementById(id);
+  el?.scrollIntoView({ behavior: smooth(), block: "start" });
+  el?.focus({ preventScroll: true });
 }
 
-export function ReadingBook({ book, readerKey }: { book: Consultation; readerKey: string }) {
-  const storageKey = "reading-progress:" + readerKey + ":" + book.locale;
-  const [resume, setResume] = useState("");
-  useEffect(() => {
-    try { setResume(sessionStorage.getItem(storageKey) ?? ""); } catch { /* optional */ }
-    if (typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(entries => {
-      const current = entries.find(e => e.isIntersecting);
-      if (!current) return;
-      try { sessionStorage.setItem(storageKey, current.target.id); } catch { /* private mode */ }
-    }, { rootMargin: "-20% 0px -50% 0px" });
-    document.querySelectorAll(".reading-chapter").forEach(el => observer.observe(el));
-    return () => observer.disconnect();
-  }, [storageKey]);
-  const continueAt = book.chapters.find(ch => "part-" + ch.id === resume && ch.id !== "portrait");
-  function jump(id: string) {
-    const target = document.getElementById(id);
-    if (id === "houses") target?.querySelector("details")?.setAttribute("open", "");
-    target?.focus({ preventScroll: true });
-    target?.scrollIntoView({ block: "start" });
-    setResume("");
+/** Verdict-first reading (consultation2) and, for older readings, the essay edition (consultation1), under one hero and one interactive chart. */
+export function ReadingBook({ book, period }: { book: Consultation; readerKey?: string; period?: ReadingPeriod }) {
+  const loc = book.locale;
+  const cards = isCardBook(book);
+  const [selected, setSelected] = useState<number | null>(1);
+  const [highlight, setHighlight] = useState<Highlight>(null);
+  const [activeKey, setActiveKey] = useState<string | null>(null);
+  const [origin, setOrigin] = useState<string | null>(null);
+
+  function show(h: NonNullable<Highlight>, key: string, from: string) {
+    setHighlight(h);
+    setActiveKey(key);
+    setOrigin(from);
+    const house = h.houses[0] ?? book.planets.find(p => p.name === h.planets[0])?.house;
+    if (house) setSelected(house);
+    go("chart");
   }
-  const te = book.locale === "te";
-  const sign = labels(SIGN_TE, te);
-  const star = labels(NAK_TE, te)[book.star];
+  const showChip = (chip: Chip, cardId: string) => show({ label: chip.label, houses: chip.houses, planets: chip.planets }, cardId + ":" + chip.id, "part-" + cardId);
+  const clear = () => { setHighlight(null); setActiveKey(null); };
+  const back = origin ? () => { go(origin); } : undefined;
+
+  const chart = <ChartPanel book={book} loc={loc} selected={selected} onSelect={setSelected} highlight={highlight} onClear={clear} onBack={back} />;
+  const footer = (
+    <footer>
+      <Link href="/life">{tr(loc, "cont")} →</Link>
+      <Link href="/bond">{tr(loc, "bond")} →</Link>
+    </footer>
+  );
+
+  if (cards) {
+    const [portrait, ...rest] = book.chapters;
+    const yogas = <YogaList book={book} loc={loc} period={period} onShow={(h, key) => show(h, "yoga:" + key, "patterns")} activeKey={activeKey?.startsWith("yoga:") ? activeKey.slice(5) : null} />;
+    const hasPatterns = rest.some(c => c.id === "patterns");
+    return (
+      <article className="reading-book space-y-5" data-testid="decode-loaded" data-decode-version={book.version} lang={loc} id="reading">
+        <ReadingHero book={book} card={portrait} onChip={c => showChip(c, "portrait")} activeChip={activeKey?.startsWith("portrait:") ? activeKey.slice(9) : null} />
+        {chart}
+        {rest.map(ch => (
+          <Fragment key={ch.id}>
+            {ch.id === "closing" && !hasPatterns ? yogas : null}
+            <ReadingCard card={ch} loc={loc} onChip={c => showChip(c, ch.id)} activeChip={activeKey?.startsWith(ch.id + ":") ? activeKey.slice(ch.id.length + 1) : null} />
+            {ch.id === "patterns" ? yogas : null}
+          </Fragment>
+        ))}
+        {footer}
+      </article>
+    );
+  }
+
+  const names = signNames(loc);
+  const facts = [
+    tr(loc, "rising", { s: names[book.lagna] }),
+    tr(loc, "moonSign", { s: names[book.moon] }),
+    `${starName(loc, book.star)} · ${tr(loc, "pada", { n: book.pada })}`,
+  ];
   return (
-    <article className="reading-book" data-testid="decode-loaded" data-decode-version={book.version} lang={book.locale} id="reading">
-      <header>
-        <p className="reading-kicker">{te ? "మీ జన్మ జాతకం" : "Your birth chart"}</p>
-        <p className="reading-signature">
-          {te ? `లగ్నం ${sign[book.lagna]} · జన్మరాశి ${sign[book.moon]} · ${star}, ${book.pada}వ పాదం`
-              : `${sign[book.lagna]} rising · ${sign[book.moon]} Moon · ${star}, pada ${book.pada}`}
-        </p>
-        {continueAt ? <button type="button" className="reading-link text-left" onClick={() => jump(resume)}>
-          {te ? "చదవడం కొనసాగించండి" : "Continue reading"} · {continueAt.title}
-        </button> : null}
-      </header>
-      <nav aria-label={te ? "అధ్యాయాలు" : "Chapters"}>
-        <label className="sr-only" htmlFor="jump">{te ? "అధ్యాయాలు" : "Contents"}</label>
-        <select id="jump" defaultValue="" onChange={event => {
-          jump(event.currentTarget.value);
-          event.currentTarget.value = "";
-        }}>
-          <option value="" disabled>{te ? "అధ్యాయం ఎంచుకోండి" : "Jump to a chapter"}</option>
-          {book.chapters.map((ch,i) => <option key={ch.id} value={"part-" + ch.id}>{i + 1}. {ch.title}</option>)}
+    <article className="reading-book space-y-5" data-testid="decode-loaded" data-decode-version={book.version} lang={loc} id="reading">
+      <div className="reading-hero relative overflow-hidden rounded-[1.6rem] border border-line bg-paper p-5" style={{ backgroundImage: "radial-gradient(ellipse at top right, var(--gold-wash), transparent 75%)" }}>
+        <OrbitBackdrop />
+        <div className="relative flex items-center gap-4">
+          <SignMedallion signKey={RASHI_KEYS[book.moon]} size="lg" />
+          <div>
+            <p className="reading-kicker">{tr(loc, "kicker")}</p>
+            <p className="reading-signature">{facts.join(" · ")}</p>
+          </div>
+        </div>
+      </div>
+      {chart}
+      <nav aria-label={tr(loc, "chapters")}>
+        <label className="sr-only" htmlFor="jump">{tr(loc, "chapters")}</label>
+        <select id="jump" defaultValue="" onChange={event => { go("part-" + event.currentTarget.value); event.currentTarget.value = ""; }}>
+          <option value="" disabled>{loc === "te" ? "అధ్యాయం ఎంచుకోండి" : "Jump to a chapter"}</option>
+          {book.chapters.map((ch, i) => <option key={ch.id} value={ch.id}>{i + 1}. {ch.title}</option>)}
         </select>
-        <button type="button" className="min-h-11 font-semibold text-gold-text" onClick={() => jump("houses")}>
-          {te ? "గ్రహస్థితులు" : "Chart"}
-        </button>
       </nav>
       {book.chapters.map((ch, i) => (
         <section className="reading-chapter" key={ch.id} tabIndex={-1} id={"part-" + ch.id}>
@@ -94,17 +101,13 @@ export function ReadingBook({ book, readerKey }: { book: Consultation; readerKey
             <span className="reading-index" aria-hidden>{String(i + 1).padStart(2, "0")}</span>
             <h2>{ch.title}</h2>
           </>}
-          {ch.paragraphs.map((para,j) => <p key={j}>{para}</p>)}
+          {ch.paragraphs.map((para, j) => <p key={j}>{para}</p>)}
           <Link className="reading-link" href={"/ask?screen=decode&chapter=" + encodeURIComponent(ch.id)}>
-            {te ? "ఈ విషయం గురించి అడగండి" : "Ask about this chapter"} <span aria-hidden>↗</span>
+            {tr(loc, "ask")} <span aria-hidden>↗</span>
           </Link>
         </section>
       ))}
-      <div id="houses" tabIndex={-1}><ChartTable book={book} /></div>
-      <footer>
-        <Link href="/life">{te ? "ప్రస్తుత దశ" : "Your current period"} →</Link>
-        <Link href="/bond">{te ? "బంధాలు" : "Relationships"} →</Link>
-      </footer>
+      {footer}
     </article>
   );
 }

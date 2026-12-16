@@ -40,3 +40,12 @@ test("incomplete or mismatched editions stay hidden", () => {
   expect(edition(book,"en")).toBeUndefined();
   expect(edition({ ...book, chapters: book.chapters.slice(1) },"te")).toBeUndefined();
 });
+
+test("card editions need every verdict field; essays do not", () => {
+  const card = (id: string) => ({ id, title: "శీర్షిక", gist: "సారాంశం", strong: "బలం", watch: "జాగ్రత్త", action: "ప్రయత్నం", paragraphs: ["ఒకటి", "రెండు"], basis: ["lagna", "star"] });
+  const cards = { version: "consultation2", locale: "te", planets: Array(9).fill({}),
+    chapters: ["portrait","mind","work","wealth","relationship","patterns","home","closing"].map(card) } as Consultation;
+  expect(edition(cards,"te")).toBe(cards);
+  expect(edition({ ...cards, chapters: cards.chapters.map((c, i) => i === 2 ? { ...c, watch: "" } : c) },"te")).toBeUndefined();
+  expect(edition({ ...cards, chapters: cards.chapters.map(c => ({ ...c, paragraphs: ["ఒకటి"] })) },"te")).toBeUndefined();
+});

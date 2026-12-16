@@ -184,7 +184,8 @@ function Yogas({ g }: { g: V7Guide4 }) {
         {g.yogas.map((y) => (
           <li key={y.key} className="rounded-xl border border-line/70 px-3 py-2">
             <p className="text-[14px] font-semibold text-ink"><span aria-hidden className="mr-1">{y.planets.map(sym).join(" ")}</span>{y.name}</p>
-            <p className="mt-1 text-[14px] leading-relaxed text-ink-secondary">{y.cond || y.gloss}</p>
+            {y.gloss ? <p className="mt-1 text-[14px] leading-relaxed text-ink">{y.gloss}</p> : null}
+            {y.cond ? <p className="mt-1 text-[14px] leading-relaxed text-ink-secondary">{y.cond}</p> : null}
             {y.weak && !/half strength|సగం బలం/i.test(y.weak) ? <p className="mt-1 text-[14px] leading-relaxed text-ink-secondary">{y.weak}</p> : null}
           </li>
         ))}

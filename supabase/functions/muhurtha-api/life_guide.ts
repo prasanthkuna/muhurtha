@@ -14,6 +14,7 @@ import type { ReadingLocale } from "./reading_v2.ts";
 import { type BioRow, natalChartFor } from "./engine.ts";
 import { call, editorialEnglish, localizeEditorial, type Ctx, type Flag } from "./v7.ts";
 import { featureOn } from "./features.ts";
+import { yogaMeaning } from "./book_labels.ts";
 import { alongLine, AREA_SHORT, type Bi, bestHeavyLine, comfortText, doubleMean, EV_TEXT, gradeText, jobLine, KARAKA, natureText, notesText, PLANET_TE, PROMISE, SOUL, workLine, YOGA } from "./guide_text.ts";
 import { AVOID as AVOID_WORDS, LANG, TE_TAIL as TAIL } from "./plain_voice.ts";
 import { heroFacts, stretchRead } from "./classical.ts";
@@ -406,7 +407,7 @@ export function assemble(g: Guide, L: ReadingLocale, outs: Out[]) {
     moon_sign: (g.c.resolution?.plausibleSigns.length ?? 1) > 1 ? null : g.moon_sign, star: (g.c.resolution?.plausibleNaks.length ?? 1) > 1 ? null : g.star,
     pada: g.c.exact || (g.c.resolution?.plausiblePadas.length ?? 1) === 1 ? g.pada : null, atmakaraka: g.c.exact ? g.atmakaraka : null,
     planets: g.planets.map((p) => ({ planet: p.p, sign: g.c.exact ? SIGN_EN[g.c.planets[p.p].sign] : null, house: g.c.exact ? g.c.planets[p.p].house : null, one_line: T(p.one_line), job: T(p.job), nature: T(p.nature), rows: p.rows.map((r) => ({ k: r.k, v: T(r.v) })), gist: pl.get(p.p) ?? "", func: p.func })),
-    yogas: g.yogas.map((y) => ({ key: y.key, planets: y.planets, name: T(y.title), gloss: "", cond: T(y.cond), weak: T(y.weak) })),
+    yogas: g.yogas.map((y) => ({ key: y.key, planets: y.planets, name: T(y.title), gloss: L === "en" || L === "te" ? yogaMeaning(y.key, y.planets, L) : "", cond: T(y.cond), weak: T(y.weak) })),
     d10: g.d10 ? T(g.d10) : null,
     phases: g.phases.map((p) => ({ key: p.key, ad_id: p.ad_id, md: p.md, ad: p.ad, start_iso: iso(p.s), end_iso: iso(p.e), geo: p.cl.geo,
       open: p.cl.open ? { start_iso: p.cl.open.start_iso, end_iso: p.cl.open.end_iso, label: L === "te" ? p.cl.open.te : p.cl.open.en } : null,

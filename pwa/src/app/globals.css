@@ -234,4 +234,10 @@ body {
 .reading-facts dl { display: grid; grid-template-columns: 35% 1fr; gap: .35rem; }
 .reading-book:lang(te) :is(h1, h2, h3), .reading-day:lang(te) h1 { line-height: 1.55; letter-spacing: normal; }
 .reading-book:lang(te) p, .reading-day:lang(te) p:not(.reading-kicker) { line-height: 1.95; }
+.reading-book:lang(te) :is(dd, li):not(.reading-facts li) { line-height: 1.9; }
 .reading-book :focus-visible, .reading-day :focus-visible { outline: 2px solid var(--gold-text); outline-offset: 3px; }
+.reading-book .rashi-cell:focus-visible { outline: none; }
+.reading-book .rashi-cell:focus-visible .rashi-cell-bg { stroke: var(--gold-text); stroke-width: 4; }
+.reading-book .rashi-cell:active .rashi-cell-bg { fill: var(--gold-wash); }
+.reading-hero, .reading-card { overflow-wrap: break-word; }
+.reading-book > nav { margin-top: 0; }

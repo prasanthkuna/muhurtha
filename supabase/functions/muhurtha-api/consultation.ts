@@ -1,26 +1,37 @@
-/** A natal consultation is one edition. Never publish a subset of its chapters. */
+/**
+ * A natal consultation is one edition of verdict cards. Never publish a subset of its cards.
+ *
+ * consultation2: the topic list and the evidence behind each card are chosen in code from the computed chart,
+ * so English and Telugu always get the same cards in the same order. The model only writes the words.
+ * Technical names (planets, houses, signs, yogas) never appear in the card prose; they travel separately as
+ * evidence chips built from the chart, which is what the reader taps to see the reasoning on the chart.
+ */
 import { NAK_EN, SIGN_EN, type Chart, type P } from "./vedic_core.ts";
+import { bookYogas, evidenceChips, type BookYoga, type Chip, type Lang } from "./book_labels.ts";
 
-export const BOOK_VERSION = "consultation1";
-type Language = "en" | "te";
+export const BOOK_VERSION = "consultation2";
+type Language = Lang;
 const topics = {
-  portrait: "Open with your assessment. Weigh the dominant influences together. What apparent contradiction does this explain?",
-  mind: "Moon, nakshatra and emotional life. Describe a private experience behind an outward trait.",
-  authority: "Recognition, hierarchy and authority. Distinguish responsibility from control. Weigh relevant dignity exceptions.",
-  work: "Professional strengths and craft. Compare work environments, not a list of job predictions.",
-  wealth: "Distinguish earning, saving and financial obligations. No investment advice.",
-  enterprise: "Compare employment and ownership if supported. Identify a practical tradeoff.",
-  relationship: "Intimacy, commitment and a possible misunderstanding. Read only this person.",
-  learning: "Learning, teachers, creativity or mentoring. No fertility claims.",
-  home: "Home, family roles, and what may help this reader feel settled.",
-  distance: "Travel, retreat, foreign connections or expenditure. Never promise relocation.",
-  friction: "How a specific strength might become a liability under pressure.",
-  patterns: "Weigh important combinations, what qualifies them, and what stands without disputed rules.",
-  closing: "Return to the opening with a deeper personal conclusion. No recap list or generic homework.",
+  portrait: "The overall picture. Weigh the strongest influences together and say what apparent contradiction they explain.",
+  mind: "How this person thinks and feels in private, and how an outward trait grows from an inner one.",
+  authority: "Responsibility, recognition and authority. Distinguish being relied on from being in charge.",
+  work: "Work style and craft. Compare kinds of working environment instead of listing job titles.",
+  wealth: "Earning, keeping and obligations are different things. No investment advice.",
+  relationship: "Closeness, commitment and one likely misunderstanding. Read only this person.",
+  home: "Home, family roles and what helps this person feel settled.",
+  learning: "Learning, teachers, creativity and mentoring. No fertility claims.",
+  distance: "Travel, retreat, foreign connections and letting go. Never promise relocation.",
+  friction: "How a real strength turns into a cost under pressure.",
+  patterns: "How the strongest combinations in the chart work together as one habit of life. The individual combinations are listed separately for the reader, so do not explain them one by one.",
+  closing: "Return to the opening with a deeper personal conclusion. No recap list, no homework.",
 };
-type Key = keyof typeof topics;
-type Brief = { id: Key; angle: string; basis: string[] };
-type Chapter = { id: Key; title: string; paragraphs: string[]; basis: string[] };
+export type Key = keyof typeof topics;
+const CORE: Key[] = ["portrait", "mind", "work", "wealth", "relationship", "home", "patterns", "closing"];
+type Brief = { id: Key; basis: string[] };
+export type Card = {
+  id: Key; title: string; gist: string; strong: string; watch: string; action: string;
+  paragraphs: string[]; basis: string[]; chips?: Chip[];
+};
 export type Consultation = {
   version: string;
   locale: Language;
@@ -28,8 +39,9 @@ export type Consultation = {
   moon: number;
   star: number;
   pada: number;
-  planets: { name: P; degree: number; house: number; sign: number; rules: number[]; aspects: number[] }[];
-  chapters: Chapter[];
+  planets: { name: P; degree: number; house: number; sign: number; rules: number[]; aspects: number[]; dignity: string; retro: boolean }[];
+  chapters: Card[];
+  yogas: BookYoga[];
 };
 
 export function cycles(c: Chart) {
@@ -69,109 +81,182 @@ export function natalEvidence(c: Chart) {
   return facts;
 }
 
+// ------------------------------------------------------------------ the plan is code, not a model call
+const pid = (p: P) => "p:" + p.toLowerCase();
+const strained = (c: Chart) => Object.values(c.planets).filter(p =>
+  p.p !== "Rahu" && p.p !== "Ketu" && (p.combust || (p.dignity === "debilitated" && !p.neechaBhanga.length)));
+
+/** Same chart in, same plan out, in any language. Topics follow the chart; evidence follows each topic. */
+export function planBook(c: Chart, facts: Record<string, unknown> = natalEvidence(c)): Brief[] {
+  const has = (id: string) => Object.hasOwn(facts, id);
+  const pick = (...ids: (string | false | undefined)[]) => {
+    const out = [...new Set(ids.filter((x): x is string => !!x && has(x)))];
+    for (const filler of ["lagna", "star"]) if (out.length < 2 && !out.includes(filler)) out.push(filler);
+    return out.slice(0, 6);
+  };
+  const L = c.lords, occ = (h: number) => Object.values(c.planets).filter(p => p.house === h).map(p => pid(p.p));
+  const yogas = bookYogas(c, "en", 4).map(y => "y:" + y.key);
+  const chains = cycles(c).map(path => "cycle:" + path.join("-")).filter(has).slice(0, 2);
+  const sunSat = [c.planets.Sun, c.planets.Saturn].some(p => [1, 10].includes(p.house) || p.rules.some(h => [1, 10].includes(h)));
+  const bad = strained(c);
+  const briefs: Brief[] = [
+    { id: "portrait", basis: pick("lagna", pid(L[1]), "star", yogas[0]) },
+    { id: "mind", basis: pick("star", "p:moon", "h4", pid(L[4])) },
+    { id: "work", basis: pick("h10", pid(L[10]), ...occ(10), "p:saturn") },
+  ];
+  if (sunSat) briefs.push({ id: "authority", basis: pick("p:sun", "p:saturn", "h10", pid(L[1])) });
+  briefs.push(
+    { id: "wealth", basis: pick("h2", "h11", pid(L[2]), pid(L[11])) },
+    { id: "relationship", basis: pick("h7", pid(L[7]), "p:venus", ...occ(7)) },
+    { id: "home", basis: pick("h4", pid(L[4]), "p:moon", ...occ(4)) },
+  );
+  const learner = ["Jupiter", "Mercury"].some(p => [5, 9].includes(c.planets[p as P].house)) || [5, 9].some(h => ["Jupiter", "Mercury"].includes(L[h]));
+  if (learner) briefs.push({ id: "learning", basis: pick("h5", "h9", "p:jupiter", "p:mercury") });
+  if (occ(12).length || (["Rahu", "Ketu"] as P[]).some(p => [9, 12].includes(c.planets[p].house))) {
+    briefs.push({ id: "distance", basis: pick("h12", "h9", ...occ(12)) });
+  }
+  if (bad.length) briefs.push({ id: "friction", basis: pick(...bad.map(p => pid(p.p)), "lagna") });
+  briefs.push(
+    { id: "patterns", basis: pick(...yogas, ...chains) },
+    { id: "closing", basis: pick("lagna", pid(L[1]), "star", "p:moon") },
+  );
+  // Never more than eleven cards: drop the optional ones that carry the least evidence first.
+  const optional: Key[] = ["distance", "learning", "friction", "authority"];
+  while (briefs.length > 11) {
+    const drop = optional.find(id => briefs.some(b => b.id === id));
+    if (!drop) break;
+    briefs.splice(briefs.findIndex(b => b.id === drop), 1);
+  }
+  return briefs;
+}
+
 const object = (properties: Record<string, unknown>) => ({
   type: "object", properties, required: Object.keys(properties), additionalProperties: false,
 });
 const str = { type: "string" };
 const array = (items: unknown, minItems: number, maxItems: number) => ({ type: "array", items, minItems, maxItems });
 const choice = (values: string[]) => ({ ...str, enum: values });
-const id = choice(Object.keys(topics));
 
 export function nativeText(value: unknown, lang: Language): value is string {
   if (typeof value !== "string" || !value.trim() || /https?:|[<>%]|\d{4}|[౦-౯]{4}/u.test(value)) return false;
   return lang === "te"
-    ? /[\u0c00-\u0c7f]/u.test(value) && !/(?![\u0c00-\u0c7f])\p{L}/u.test(value)
+    ? /[\u0c00-\u0c7f]/u.test(value) && !/(?![\u0c00-\u0c7f])\p{L}/u.test(value) && !TAMIL_IN_TELUGU.test(value)
     : /[a-z]/i.test(value) && !/(?!\p{Script=Latin})\p{L}/u.test(value);
 }
+
+/** Tamil words written in Telugu script slip past a script check. ఱ and ఴ are not used in modern Telugu prose. */
+export const TAMIL_IN_TELUGU = /[ఱఴ]/u;
+const JARGON: Record<Language, RegExp> = {
+  en: /\b(sun|moon|mars|mercury|jupiter|venus|saturn|rahu|ketu|lagna|ascendant|nakshatra|dasha|mahadasha|antardasha|yoga|jyotisha|kendra|trikona|aries|taurus|gemini|cancer|leo|virgo|libra|scorpio|sagittarius|capricorn|aquarius|pisces|\d+(st|nd|rd|th) house|house of|houses)\b/i,
+  te: /(?<![\u0c00-\u0c7f])(శని(?!వార)|సూర్యుడు|సూర్యుని|చంద్రుడు|చంద్రుని|కుజుడు|కుజుని|బుధుడు|బుధుని|శుక్రుడు|శుక్రుని|గురుడు|రాహువు|కేతువు|లగ్నం|మేషం|వృషభం|మిథునం|కర్కాటకం|వృశ్చికం|ధనుస్సు|మకరం|కుంభం|మీనం)/u,
+};
+const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
+const limits = (lang: Language) => lang === "te"
+  ? { title: [2, 16], gist: [5, 50], line: [4, 50], para: 8, depth: 28 }
+  : { title: [2, 14], gist: [6, 45], line: [5, 45], para: 14, depth: 45 };
 
 export function validPlan(plan: Brief[], ids: string[]) {
   return Array.isArray(plan) && plan.length >= 8 && plan.length <= 12 &&
     plan[0]?.id === "portrait" && plan.at(-1)?.id === "closing" &&
     ["mind", "work", "wealth", "relationship", "patterns"].every(key => plan.some(x => x.id === key)) &&
     new Set(plan.map(x => x.id)).size === plan.length &&
-    plan.every(x => Object.hasOwn(topics, x.id) && !!x.angle?.trim() &&
+    plan.every(x => Object.hasOwn(topics, x.id) &&
       Array.isArray(x.basis) && x.basis.length >= 2 && x.basis.length <= 6 &&
       new Set(x.basis).size === x.basis.length && x.basis.every(k => ids.includes(k)));
 }
 
-export function checkChapter(c: Chapter, brief: Brief, lang: Language, seen: Set<string>) {
-  if (!c || c.id !== brief.id || !nativeText(c.title,lang) || !Array.isArray(c.paragraphs) ||
-    c.paragraphs.length < 3 || c.paragraphs.length > 6 ||
-    !Array.isArray(c.basis) || new Set(c.basis).size < 2 ||
-    c.basis.some(k => !brief.basis.includes(k))) return false;
+/** The reason a card must be rewritten, or null when it can be published. */
+export function cardIssue(c: Card, brief: Brief, lang: Language, seen: Set<string>): string | null {
+  if (!c || c.id !== brief.id) return "id";
+  const lim = limits(lang), single = [["title", c.title], ["gist", c.gist], ["strong", c.strong], ["watch", c.watch], ["action", c.action]] as const;
+  for (const [name, text] of single) {
+    if (!nativeText(text, lang)) return name + ":script";
+    const n = words(text), [lo, hi] = name === "title" ? lim.title : name === "gist" ? lim.gist : lim.line;
+    if (n < lo || n > hi) return name + ":length";
+  }
+  if (!Array.isArray(c.paragraphs) || c.paragraphs.length < 2 || c.paragraphs.length > 4) return "paragraphs:count";
+  if (!Array.isArray(c.basis) || new Set(c.basis).size < 2 || c.basis.some(k => !brief.basis.includes(k))) return "basis";
+  const all = [c.title, c.gist, c.strong, c.watch, c.action, ...c.paragraphs];
+  for (const text of all) {
+    if (!nativeText(text, lang)) return "script";
+    if (JARGON[lang].test(text)) return "jargon";
+  }
+  if (c.paragraphs.some(p => words(p) < lim.para)) return "paragraphs:short";
+  if (c.paragraphs.reduce((n, p) => n + words(p), 0) < lim.depth) return "depth";
   const lines = new Set<string>();
-  for (const text of [c.title, ...c.paragraphs]) {
-    if (!nativeText(text, lang)) return false;
+  for (const text of all) {
     for (const sentence of text.split(/[.!?।]+/u)) {
       const norm = sentence.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
       if (text !== c.title && norm.length < 28) continue;
-      if (seen.has(norm) || lines.has(norm)) return false;
+      if (seen.has(norm) || lines.has(norm)) return "repeat";
       lines.add(norm);
     }
   }
-  if (c.paragraphs.join(" ").split(/\s+/).length < (lang === "te" ? 48 : 80)) return false;
   for (const line of lines) seen.add(line);
-  return true;
+  return null;
 }
+export const checkCard = (c: Card, brief: Brief, lang: Language, seen: Set<string>) => cardIssue(c, brief, lang, seen) === null;
+/** Kept for callers and tests written against the first edition. */
+export const checkChapter = checkCard;
 
 type Generate = (name: string, system: string, data: string, schema: Record<string, unknown>, budget: number) =>
   Promise<Record<string, unknown> | null>;
 
-const writer = `Write a private, in-depth Parashari Jyotisha consultation. Address the reader directly.
-Begin with your considered assessment. Choose the influences that deserve weight and explain how they interact.
-Develop the assigned question in connected paragraphs. Explain a house ruler's role, its placement and any
-countervailing aspect or rule when relevant. Show how a second fact changes the interpretation.
-Introduce Sanskrit names naturally and explain their significance for this person. Preserve the precise
-qualification of every yoga you use. A shared sign does not establish closeness. Do not quantify strength.
-Move from chart reasoning to a recognizable experience. Use hypothetical illustrations, never invented history.
-Vary rhythm and length. Let the strongest sections breathe. No generic praise, generic advice, filler, forced
-questions, motivational endings, formulas, markup or labels in prose. Never repeat an example or conclusion.
-A repeated planet must explain a different consequence. Leave current periods, forecasts and dates to Life Map.
-Never assume occupation, gender, partner, children, wealth or events. No health, legal, investment or fertility
-predictions. Interpret traditional symbolism conditionally. Use only assigned evidence. No additional yogas.
-Choose a heading that expresses this chapter's real argument or the reader's question. Do not use generic topic labels. For the opening, say which two to four influences carry the most weight and why. If a cancellation rule applies, the underlying sign placement remains unchanged. A disputed yoga is never the sole reason for a conclusion.
-Use 3–6 substantial paragraphs per chapter, aiming for 180–300 English words or the natural Telugu equivalent.
-Return only JSON matching the schema, in assignment order. Cite only the fact IDs actually used in basis.`;
+const writer = `You write one private reading from a person's computed birth chart, the way a warm, experienced family astrologer would say it across a table. Address the reader as "you".
+Write verdict cards. Each card has these fields:
+- title: a headline that states the card's central point, at most 9 words. Never a topic label such as "Career" or "Relationships".
+- gist: one plain sentence that says the point, at most 28 words.
+- strong: one sentence on what this tends to make you good at.
+- watch: one sentence on where it can trip you up. A real cost, never a compliment in disguise.
+- action: one sentence with one concrete thing to try. An action, not advice to "be mindful".
+- paragraphs: 2 to 4 short paragraphs of 2 to 4 sentences. Explain the reasoning in everyday language: show how two of the supplied facts interact, and when the opposite could also be true.
+Hard rules:
+- In every field use plain words only. Never write planet names, house numbers, zodiac sign names, Sanskrit terms, yoga names or other astrological jargon. The reader sees those separately as evidence chips.
+- No dates, years or ages. No predictions of events, health, legal, investment or fertility outcomes.
+- Never invent the reader's history, job, gender, partner or children. Use "may" and "tends to" for symbolism.
+- Each card makes a different point with a different example. Never repeat a sentence or an idea across cards.
+- No generic praise, motivational endings, filler or forced questions. No markup.
+- A shared sign does not establish closeness. A cancelled weakness keeps its underlying placement. A disputed yoga is never the only reason for a conclusion.
+- Use only the supplied facts, and cite in basis the fact IDs you actually used.
+Return only JSON matching the schema, in assignment order.`;
 
 export async function composeBook(c: Chart, lang: Language, generate: Generate): Promise<Consultation | null> {
   if (!c.exact || c.resolution?.state === "conflict") return null;
-  const facts = natalEvidence(c);
-  const ids = Object.keys(facts);
-  const planned = await generate("book_outline",
-    "Plan one coherent personal consultation in English. Choose 8–12 unique chapters. Begin with portrait, finish with closing. Include mind, work, wealth, relationship and patterns. Rank the middle by evidence. Give each a distinct interpretive angle that includes the conclusion, a different everyday illustration, and 2–6 unique supporting IDs. Build around the two to four most consequential relationships. Prefer converging independent factors. Prioritize links, exceptions and tensions without inventing contradictions. A house cycle and its dispositor cycle may be the same evidence. Include the Moon star for mind when appropriate. Return JSON only.",
-    JSON.stringify({ topics, facts }), object({ plan: array(object({ id, angle: str, basis: array(choice(ids), 2, 6) }), 8, 12) }), 4000);
-  const plan = planned?.plan as Brief[];
+  const facts = natalEvidence(c), ids = Object.keys(facts);
+  const plan = planBook(c, facts);
   if (!validPlan(plan, ids)) return null;
   const system = writer + (lang === "te"
-    ? "\nనేరుగా తెలుగులో రాయండి. పాఠకుడిని ‘మీరు’ అని సంబోధించండి. జాతకం చూస్తూ ఎదురుగా కూర్చున్న వ్యక్తికి వివరించినట్లు సహజంగా రాయండి. గ్రహాల పేర్లు, భావాలు, యోగాల అర్థాలు సందర్భంలోనే చెప్పండి. అనువాద వాక్యాలు, ఆంగ్ల లిపి, అనవసర గ్రాంథిక భాష వద్దు. శీర్షికలు కూడా తెలుగులోనే రాయండి."
-    : "\nWrite idiomatic, thoughtful English. Use Latin script, including for Jyotisha terms.");
+    ? "\nనేరుగా తెలుగులో రాయండి. పాఠకుడిని ‘మీరు’ అని సంబోధించండి. ఎదురుగా కూర్చున్న వ్యక్తికి సొంత మాటల్లో చెప్పినట్లు సహజంగా, సరళంగా రాయండి. అనువాదం లాగా అనిపించే వాక్యాలు వద్దు. తమిళ పదాలు, ఆంగ్ల పదాలు, ఆంగ్ల లిపి వాడవద్దు. శీర్షికలు, ప్రతి వాక్యం తెలుగులోనే ఉండాలి. గ్రహాల పేర్లు, భావాల సంఖ్యలు, రాశుల పేర్లు, యోగాల పేర్లు రాయవద్దు."
+    : "\nWrite idiomatic, thoughtful English in Latin script.");
   async function draft(group: Brief[], avoid: string[] = []) {
     const allowed = [...new Set(group.flatMap(b => b.basis))];
-    const schema = object({ chapters: array(object({
-      id: choice(group.map(b => b.id)), title: str, paragraphs: array(str, 3, 6), basis: array(choice(allowed), 2, 6),
+    const schema = object({ cards: array(object({
+      id: choice(group.map(b => b.id)), title: str, gist: str, strong: str, watch: str, action: str,
+      paragraphs: array(str, 2, 4), basis: array(choice(allowed), 2, 6),
     }), group.length, group.length) });
-    const payload = { outline: plan.map(p => [p.id, p.angle]),
-      assignments: group.map(p => ({ ...p, question: topics[p.id] })),
-      facts: Object.fromEntries(allowed.map(k => [k, facts[k]])), avoid };
-    const result = await generate("book_" + group[0].id, system, JSON.stringify(payload), schema, group.length * 3600);
-    return (result?.chapters ?? []) as Chapter[];
+    const payload = {
+      assignments: group.map(p => ({ id: p.id, question: topics[p.id], basis: p.basis })),
+      facts: Object.fromEntries(allowed.map(k => [k, facts[k]])), avoid,
+    };
+    const result = await generate("book_" + group[0].id, system, JSON.stringify(payload), schema, group.length * 2600);
+    return (result?.cards ?? []) as Card[];
   }
   const groups: Brief[][] = [];
   for (let i = 0; i < plan.length; i += 3) groups.push(plan.slice(i, i + 3));
   const drafts = (await Promise.all(groups.map(group => draft(group)))).flat();
-  const seen = new Set<string>(), chapters: Chapter[] = [];
+  const seen = new Set<string>(), cards: Card[] = [];
   let repairs = 0;
   for (const brief of plan) {
-    let chapter = drafts.find(item => item.id === brief.id);
-    if (!chapter || !checkChapter(chapter, brief, lang, seen)) {
+    let card = drafts.find(item => item?.id === brief.id);
+    if (!card || cardIssue(card, brief, lang, seen)) {
       if (++repairs > 2) return null;
-      [chapter] = await draft([brief], chapters.map(x => x.title));
-      if (!chapter || !checkChapter(chapter, brief, lang, seen)) return null;
+      [card] = await draft([brief], cards.map(x => x.title));
+      if (!card || cardIssue(card, brief, lang, seen)) return null;
     }
-    chapters.push(chapter);
+    cards.push({ ...card, chips: evidenceChips(c, card.basis, lang) });
   }
   return { version: BOOK_VERSION, locale: lang, lagna: c.lagna, moon: c.moonSign,
-    star: c.moonNak, pada: c.moonPada, chapters,
+    star: c.moonNak, pada: c.moonPada, chapters: cards, yogas: bookYogas(c, lang),
     planets: Object.values(c.planets).map(p => ({ name: p.p, degree: Math.floor(p.deg * 100) / 100, house: p.house, sign: p.sign,
-      rules: p.rules, aspects: ["Rahu","Ketu"].includes(p.p) ? [] : p.aspects })) };
+      rules: p.rules, aspects: ["Rahu","Ketu"].includes(p.p) ? [] : p.aspects, dignity: p.dignity, retro: p.retro })) };
 }
