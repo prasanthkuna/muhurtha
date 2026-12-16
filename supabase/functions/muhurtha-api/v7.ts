@@ -262,13 +262,34 @@ async function scriptGuard(ctx: Ctx, out: Record<string, unknown>, name: string)
   };
   walk(out);
   if (!bad.length) return out;
+  if (name.startsWith("book_")) {
+    // Repair only failed prose. Preserve each paragraph independently and
+    // keep the original if the replacement still fails the script check.
+    const pending = [...bad];
+    await Promise.all(Array.from({ length: Math.min(4, bad.length) }, async () => {
+      while (pending.length) {
+        const line = pending.shift()!;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const { out: corrected } = await call(ctx,
+            "Rewrite the supplied passage entirely in Telugu script. Copy its meaning and length. Preserve all Jyotisha names, qualifications and numbers. Use Telugu script exclusively for every word, including loanwords. No other scripts or commentary. Return JSON.",
+            JSON.stringify({ passage: line.text, foreign: line.text.match(/(?![\u0C00-\u0C7F])\p{L}/gu) }),
+            "book_script", O({ text: S() }), 2400, "low", { guard: false });
+          const t = corrected?.text;
+          if (typeof t === "string" && t.trim() && !ALIEN.test(t) &&
+              t.length >= line.text.length * 0.55 && t.length <= line.text.length * 2 + 15) {
+            line.set(t);
+            break;
+          }
+        }
+      }
+    }));
+    return out;
+  }
   const t0 = Date.now();
   let r: ResponseObject | null = null;
   try {
     r = await createResponse({
-      system: name.startsWith("book_")
-        ? "For each indexed paragraph, render only the foreign words in natural Telugu script. Keep the full paragraph, astrological terms, names, qualifications and numbers intact. Preserve each index. Return JSON only."
-        : `${TE_FIX_SYS}\nJSON only.`,
+      system: `${TE_FIX_SYS}\nJSON only.`,
       user: bad.map((b, i) => `${i}: ${b.text}`).join("\n"),
       schemaName: "v7_script_fix", schema: { type: "object", additionalProperties: false, required: ["lines"], properties: { lines: { type: "array", items: { type: "object", additionalProperties: false, required: ["i", "text"], properties: { i: { type: "integer" }, text: { type: "string" } } } } } },
       maxOutputTokens: 4000, reasoningEffort: "low", background: false, timeoutMs: 90_000, metadata: { reading_id: ctx.readingId, purpose: "v7", part: `${name}_script` },
