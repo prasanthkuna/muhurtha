@@ -404,7 +404,7 @@ const en: Record<string, string> = {
 };
 
 const te: Record<string, string> = {
-  "nav.bond": "బాండ్",
+  "nav.bond": "బంధం",
   "nav.calendar": "క్యాలెండర్",
 
   "billing.title.bond": "బాండ్ Pro లో ఉంది",
@@ -798,7 +798,7 @@ const te: Record<string, string> = {
 };
 
 const hi: Record<string, string> = {
-  "nav.bond": "बॉन्ड",
+  "nav.bond": "बंधन",
   "nav.calendar": "कैलेंडर",
 
   "billing.title.bond": "बॉन्ड Pro में है",
