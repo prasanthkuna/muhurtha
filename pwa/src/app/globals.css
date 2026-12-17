@@ -56,8 +56,8 @@
   --color-warning-wash: var(--warning-wash);
   --color-danger-ink: var(--danger-ink);
   --color-danger-wash: var(--danger-wash);
-  --font-serif: var(--font-fraunces), var(--font-serif-telugu), var(--font-telugu), var(--font-devanagari), Georgia, serif;
-  --font-sans: var(--font-instrument), var(--font-telugu), var(--font-devanagari), system-ui, sans-serif;
+  --font-serif: var(--font-fraunces), var(--font-serif-telugu), var(--font-telugu), "Noto Sans Devanagari Variable", Georgia, serif;
+  --font-sans: var(--font-instrument), var(--font-telugu), "Noto Sans Devanagari Variable", system-ui, sans-serif;
   --shadow-card: var(--shadow-card);
   --shadow-hero: var(--shadow-hero);
   --shadow-float: var(--shadow-float);

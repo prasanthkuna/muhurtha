@@ -1,10 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Instrument_Sans, Noto_Sans_Devanagari, Noto_Sans_Symbols_2, Noto_Sans_Telugu, Noto_Serif_Telugu } from "next/font/google";
+import { Fraunces, Instrument_Sans, Noto_Sans_Symbols_2, Noto_Sans_Telugu, Noto_Serif_Telugu } from "next/font/google";
 import { UiProviders } from "@/components/ui/providers";
 import { SwRegister } from "@/components/pwa/sw-register";
 import { MovedSheet } from "@/components/pwa/moved-sheet";
 import { CANONICAL_ORIGIN } from "@/lib/site";
 import { INSTALL_CAPTURE_SCRIPT } from "@/lib/install-capture";
+// Devanagari is self-hosted from npm (deterministic builds); Telugu stays on next/font. Both load by unicode-range.
+import "@fontsource-variable/noto-sans-devanagari/wght.css";
 import "./globals.css";
 
 const fraunces = Fraunces({
@@ -33,14 +35,6 @@ const teluguSerif = Noto_Serif_Telugu({
   variable: "--font-serif-telugu",
   subsets: ["telugu"],
   weight: ["500", "600", "700"],
-  display: "swap",
-  preload: false,
-});
-
-const devanagari = Noto_Sans_Devanagari({
-  variable: "--font-devanagari",
-  subsets: ["devanagari"],
-  weight: ["400", "500", "600", "700"],
   display: "swap",
   preload: false,
 });
@@ -93,7 +87,7 @@ export default function RootLayout({
         {/* Capture beforeinstallprompt before hydration (Chrome may fire it very early). */}
         <script dangerouslySetInnerHTML={{ __html: INSTALL_CAPTURE_SCRIPT }} />
       </head>
-      <body className={`${fraunces.variable} ${instrument.variable} ${symbols.variable} ${telugu.variable} ${teluguSerif.variable} ${devanagari.variable} antialiased`}>
+      <body className={`${fraunces.variable} ${instrument.variable} ${symbols.variable} ${telugu.variable} ${teluguSerif.variable} antialiased`}>
         <UiProviders>{children}</UiProviders>
         <SwRegister />
         <MovedSheet />
