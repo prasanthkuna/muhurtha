@@ -19,8 +19,8 @@ export function BondV7({ v }: { v: V7View }) {
         <div className="rounded-3xl border border-gold-accent/35 bg-gradient-to-br from-paper via-paper to-gold-wash/30 px-4 py-4">
           <p className={`${label} pr-9`}>{c("bondTitle")}</p>
           <h2 className="mt-1 font-serif text-xl leading-snug text-ink">{b.headline.text}</h2>
-          <p className="mt-3 text-[13px] font-semibold text-ink-tertiary">{c("needs")}</p>
-          <p className="mt-0.5 text-[15px] leading-relaxed text-ink-secondary">{b.needs.text}</p>
+          <p className="mt-3 text-small font-semibold text-ink-tertiary">{c("needs")}</p>
+          <p className="mt-0.5 text-body leading-relaxed text-ink-secondary">{b.needs.text}</p>
         </div>
         </ShareUnit>
         <div className={v7Tile}>
@@ -28,8 +28,8 @@ export function BondV7({ v }: { v: V7View }) {
           <ul className="mt-2 space-y-2.5">
             {b.click.map((x, i) => (
               <li key={i}>
-                <p className="flex items-center gap-2 text-[14px] font-semibold text-ink"><Dot tone="good" />{x.label}</p>
-                <p className="text-[15px] leading-relaxed text-ink-secondary">{x.text}</p>
+                <p className="flex items-center gap-2 text-sm font-semibold text-ink"><Dot tone="good" />{x.label}</p>
+                <p className="text-body leading-relaxed text-ink-secondary">{x.text}</p>
               </li>
             ))}
           </ul>
@@ -37,8 +37,8 @@ export function BondV7({ v }: { v: V7View }) {
         <ShareUnit source="bond" title={c("rub")} line={`${b.rub.text} ${b.rub.fix}`}>
         <div className={v7Tile}>
           <p className={`${label} pr-9`}>{c("rub")}</p>
-          <p className="mt-1 flex items-center gap-2 text-[14px] font-semibold text-ink"><Dot tone="weak" />{b.rub.label}</p>
-          <p className="text-[15px] leading-relaxed text-ink-secondary">{b.rub.text}</p>
+          <p className="mt-1 flex items-center gap-2 text-sm font-semibold text-ink"><Dot tone="weak" />{b.rub.label}</p>
+          <p className="text-body leading-relaxed text-ink-secondary">{b.rub.text}</p>
           <p className="mt-1 text-sm text-ink"><span className="font-semibold text-gold-text">{c("fix")}: </span>{b.rub.fix}</p>
         </div>
         </ShareUnit>
@@ -71,8 +71,8 @@ export function PlainBandV7({ band, names, locale }: { band: string; names?: [st
       {names ? <p className="text-sm font-semibold text-ink-secondary">{names[0]} · {names[1]}</p> : null}
       <p className="mt-1 font-serif text-xl text-ink">{head}</p>
       <details className="mx-auto mt-2 max-w-xs rounded-2xl border border-line px-3 py-2 text-left">
-        <summary className="cursor-pointer text-[13px] font-semibold text-gold-text">{c("elders")}</summary>
-        <p className="mt-1 text-[14px] leading-relaxed text-ink-secondary">{line}</p>
+        <summary className="cursor-pointer text-small font-semibold text-gold-text">{c("elders")}</summary>
+        <p className="mt-1 text-sm leading-relaxed text-ink-secondary">{line}</p>
       </details>
     </div>
   );

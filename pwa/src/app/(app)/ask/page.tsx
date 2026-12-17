@@ -16,6 +16,7 @@ import { bondPost, shortDate, type CalDay } from "@/lib/bond";
 import { fill } from "@/lib/messages-bond";
 import { askStream } from "@/lib/ask-stream";
 import { TypingDots } from "@/components/ask/typing-dots";
+import { AskComposer, IntentChips } from "@/components/ask/ask-composer";
 import { currentPeriod, readingForDate, v7User } from "@/lib/v7";
 import { edition } from "@/lib/consultation";
 import { ExplainButton } from "@/components/explainer/explain-sheet";
@@ -360,7 +361,7 @@ function AskInner() {
                 key={s}
                 type="button"
                 onClick={() => void send(s)}
-                className="min-h-10 rounded-full border border-line bg-paper px-3 py-2 text-left text-sm text-ink-secondary hover:border-gold-accent/50"
+                className="min-h-10 rounded-full bg-paper px-3.5 py-2 text-left text-sm text-ink-secondary shadow-card ring-1 ring-line transition active:scale-[0.98]"
               >
                 {s}
               </button>
@@ -374,7 +375,7 @@ function AskInner() {
           m.role === "user" ? (
             <div
               key={m.id}
-              className="ml-8 rounded-2xl bg-gold-wash px-4 py-3 text-sm text-ink"
+              className="ml-10 self-end rounded-[1.25rem] rounded-br-md bg-gold-wash px-4 py-3 text-sm leading-relaxed text-ink ring-1 ring-gold-accent/15"
             >
               {m.text}
             </div>
@@ -383,7 +384,7 @@ function AskInner() {
               key={m.id}
               data-testid="ask-streaming"
               aria-live="polite"
-              className="mr-4 rounded-2xl border border-line bg-paper px-4 py-3 text-[17px] font-semibold leading-snug text-ink"
+              className="mr-6 rounded-[1.25rem] rounded-bl-md bg-paper px-4 py-3 text-lead font-semibold leading-snug text-ink shadow-card ring-1 ring-line"
             >
               {m.text ? <span className="whitespace-pre-wrap">{m.text}</span> : <TypingDots label={t("live.typing")} />}
             </div>
@@ -397,7 +398,7 @@ function AskInner() {
           ) : (
             <div
               key={m.id}
-              className="mr-4 rounded-2xl border border-line bg-paper px-4 py-3 text-[15px] leading-relaxed text-ink-secondary"
+              className="mr-4 rounded-[1.25rem] border border-line bg-paper shadow-card px-4 py-3 text-body leading-relaxed text-ink-secondary"
             >
               {m.text}
             </div>
@@ -415,42 +416,15 @@ function AskInner() {
       </div>
 
       <p className="px-1 pb-2 text-xs leading-relaxed text-ink-tertiary">{t("ask.disclaimer")}</p>
-      <form
-        className="sticky bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-40 flex gap-2 border-t border-line bg-canvas pb-2 pt-3 [html[data-kb=open]_&]:bottom-0"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void send(input);
-        }}
-      >
-        <textarea
-          rows={input.length > 90 ? 4 : 1}
-          id="ask-input"
-          aria-label={t("ask.placeholder")}
-          onKeyDown={event => {
-            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-              event.preventDefault();
-              if (!busy) event.currentTarget.form?.requestSubmit();
-            }
-          }}
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder={t("ask.placeholder")}
-          enterKeyHint="send"
-          onFocus={(e) => {
-            const el = e.currentTarget;
-            // Keep the composer visible above the on-screen keyboard.
-            window.setTimeout(() => el.scrollIntoView({ block: "nearest", behavior: "smooth" }), 250);
-          }}
-          className="min-h-11 min-w-0 flex-1 resize-none rounded-2xl border border-line bg-paper px-4 py-2 text-base outline-none focus:ring-2 focus:ring-gold-text/25"
-        />
-        <button
-          type="submit"
-          disabled={busy}
-          className="rounded-full bg-gold-button px-5 text-sm font-semibold text-ink disabled:opacity-50"
-        >
-          {t("ask.send")}
-        </button>
-      </form>
+      <AskComposer
+        value={input}
+        onChange={setInput}
+        onSubmit={() => void send(input)}
+        busy={busy}
+        placeholder={t("ask.placeholder")}
+        sendLabel={t("ask.send")}
+        intents={<IntentChips locale={locale} disabled={busy} onPick={(q) => void send(q)} />}
+      />
     </div>
   );
 }

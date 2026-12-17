@@ -87,7 +87,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   return (
     <div className="py-2">
       <p className="text-xs font-semibold text-gold-text">{label}</p>
-      <div className="mt-0.5 text-[14px] leading-relaxed text-ink">{children}</div>
+      <div className="mt-0.5 text-sm leading-relaxed text-ink">{children}</div>
     </div>
   );
 }
@@ -99,8 +99,8 @@ function Sky({ xs, c }: { xs: V7GSky[]; c: C }) {
         {xs.map((x) => (
           <li key={`${x.k}-${x.start_iso}`} className="rounded-xl border border-line/70 bg-canvas px-3 py-2" data-testid={`guide-sky-${x.k}`}>
             <p className="text-xs font-semibold text-ink-secondary">{x.when}</p>
-            <p className="text-[14px] font-semibold leading-snug text-ink">{x.event}</p>
-            <p className="mt-0.5 text-[13px] leading-relaxed text-ink-secondary">{x.meaning}</p>
+            <p className="text-sm font-semibold leading-snug text-ink">{x.event}</p>
+            <p className="mt-0.5 text-small leading-relaxed text-ink-secondary">{x.meaning}</p>
             {x.grade ? <p className="mt-1 text-xs leading-relaxed text-gold-text">{x.grade}</p> : null}
           </li>
         ))}
@@ -127,7 +127,7 @@ function Timeline({ g }: { g: V7Guide4 }) {
         <div className="flex h-9 overflow-hidden rounded-xl border border-line/70">
           {t.map((x) => (
             <div key={x.start_iso} title={pn(x.planet)} style={{ width: `${((Date.parse(x.end_iso) - Date.parse(x.start_iso)) / span) * 100}%` }}
-              className={cn("flex items-center justify-center border-r border-paper/70 text-[13px] font-semibold text-paper", BAR_CLS[x.tone], liveTense(x) === "current" ? "ring-2 ring-inset ring-ink/60" : "")}>
+              className={cn("flex items-center justify-center border-r border-paper/70 text-small font-semibold text-paper", BAR_CLS[x.tone], liveTense(x) === "current" ? "ring-2 ring-inset ring-ink/60" : "")}>
               <span aria-hidden>{sym(x.planet)}</span>
             </div>
           ))}
@@ -147,7 +147,7 @@ function Planets({ g }: { g: V7Guide4 }) {
   return (
     <section className={v7Tile} data-testid="guide-planets">
       <p className={label}>{c("planets")}</p>
-      <p className="mt-1 text-[13px] text-ink-secondary">{c("planetsHint")}</p>
+      <p className="mt-1 text-small text-ink-secondary">{c("planetsHint")}</p>
       <div className="mt-3 flex flex-wrap gap-2">
         {g.planets.map((x) => (
           <button key={x.planet} type="button" onClick={() => setSel(sel === x.planet ? null : x.planet)} aria-pressed={sel === x.planet}
@@ -160,8 +160,8 @@ function Planets({ g }: { g: V7Guide4 }) {
       {p ? (
         <ShareUnit source="life" title={pn(p.planet)} line={p.gist || p.one_line} planet={p.planet} className="mt-3 border-t border-line/70 pt-2">
         <div data-testid="guide-planet-open">
-          <p className="pr-9 font-serif text-[17px] text-ink"><span aria-hidden className="mr-1">{sym(p.planet)}</span>{pn(p.planet)}</p>
-          <p className="mt-1 text-[15px] leading-relaxed text-ink">{p.gist || p.one_line}</p>
+          <p className="pr-9 font-serif text-lead text-ink"><span aria-hidden className="mr-1">{sym(p.planet)}</span>{pn(p.planet)}</p>
+          <p className="mt-1 text-body leading-relaxed text-ink">{p.gist || p.one_line}</p>
           {p.sign && p.house ? <Fact label={g.locale === "te" ? "మీ జాతకంలో స్థానం" : g.locale === "hi" ? "कुंडली में स्थान" : "In your chart"}>{g.locale === "te" ? `${SIGN_TE[p.sign] ?? p.sign} · ${p.house}వ ఇల్లు` : `${p.sign} · ${g.locale === "hi" ? "भाव" : "House"} ${p.house}`}</Fact> : null}
           <Fact label={c("job")}>{p.job}</Fact>
           <Fact label={c("nature")}>{p.nature}</Fact>
@@ -183,10 +183,10 @@ function Yogas({ g }: { g: V7Guide4 }) {
       <ul className="mt-2 space-y-2">
         {g.yogas.map((y) => (
           <li key={y.key} className="rounded-xl border border-line/70 px-3 py-2">
-            <p className="text-[14px] font-semibold text-ink"><span aria-hidden className="mr-1">{y.planets.map(sym).join(" ")}</span>{y.name}</p>
-            {y.gloss ? <p className="mt-1 text-[14px] leading-relaxed text-ink">{y.gloss}</p> : null}
-            {y.cond ? <p className="mt-1 text-[14px] leading-relaxed text-ink-secondary">{y.cond}</p> : null}
-            {y.weak && !/half strength|సగం బలం/i.test(y.weak) ? <p className="mt-1 text-[14px] leading-relaxed text-ink-secondary">{y.weak}</p> : null}
+            <p className="text-sm font-semibold text-ink"><span aria-hidden className="mr-1">{y.planets.map(sym).join(" ")}</span>{y.name}</p>
+            {y.gloss ? <p className="mt-1 text-sm leading-relaxed text-ink">{y.gloss}</p> : null}
+            {y.cond ? <p className="mt-1 text-sm leading-relaxed text-ink-secondary">{y.cond}</p> : null}
+            {y.weak && !/half strength|సగం బలం/i.test(y.weak) ? <p className="mt-1 text-sm leading-relaxed text-ink-secondary">{y.weak}</p> : null}
           </li>
         ))}
       </ul>
@@ -224,7 +224,7 @@ function LifeAreas({ g }: { g: V7Guide4 }) {
   return (
     <section className={v7Tile} data-testid="guide-areas">
       <p className={label}>{c("areas")}</p>
-      <p className="mt-1 text-[13px] text-ink-secondary">{c("areasHint")}</p>
+      <p className="mt-1 text-small text-ink-secondary">{c("areasHint")}</p>
       <div className="mt-3 flex flex-wrap gap-1.5">
         {xs.map((x) => (
           <button key={x.id} type="button" onClick={() => { setSel(x.id); setPast(false); setMore(false); }} aria-pressed={x.id === a.id} data-testid={`guide-area-${x.id}`}
@@ -235,7 +235,7 @@ function LifeAreas({ g }: { g: V7Guide4 }) {
       </div>
       <div className="rounded-xl border border-line/70 bg-canvas px-3 py-3" data-testid="guide-area-detail">
         <div className="flex items-center justify-between gap-2">
-          <p className="font-serif text-[17px] leading-snug text-ink">{at(a.h)}</p>
+          <p className="font-serif text-lead leading-snug text-ink">{at(a.h)}</p>
           <span className={cn("shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold", TONE_CLS[STR_TONE(a.strength)])}>{c("inChart")}: {c(`s.${a.strength}`)}</span>
         </div>
         <div className="relative mt-3 h-4 overflow-hidden rounded-full border border-line/70 bg-paper">
@@ -258,7 +258,7 @@ function LifeAreas({ g }: { g: V7Guide4 }) {
             );
           })}
         </ol>
-        {!ahead.length ? <p className="mt-2 text-[13px] text-ink-secondary">{c("none")}</p> : null}
+        {!ahead.length ? <p className="mt-2 text-small text-ink-secondary">{c("none")}</p> : null}
         {ahead.length > 4 && !more ? <button type="button" onClick={() => setMore(true)} className="mt-2 text-xs font-semibold text-gold-text">{c("later")} ({ahead.length - 4})</button> : null}
       </div>
     </section>
@@ -281,9 +281,9 @@ function AdRow({ a, g }: { a: V7GAd; g: V7Guide4 }) {
             {cur ? <span className="mr-1.5 rounded-full bg-gold-accent px-1.5 py-0.5 text-xs text-paper">{c("now")}</span> : null}
             {mon(a.start_iso)} – {mon(a.end_iso)} · {pn(a.planet)} {c("ad")}
           </span>
-          {a.title ? <span className="block font-serif text-[17px] leading-snug text-ink">{a.title}</span> : null}
+          {a.title ? <span className="block font-serif text-lead leading-snug text-ink">{a.title}</span> : null}
           <AreaChips xs={a.areas} g={g} />
-          {!open && a.story ? <span className="mt-0.5 line-clamp-2 block text-[14px] leading-relaxed text-ink-secondary">{a.story}</span> : null}
+          {!open && a.story ? <span className="mt-0.5 line-clamp-2 block text-sm leading-relaxed text-ink-secondary">{a.story}</span> : null}
         </span>
         <span className="flex flex-col items-end gap-2">
           <Tone t={a.tone} c={c} />
@@ -294,11 +294,11 @@ function AdRow({ a, g }: { a: V7GAd; g: V7Guide4 }) {
         <ShareUnit source="life" title={a.title || pn(a.planet)} line={a.story ?? ""} planet={a.planet} className="border-t border-line/70">
         <div className="space-y-1 px-4 pb-4 pt-2">
           {shownAbove ? <a href="#now" className="reading-link">{c("nowCard")} ↑</a>
-            : a.story ? <p className="pt-1 pr-9 text-[15px] leading-relaxed text-ink">{a.story}</p> : null}
+            : a.story ? <p className="pt-1 pr-9 text-body leading-relaxed text-ink">{a.story}</p> : null}
           {cur && !shownAbove && a.suggestion ? (
             <div className="mt-2 rounded-xl border border-gold-accent/40 bg-paper px-3 py-2">
               <p className="text-xs font-semibold text-gold-text">{c("suggest")}</p>
-              <p className="text-[14px] font-medium leading-relaxed text-ink">{a.suggestion}</p>
+              <p className="text-sm font-medium leading-relaxed text-ink">{a.suggestion}</p>
             </div>
           ) : null}
           {liveTense(a) === "future" && a.tip ? <Fact label={c("tip")}>{a.tip}</Fact> : null}
@@ -315,8 +315,8 @@ function AdRow({ a, g }: { a: V7GAd; g: V7Guide4 }) {
                         <span className="text-xs font-semibold text-ink-secondary">{mon(s.start_iso)} – {mon(s.end_iso)} · {pn(s.planet)}</span>
                         <Tone t={s.tone} c={c} />
                       </span>
-                      {s.title ? <span className="block text-[14px] font-semibold text-ink">{s.title}</span> : null}
-                      {s.line ? <span className="block text-[13px] leading-snug text-ink-secondary">{s.line}</span> : null}
+                      {s.title ? <span className="block text-sm font-semibold text-ink">{s.title}</span> : null}
+                      {s.line ? <span className="block text-small leading-snug text-ink-secondary">{s.line}</span> : null}
                     </span>
                   </li>
                 ))}
@@ -340,9 +340,9 @@ function MdCard({ m, g }: { m: V7GMd; g: V7Guide4 }) {
         <IconMedallion kind="force" id={m.planet} size="lg" active={cur} />
         <span className="min-w-0 flex-1">
           <span className="block text-xs font-semibold text-ink-secondary">{c("ages", { a: m.ages })} · {mon(m.start_iso)} – {mon(m.end_iso)}</span>
-          <span className="mt-0.5 block text-[14px] font-semibold text-gold-text"><span aria-hidden className="mr-1">{sym(m.planet)}</span>{pn(m.planet)} {c("md")}</span>
+          <span className="mt-0.5 block text-sm font-semibold text-gold-text"><span aria-hidden className="mr-1">{sym(m.planet)}</span>{pn(m.planet)} {c("md")}</span>
           {m.title ? <span className="block font-serif text-xl leading-tight text-ink">{m.title}</span> : null}
-          {!cur && !open && m.gist ? <span className="mt-1 line-clamp-2 block text-[14px] leading-relaxed text-ink-secondary">{m.gist}</span> : null}
+          {!cur && !open && m.gist ? <span className="mt-1 line-clamp-2 block text-sm leading-relaxed text-ink-secondary">{m.gist}</span> : null}
           <AreaChips xs={m.areas} g={g} />
         </span>
         <span className="flex flex-col items-end gap-2">
@@ -353,13 +353,13 @@ function MdCard({ m, g }: { m: V7GMd; g: V7Guide4 }) {
       {open ? (
         <ShareUnit source="life" title={m.title || pn(m.planet)} line={m.gist ?? ""} planet={m.planet} className="border-t border-line/70">
         <div className="px-4 pb-4 pt-2">
-          {m.gist && !(cur && g.phases?.some(x => liveTense(x) === "current")) ? <p className="pt-1 pr-9 text-[15px] leading-relaxed text-ink">{m.gist}</p> : null}
-          {m.best_heavy ? <p className="mt-1.5 text-[13px] leading-relaxed text-ink-secondary" data-testid="guide-best-heavy">{m.best_heavy}</p> : null}
+          {m.gist && !(cur && g.phases?.some(x => liveTense(x) === "current")) ? <p className="pt-1 pr-9 text-body leading-relaxed text-ink">{m.gist}</p> : null}
+          {m.best_heavy ? <p className="mt-1.5 text-small leading-relaxed text-ink-secondary" data-testid="guide-best-heavy">{m.best_heavy}</p> : null}
           <ol className="mt-2 space-y-1">
             {m.beats.filter((b) => b.text).map((b) => (
               <li key={b.k} className="border-l-2 border-gold-accent/50 py-1 pl-3">
                 <p className="text-xs font-semibold text-gold-text">{c(b.k)} · {b.when}</p>
-                <p className="text-[14px] leading-relaxed text-ink">{b.text}</p>
+                <p className="text-sm leading-relaxed text-ink">{b.text}</p>
               </li>
             ))}
           </ol>
@@ -394,7 +394,7 @@ export function LifeGuide({ g }: { g: V7Guide4 }) {
       </p> : null}
       <details className={v7Tile} data-testid="guide-explainer">
         <summary className="cursor-pointer font-semibold text-gold-text">{c("how")}</summary>
-        <p className="mt-2 text-[15px] leading-relaxed text-ink">{c("howText")}</p>
+        <p className="mt-2 text-body leading-relaxed text-ink">{c("howText")}</p>
       </details>
       {curMd && curAd && !hasPhases ? (
         <ShareUnit source="life" title={curAd.title || c("nowCard")} line={curAd.story || curAd.title || ""} planet={curAd.planet}>
@@ -403,10 +403,10 @@ export function LifeGuide({ g }: { g: V7Guide4 }) {
             <span className="flex -space-x-2"><IconMedallion kind="force" id={curMd.planet} size="md" className="bg-paper" /><IconMedallion kind="force" id={curAd.planet} size="lg" active /></span>
             <div className="min-w-0">
               <p className={label}>{c("nowCard")}</p>
-              <p className="text-[13px] font-semibold text-ink-secondary">{pn(curMd.planet)} {c("md")} › {pn(curAd.planet)} {c("ad")}</p>
+              <p className="text-small font-semibold text-ink-secondary">{pn(curMd.planet)} {c("md")} › {pn(curAd.planet)} {c("ad")}</p>
             </div>
           </div>
-          {curAd.title ? <h2 className="mt-3 pr-8 font-serif text-[24px] leading-tight text-ink">{curAd.title}</h2> : null}
+          {curAd.title ? <h2 className="mt-3 pr-8 font-serif text-2xl leading-tight text-ink">{curAd.title}</h2> : null}
           <div className="mt-4">
             <div className="h-1.5 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-gold-accent" style={{ width: `${progress(curAd.start_iso, curAd.end_iso, nowIso())}%` }} /></div>
             <p className="mt-1.5 text-xs font-semibold text-ink-secondary">{mon(curAd.start_iso)} – {mon(curAd.end_iso)} · {c("left", { n: monthsLeft(curAd.end_iso, nowIso()) })}</p>
@@ -422,19 +422,19 @@ export function LifeGuide({ g }: { g: V7Guide4 }) {
         <div className="space-y-3"><Planets g={g} /><Yogas g={g} /></div>
       </details>
       {hasPhases ? (
-        <button type="button" onClick={() => setFull(!full)} aria-expanded={full} className="flex w-full items-center justify-between rounded-2xl border border-line bg-paper px-4 py-3 text-left" data-testid="guide-full-toggle">
-          <span className="font-serif text-[17px] text-ink">{fullLabel}</span>
+        <button type="button" onClick={() => setFull(!full)} aria-expanded={full} className="flex w-full items-center justify-between rounded-[1.25rem] border border-line bg-paper shadow-card px-4 py-3 text-left" data-testid="guide-full-toggle">
+          <span className="font-serif text-lead text-ink">{fullLabel}</span>
           <ChevronRight className={cn("h-4 w-4 shrink-0 text-gold-text transition-transform", full ? "rotate-90" : "")} aria-hidden />
         </button>
       ) : null}
       {full ? <Timeline g={g} /> : null}
       {full ? <div className="space-y-3" data-testid="guide-flow">
         {earlyMds.length ? (
-          <section className="rounded-2xl border border-line bg-paper" data-testid="guide-early">
+          <section className="rounded-[1.25rem] border border-line bg-paper shadow-card" data-testid="guide-early">
             <button type="button" onClick={() => setEarly(!early)} className="flex w-full items-center gap-3 px-4 py-3 text-left" aria-expanded={early}>
               <span className="flex -space-x-1">{earlyMds.map((m) => <IconMedallion key={m.id} kind="force" id={m.planet} size="sm" className="bg-paper" />)}</span>
               <span className="min-w-0 flex-1">
-                <span className="block font-serif text-[17px] text-ink">{c("early")}</span>
+                <span className="block font-serif text-lead text-ink">{c("early")}</span>
                 <span className="block text-xs font-semibold text-ink-secondary">{c("earlyHint", { a: `${earlyMds[0].ages.split("–")[0]}–${earlyMds[earlyMds.length - 1].ages.split("–")[1] ?? ""}` })}</span>
               </span>
               <ChevronRight className={cn("h-4 w-4 shrink-0 text-gold-text transition-transform", early ? "rotate-90" : "")} aria-hidden />

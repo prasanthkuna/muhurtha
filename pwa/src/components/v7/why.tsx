@@ -41,8 +41,8 @@ export function useV7Copy() {
   return (k: V7Key) => hiDoSkip[k] ?? d[k];
 }
 
-export const v7Tile = "rounded-2xl border border-line bg-paper px-4 py-4";
+export const v7Tile = "rounded-[1.25rem] border border-line bg-paper shadow-card px-4 py-4";
 export function useV7Label() {
   const { locale } = useLocale();
-  return locale === "en" ? "text-xs font-semibold uppercase tracking-[0.12em] text-gold-text" : "text-[13px] font-semibold text-gold-text";
+  return locale === "en" ? "text-xs font-semibold uppercase tracking-[0.12em] text-gold-text" : "text-small font-semibold text-gold-text";
 }

@@ -24,8 +24,8 @@ function Item({ x, title }: { x: V7RemedyItem; title: string }) {
       <li className="flex gap-3 pr-9" data-testid={"remedy-" + x.kind + "-" + x.planet}>
         <IconMedallion kind="force" id={x.planet} size="sm" className="mt-0.5" />
         <div className="min-w-0">
-          <p className="text-[15px] leading-relaxed text-ink">{x.text}</p>
-          <p className="mt-0.5 text-[13px] leading-relaxed text-ink-tertiary">{x.why}</p>
+          <p className="text-body leading-relaxed text-ink">{x.text}</p>
+          <p className="mt-0.5 text-small leading-relaxed text-ink-tertiary">{x.why}</p>
         </div>
       </li>
     </ShareUnit>
@@ -43,7 +43,7 @@ export function YourBalance({ b }: { b: V7Balance }) {
       {b.daily ? (<div><p className={label}>{c("daily")}</p><ul className="mt-2 space-y-3"><Item x={b.daily} title={c("daily")} /></ul></div>) : null}
       <div className="border-t border-line/70 pt-3">
         <p className={label}>{c("stone")}</p>
-        <p className="mt-1 text-[14px] leading-relaxed text-ink-secondary">{b.stone ? b.stone.text : b.stone_note}</p>
+        <p className="mt-1 text-sm leading-relaxed text-ink-secondary">{b.stone ? b.stone.text : b.stone_note}</p>
       </div>
     </section>
   );
@@ -77,20 +77,20 @@ export function PhaseSwitcher({ g }: { g: V7Guide4 }) {
       <div className="mt-3 flex gap-1 rounded-full border border-line bg-canvas p-1" role="tablist" aria-label={c("phases")}>
         {view.map((x) => (
           <button key={x.key} type="button" role="tab" aria-selected={x.key === p.key} onClick={() => setK(x.key)} data-testid={"phase-tab-" + x.key}
-            className={"min-h-10 flex-1 rounded-full text-[14px] font-semibold " + (x.key === p.key ? "bg-ink text-paper" : "text-ink-secondary")}>{c(x.key)}</button>
+            className={"min-h-10 flex-1 rounded-full text-sm font-semibold " + (x.key === p.key ? "bg-ink text-paper" : "text-ink-secondary")}>{c(x.key)}</button>
         ))}
       </div>
       <ShareUnit source="life" title={ad?.title || c(p.key)} line={ad?.story || ad?.title || ""} planet={p.ad} className="mt-4">
         <div className="pr-9" data-testid={"phase-card-" + p.key}>
           <div className="flex items-center gap-3">
             <span className="flex -space-x-2"><IconMedallion kind="force" id={p.md} size="sm" className="bg-paper" /><IconMedallion kind="force" id={p.ad} size="md" active /></span>
-            <p className="text-[13px] font-semibold text-ink-secondary">{fmt(p.start_iso, locale)} – {fmt(p.end_iso, locale)}</p>
+            <p className="text-small font-semibold text-ink-secondary">{fmt(p.start_iso, locale)} – {fmt(p.end_iso, locale)}</p>
           </div>
           <p className="mt-3 text-sm font-semibold text-gold-text">{heading}</p>
-          {p.key === "current" && md?.gist && md.gist !== ad?.story ? <p className="mt-2 text-[15px] leading-relaxed text-ink-secondary">{md.gist}</p> : null}
-          {ad?.title ? <h2 className="mt-2 font-serif text-[24px] leading-snug text-ink">{ad.title}</h2> : null}
-          {ad?.story ? <p className="mt-3 text-[15px] leading-relaxed text-ink">{ad.story}</p> : null}
-          {p.key === "current" && ad?.suggestion ? <p className="mt-3 border-l-2 border-gold-accent pl-3 text-[15px] leading-relaxed text-ink-secondary">{ad.suggestion}</p> : null}
+          {p.key === "current" && md?.gist && md.gist !== ad?.story ? <p className="mt-2 text-body leading-relaxed text-ink-secondary">{md.gist}</p> : null}
+          {ad?.title ? <h2 className="mt-2 font-serif text-2xl leading-snug text-ink">{ad.title}</h2> : null}
+          {ad?.story ? <p className="mt-3 text-body leading-relaxed text-ink">{ad.story}</p> : null}
+          {p.key === "current" && ad?.suggestion ? <p className="mt-3 border-l-2 border-gold-accent pl-3 text-body leading-relaxed text-ink-secondary">{ad.suggestion}</p> : null}
           {p.key === "next" && ad?.tip ? <p className="mt-2 text-sm text-ink-secondary">{ad.tip}</p> : null}
         </div>
       </ShareUnit>
@@ -98,12 +98,12 @@ export function PhaseSwitcher({ g }: { g: V7Guide4 }) {
         <div className="mt-3 grid gap-2" data-testid="phase-windows">
           {p.open ? (
             <ShareUnit source="life" title={c("open")} line={p.open.label} planet={p.ad}>
-              <div className="rounded-xl border border-line bg-paper px-3 py-2 pr-10"><p className="text-xs font-semibold uppercase tracking-wide text-gold-text">{c("open")}</p><p className="text-[15px] font-semibold text-ink">{p.open.label}</p></div>
+              <div className="rounded-xl border border-line bg-paper px-3 py-2 pr-10"><p className="text-xs font-semibold uppercase tracking-wide text-gold-text">{c("open")}</p><p className="text-body font-semibold text-ink">{p.open.label}</p></div>
             </ShareUnit>
           ) : null}
           {p.heavy ? (
             <ShareUnit source="life" title={c("heavy")} line={p.heavy.label} planet={p.ad}>
-              <div className="rounded-xl border border-line bg-paper px-3 py-2 pr-10"><p className="text-xs font-semibold uppercase tracking-wide text-ink-tertiary">{c("heavy")}</p><p className="text-[15px] font-semibold text-ink">{p.heavy.label}</p></div>
+              <div className="rounded-xl border border-line bg-paper px-3 py-2 pr-10"><p className="text-xs font-semibold uppercase tracking-wide text-ink-tertiary">{c("heavy")}</p><p className="text-body font-semibold text-ink">{p.heavy.label}</p></div>
             </ShareUnit>
           ) : null}
         </div>

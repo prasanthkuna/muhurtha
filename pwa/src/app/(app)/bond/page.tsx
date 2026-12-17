@@ -15,6 +15,7 @@ import { QuickMatch, type QuickResult } from "@/components/bond/quick-match";
 import { personPayload } from "@/components/bond/person-picker";
 import { SavedPeople, SavePersonButton, StageInsightCard, StagePicker, useStage } from "@/components/bond/stage-panel";
 import { ScoreRing } from "@/components/bond/score-ring";
+import { ScoreRange } from "@/components/bond/score-range";
 import { TodayCard } from "@/components/bond/today-card";
 import type { BirthDetailsValues } from "@/components/birth/birth-details-fields";
 import { cn } from "@/components/ui/cn";
@@ -57,7 +58,7 @@ function BondSkeleton() {
       <div className="flex gap-1 rounded-full bg-canvas p-1">
         {[0, 1, 2].map((i) => <div key={i} className="h-10 flex-1 animate-pulse rounded-full bg-line/40" />)}
       </div>
-      <div className="flex items-center gap-4 rounded-3xl border border-line bg-paper px-5 py-5">
+      <div className="flex items-center gap-4 rounded-[1.5rem] border border-line bg-paper shadow-card px-5 py-5">
         <div className="h-20 w-20 shrink-0 animate-pulse rounded-full bg-line/40" />
         <div className="flex-1 space-y-2">
           <div className="h-4 w-2/3 animate-pulse rounded bg-line/40" />
@@ -179,6 +180,7 @@ function LockedTeaser({ status, onUnlock }: { status: BondStatus; onUnlock: () =
       {m ? (
         <div className="rounded-3xl border border-gold-accent/30 bg-paper px-5 py-6">
           <ScoreRing total={m.total} band={m.band} names={[m.a_name, m.b_name]} />
+          <ScoreRange match={m} className="mx-auto mt-4 max-w-xs" />
           <p className="mx-auto mt-3 max-w-xs text-center text-sm text-ink-secondary">{t(`bond.bandLine.${m.band}`)}</p>
         </div>
       ) : null}
@@ -190,7 +192,7 @@ function LockedTeaser({ status, onUnlock }: { status: BondStatus; onUnlock: () =
             <li key={k} className="flex items-center gap-2"><Dot tone="gold" />{t(`bond.unlock.${k}`)}</li>
           ))}
         </ul>
-        <button type="button" onClick={onUnlock} className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-gold-button text-sm font-semibold text-ink" data-testid="bond-unlock">
+        <button type="button" onClick={onUnlock} className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-gold-button text-sm font-semibold text-white" data-testid="bond-unlock">
           {t("bond.unlock.cta")}
         </button>
       </div>
@@ -317,7 +319,7 @@ function BondInner() {
 
       {tab === "month" ? <MonthPanel today={status.today} /> : <MatchPanel key={tab} tab={tab} initial={status} />}
 
-      <details className="rounded-3xl border border-line bg-paper px-4 py-3" data-testid="bond-compare-other">
+      <details className="rounded-[1.5rem] border border-line bg-paper shadow-card px-4 py-3" data-testid="bond-compare-other">
         <summary className="cursor-pointer text-sm font-semibold text-gold-text">{t("bstage.save")}</summary>
         <div className="mt-3">
           <QuickMatch

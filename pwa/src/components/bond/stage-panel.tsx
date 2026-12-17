@@ -151,7 +151,7 @@ export function SavedPeople({ stage, refreshKey = 0 }: { stage: Stage | null; re
     <section className="space-y-2" data-testid="bond-saved-people">
       <h3 className="text-sm font-semibold text-gold-text">{t("bstage.saved")}</h3>
       {items.map((p) => (
-        <div key={p.id} className="rounded-2xl border border-line bg-paper px-4 py-3">
+        <div key={p.id} className="rounded-[1.25rem] border border-line bg-paper shadow-card px-4 py-3">
           <div className="flex items-center justify-between gap-2">
             <button type="button" className="flex-1 text-left" onClick={() => setOpen(open === p.id ? null : p.id)} data-testid={`saved-person-${p.id}`}>
               <p className="text-sm font-semibold text-ink">{p.name}</p>

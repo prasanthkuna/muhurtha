@@ -17,7 +17,7 @@ export function PrimaryButton({
   type?: "button" | "submit";
 } & ButtonHTMLAttributes<HTMLButtonElement>) {
   const classes = cn(
-    "inline-flex min-h-11 items-center justify-center rounded-full bg-gold-button px-6 text-sm font-semibold text-ink transition-opacity hover:opacity-95 active:opacity-90",
+    "inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-gold-button px-6 text-sm font-semibold text-white shadow-card transition active:scale-[0.98] hover:brightness-105 disabled:opacity-50",
     className,
   );
   if (href) {

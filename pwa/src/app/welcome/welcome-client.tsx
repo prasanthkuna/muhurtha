@@ -71,20 +71,20 @@ function SampleCard({ p }: { p: PublicPanchang | null }) {
       .then((j) => (j && typeof j.date === "string" ? setData(j as PublicPanchang) : null))
       .catch(() => {});
   }, [p]);
-  if (!data) return <div className="h-[168px] animate-pulse rounded-2xl border border-line bg-gold-wash/20" aria-hidden />;
+  if (!data) return <div className="h-[168px] animate-pulse rounded-[1.5rem] bg-sunken" aria-hidden />;
   const d = new Date(`${data.date}T12:00:00+05:30`);
   const dateLabel = d.toLocaleDateString(localeTag(locale), { weekday: "short", day: "numeric", month: "short" });
   return (
     <section
       aria-label={fill(t("welcome.sampleEyebrow"), { date: dateLabel })}
-      className="overflow-hidden rounded-2xl border border-gold-accent/35 bg-gradient-to-br from-paper via-paper to-gold-wash/30 shadow-[0_10px_32px_rgba(119,84,31,0.08)]"
+      className="surface-hero overflow-hidden rounded-[1.5rem] shadow-hero ring-1 ring-gold-accent/20"
       data-testid="welcome-sample"
     >
       <div className="border-b border-line/70 px-5 py-3.5">
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-tertiary">
           {fill(t("welcome.sampleEyebrow"), { date: dateLabel })}
         </p>
-        <p className="mt-1 font-serif text-xl leading-tight text-gold-text">
+        <p className="t-h2 mt-1 text-gold-text">
           {fill(t("welcome.sampleStar"), { star: nakLabel(data.nakshatra, locale) })}
         </p>
         <p className="mt-0.5 text-sm text-ink-secondary">{tithiLabel(data.tithi, locale)}</p>
@@ -92,11 +92,11 @@ function SampleCard({ p }: { p: PublicPanchang | null }) {
       <dl className="grid grid-cols-2 gap-px bg-line/60 text-sm">
         <div className="bg-paper px-4 py-2.5">
           <dt className="text-xs font-semibold uppercase text-success-ink">{t("welcome.sampleGood")}</dt>
-          <dd className="mt-0.5 whitespace-nowrap text-[13px] font-medium text-ink">{data.good ? `${clock(data.good.start)} – ${clock(data.good.end)}` : "—"}</dd>
+          <dd className="mt-0.5 whitespace-nowrap text-small font-medium text-ink">{data.good ? `${clock(data.good.start)} – ${clock(data.good.end)}` : "—"}</dd>
         </div>
         <div className="bg-paper px-4 py-2.5">
           <dt className="text-xs font-semibold uppercase text-warning-ink">{t("welcome.sampleEasy")}</dt>
-          <dd className="mt-0.5 whitespace-nowrap text-[13px] font-medium text-ink">{data.rahu ? `${clock(data.rahu.start)} – ${clock(data.rahu.end)}` : "—"}</dd>
+          <dd className="mt-0.5 whitespace-nowrap text-small font-medium text-ink">{data.rahu ? `${clock(data.rahu.start)} – ${clock(data.rahu.end)}` : "—"}</dd>
         </div>
       </dl>
       <p className="px-5 py-2 text-xs text-ink-tertiary">{t("welcome.sampleCity")}</p>
@@ -120,19 +120,19 @@ function InsideApp() {
   const { t } = useLocale();
   return (
     <section aria-labelledby="welcome-inside" data-testid="welcome-features">
-      <h2 id="welcome-inside" className="font-serif text-[1.35rem] leading-tight text-ink">{t("welcome.inside")}</h2>
-      <p className="mt-1 text-[13px] text-ink-secondary">{t("welcome.insideSub")}</p>
-      <ul className="mt-3 divide-y divide-line/70 overflow-hidden rounded-2xl border border-line bg-paper">
+      <h2 id="welcome-inside" className="t-h2">{t("welcome.inside")}</h2>
+      <p className="mt-1 text-small text-ink-secondary">{t("welcome.insideSub")}</p>
+      <ul className="mt-3 divide-y divide-line/70 overflow-hidden rounded-[1.25rem] bg-paper shadow-card ring-1 ring-line">
         {FEATURES.map((f) => (
           <li key={f.key} className="flex gap-3 px-3.5 py-3" data-testid={`welcome-feature-${f.key}`}>
-            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gold-wash/60 text-gold-text">
+            <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gold-wash/70 text-gold-text ring-1 ring-gold-accent/15">
               <Glyph name={f.glyph} size={19} />
             </span>
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-[15px] font-semibold text-ink">{t(`welcome.f.${f.key}`)}</p>
+                <p className="text-body font-semibold text-ink">{t(`welcome.f.${f.key}`)}</p>
               </div>
-              <p className="mt-0.5 text-[13px] leading-snug text-ink-secondary">{t(`welcome.fs.${f.key}`)}</p>
+              <p className="mt-0.5 text-small leading-snug text-ink-secondary">{t(`welcome.fs.${f.key}`)}</p>
             </div>
           </li>
         ))}
@@ -206,14 +206,18 @@ export function WelcomeScreen({ panchang }: { panchang: PublicPanchang | null })
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col overflow-x-clip bg-canvas px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))]">
       <header className="flex items-center justify-between">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gold-text">Muhūrta</p>
+        <p className="t-eyebrow">Muhūrta</p>
         <LocaleToggle />
       </header>
 
-      <h1 className="mt-6 font-serif text-[2rem] leading-[1.12] text-ink" data-testid="welcome-h1">{t("welcome.h1")}</h1>
-      <p className="mt-2.5 text-[15px] leading-relaxed text-ink-secondary">{t("welcome.sub")}</p>
+      {/* CSS-only entrance (tw-animate-css): the prerendered HTML is fully visible before any JS runs. */}
+      <div className="relative mt-6 animate-in fade-in slide-in-from-bottom-2 duration-500 fill-mode-both">
+        <span aria-hidden className="pointer-events-none absolute -left-6 -top-6 size-40 rounded-full bg-gold-wash/70 blur-3xl" />
+        <h1 className="t-hero relative" data-testid="welcome-h1">{t("welcome.h1")}</h1>
+        <p className="t-body relative mt-3 text-ink-secondary">{t("welcome.sub")}</p>
+      </div>
 
-      <div className="mt-5">
+      <div className="mt-5 animate-in fade-in slide-in-from-bottom-2 duration-500 delay-100 fill-mode-both">
         <OAuthButtons onGoogle={() => void google("hero")} busy={busy} label={t("welcome.google")} />
         <p className="mt-2 text-center text-xs text-ink-tertiary">{t("welcome.reassure")}</p>
         {error ? <p className="mt-2 text-center text-xs text-warning-ink" role="alert">{error}</p> : null}
@@ -228,11 +232,11 @@ export function WelcomeScreen({ panchang }: { panchang: PublicPanchang | null })
       </div>
 
       <section className="mt-6">
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-tertiary">{t("welcome.how")}</p>
+        <p className="t-eyebrow">{t("welcome.how")}</p>
         <ol className="mt-2 grid grid-cols-3 gap-2 text-center">
           {["how1", "how2", "how3"].map((k, i) => (
-            <li key={k} className="rounded-xl border border-line bg-paper px-2 py-2.5">
-              <span className="mx-auto flex h-6 w-6 items-center justify-center rounded-full bg-gold-wash text-xs font-bold text-gold-text">{i + 1}</span>
+            <li key={k} className="rounded-[1.1rem] bg-paper px-2 py-3 shadow-card ring-1 ring-line">
+              <span className="mx-auto flex h-7 w-7 items-center justify-center rounded-full bg-gold-wash text-xs font-bold text-gold-text ring-1 ring-gold-accent/20">{i + 1}</span>
               <span className="mt-1.5 block text-xs leading-snug text-ink-secondary">{t(`welcome.${k}`)}</span>
             </li>
           ))}

@@ -14,6 +14,7 @@ import {
   type ResolvedPlace,
 } from "@/lib/location/resolved-place";
 import { cn } from "@/components/ui/cn";
+import { Sheet } from "@/components/ui/sheet";
 
 const AUTO_DETECT_KEY = "muh_autodetect_done_v1";
 
@@ -149,22 +150,7 @@ export function LocationPicker({
 
   const sheet =
     sheetOpen && mounted ? (
-      <div
-        className="fixed inset-0 z-[120] flex items-end justify-center bg-ink/45 sm:items-center sm:p-4"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={`${listId}-title`}
-      >
-        <button
-          type="button"
-          className="absolute inset-0 cursor-default"
-          aria-label={t("common.cancel")}
-          onClick={() => setSheetOpen(false)}
-        />
-        <div
-          className="relative flex max-h-[88dvh] w-full max-w-lg flex-col rounded-t-2xl border border-line bg-canvas pb-[env(safe-area-inset-bottom)] shadow-2xl sm:rounded-2xl"
-          onClick={(e) => e.stopPropagation()}
-        >
+      <Sheet open={sheetOpen} onClose={() => setSheetOpen(false)} labelledBy={`${listId}-title`} tone="canvas" contentClassName="!px-0 !pt-0" layer={120}>
           <div className="flex items-center justify-between border-b border-line px-4 py-3">
             <div>
               <p id={`${listId}-title`} className="font-serif text-lg text-ink">
@@ -244,8 +230,7 @@ export function LocationPicker({
               {error}
             </p>
           ) : null}
-        </div>
-      </div>
+        </Sheet>
     ) : null;
 
   return (

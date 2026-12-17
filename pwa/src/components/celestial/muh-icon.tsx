@@ -1,5 +1,5 @@
 /**
- * Utility icons (Lucide). Tab + zodiac stay in nav-icons / celestial glyphs.
+ * Utility icons (Lucide). Tab icons live in the app shell (Phosphor); zodiac stays in celestial glyphs.
  */
 export {
   Settings,

@@ -1,5 +1,8 @@
 "use client";
 
+import { useState } from "react";
+import { KundliLayoutToggle, type KundliLayout } from "@/components/ui/kundli-svg";
+import { Surface } from "@/components/ui/surface";
 import type { Consultation } from "@/lib/consultation";
 import { planetName, signNames, tr, type Loc } from "./labels";
 import { ChartDetail, RashiChart, type Highlight } from "./rashi-chart";
@@ -39,11 +42,15 @@ export function ChartPanel({
 }: {
   book: Consultation; loc: Loc; selected: number | null; onSelect: (h: number | null) => void; highlight: Highlight; onClear: () => void; onBack?: () => void;
 }) {
+  const [layout, setLayout] = useState<KundliLayout>("south");
   return (
-    <section id="chart" tabIndex={-1} className="reading-chart scroll-mt-20 space-y-3 rounded-2xl border border-line bg-paper p-4" aria-labelledby="chart-title">
-      <div>
-        <h2 id="chart-title" className="font-serif text-xl text-ink">{tr(loc, "chartTitle")}</h2>
-        <p className="mt-1 text-sm leading-relaxed text-ink-secondary">{tr(loc, "chartHint")}</p>
+    <Surface id="chart" tabIndex={-1} className="reading-chart scroll-mt-20 space-y-3" aria-labelledby="chart-title">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 id="chart-title" className="t-h2">{tr(loc, "chartTitle")}</h2>
+          <p className="t-muted mt-1">{tr(loc, "chartHint")}</p>
+        </div>
+        <KundliLayoutToggle value={layout} onChange={setLayout} southLabel={tr(loc, "south")} northLabel={tr(loc, "north")} className="mt-1 shrink-0" />
       </div>
       {highlight ? (
         <div className="flex flex-wrap items-center justify-between gap-x-3 rounded-xl bg-gold-wash px-3 py-0.5 text-sm" role="status">
@@ -54,14 +61,14 @@ export function ChartPanel({
           </span>
         </div>
       ) : null}
-      <RashiChart book={book} loc={loc} selected={selected} onSelect={onSelect} highlight={highlight} />
+      <RashiChart book={book} loc={loc} selected={selected} onSelect={onSelect} highlight={highlight} layout={layout} />
       <p className="text-xs leading-relaxed text-ink-tertiary">
         {loc === "te"
-          ? "మూల కోతతో ఉన్న ఇల్లు లగ్నం · వలయం ఉన్న రాశి జన్మరాశి · గీత కింద ఉంటే వక్రగతి · ↑ అంటే ఉచ్చ స్థితి"
-          : "Slashed corner: rising sign · Ringed sign: Moon sign · dashed underline: moving backward · ↑: at its best"} · {tr(loc, "chartNote")}
+          ? layout === "north" ? "పై వజ్రం మొదటి భావం · సంఖ్యలు రాశులు · వలయం జన్మరాశి · గీత కింద ఉంటే వక్రగతి · ↑ అంటే ఉచ్చ స్థితి" : "మూల కోతతో ఉన్న ఇల్లు లగ్నం · వలయం ఉన్న రాశి జన్మరాశి · గీత కింద ఉంటే వక్రగతి · ↑ అంటే ఉచ్చ స్థితి"
+          : layout === "north" ? "Top diamond: house 1 · numbers are signs · ringed: Moon sign · dashed underline: moving backward · ↑: at its best" : "Slashed corner: rising sign · Ringed sign: Moon sign · dashed underline: moving backward · ↑: at its best"} · {tr(loc, "chartNote")}
       </p>
-      {selected ? <div className="rounded-xl border border-line bg-canvas/60 p-3"><ChartDetail book={book} loc={loc} house={selected} /></div> : null}
+      {selected ? <div className="rounded-2xl bg-sunken/70 p-3"><ChartDetail book={book} loc={loc} house={selected} /></div> : null}
       <HouseTable book={book} loc={loc} />
-    </section>
+    </Surface>
   );
 }

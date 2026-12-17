@@ -38,8 +38,8 @@ export function LifeMovesV7({ v }: { v: V7View }) {
             <li key={m.topic_id} className="flex gap-3">
               <IconMedallion kind="topic" id={m.topic_id} size="sm" className="mt-0.5" />
               <div className="min-w-0">
-                <p className="text-[14px] font-semibold text-ink">{m.name}</p>
-                <p className="text-[15px] leading-relaxed text-ink-secondary">{m.text}</p>
+                <p className="text-sm font-semibold text-ink">{m.name}</p>
+                <p className="text-body leading-relaxed text-ink-secondary">{m.text}</p>
               </div>
             </li>
           ))}
@@ -65,8 +65,8 @@ function Row({ ch, locale, dim = false }: { ch: V7Chapter; locale: string; dim?:
           {cur ? <span className="mr-1.5 rounded-full bg-gold-accent px-1.5 py-0.5 text-xs text-paper">{c("now")}</span> : null}
           {ages(ch) ? `${c("age")} ${ages(ch)} · ` : ""}{span(ch, locale)}
         </p>
-        <p className="mt-0.5 font-serif text-[17px] leading-snug text-ink">{ch.title}</p>
-        <p className="mt-0.5 text-[14px] leading-relaxed text-ink-secondary">{ch.text}</p>
+        <p className="mt-0.5 font-serif text-lead leading-snug text-ink">{ch.title}</p>
+        <p className="mt-0.5 text-sm leading-relaxed text-ink-secondary">{ch.text}</p>
       </div>
       <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-gold-text" aria-hidden />
     </Link>
@@ -78,15 +78,15 @@ function StageRow({ label, chs, locale }: { label: string; chs: V7Chapter[]; loc
   const [open, setOpen] = useState(false);
   const a = chs[0], b = chs[chs.length - 1];
   return (
-    <div className="rounded-2xl border border-line bg-paper" data-testid="v7-stage-row">
+    <div className="rounded-[1.25rem] border border-line bg-paper shadow-card" data-testid="v7-stage-row">
       <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-center gap-3 px-4 py-3 text-left">
         <span className="flex -space-x-1">
           {chs.slice(0, 3).map((x) => <IconMedallion key={x.chapter_id} kind="force" id={x.ad || x.md || ""} size="xs" className="bg-paper" />)}
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-xs font-semibold text-ink-tertiary">{c("age")} {a.age_from}–{b.age_to} · {fillN(c("chaptersN"), chs.length)}</span>
-          <span className="block font-serif text-[17px] text-ink">{label}</span>
-          <span className="block text-[13px] leading-snug text-ink-secondary">{chs.map((x) => x.title).join(" · ")}</span>
+          <span className="block font-serif text-lead text-ink">{label}</span>
+          <span className="block text-small leading-snug text-ink-secondary">{chs.map((x) => x.title).join(" · ")}</span>
         </span>
         <ChevronRight className={cn("h-4 w-4 shrink-0 text-gold-text transition-transform", open ? "rotate-90" : "")} aria-hidden />
       </button>
@@ -121,8 +121,8 @@ export function LifeV7({ v, header }: { v: V7View; header?: React.ReactNode }) {
               <p className="text-xs font-semibold text-ink-tertiary">{ages(cur) ? `${c("age")} ${ages(cur)} · ` : ""}{span(cur, locale)}</p>
             </div>
           </div>
-          <h2 className="mt-3 font-serif text-[26px] leading-tight text-ink">{cur.title}</h2>
-          <p className="mt-2 text-[15px] leading-relaxed text-ink-secondary">{cur.text}</p>
+          <h2 className="mt-3 font-serif text-display leading-tight text-ink">{cur.title}</h2>
+          <p className="mt-2 text-body leading-relaxed text-ink-secondary">{cur.text}</p>
           <div className="mt-4">
             <div className="h-1.5 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-gold-accent" style={{ width: `${progress(cur)}%` }} /></div>
             <div className="mt-1.5 flex items-center justify-between text-xs font-semibold">
@@ -178,8 +178,8 @@ export function ChapterSheetV7({ v, id, backHref = "/life" }: { v: V7View; id: n
               <p className="text-xs font-semibold text-ink-tertiary">{ages(ch) ? `${c("age")} ${ages(ch)} · ` : ""}{span(ch, locale)}</p>
             </div>
           </div>
-          <h1 className="mt-3 font-serif text-[26px] leading-tight text-ink">{ch.title}</h1>
-          <p className="mt-2 text-[16px] leading-relaxed text-ink">{ch.text}</p>
+          <h1 className="mt-3 font-serif text-display leading-tight text-ink">{ch.title}</h1>
+          <p className="mt-2 text-lead leading-relaxed text-ink">{ch.text}</p>
           {cur ? (
             <div className="mt-4">
               <div className="h-1.5 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-gold-accent" style={{ width: `${progress(ch)}%` }} /></div>
@@ -194,8 +194,8 @@ export function ChapterSheetV7({ v, id, backHref = "/life" }: { v: V7View; id: n
             <div className="flex items-center justify-between gap-2 pr-9">
               <p className={label}>{c("story")}</p>
             </div>
-            <p className="mt-2 text-[15px] leading-relaxed text-ink-secondary">{paras.slice(0, half).join(" ")}</p>
-            {paras.length > 2 ? <p className="mt-2 text-[15px] leading-relaxed text-ink-secondary">{paras.slice(half).join(" ")}</p> : null}
+            <p className="mt-2 text-body leading-relaxed text-ink-secondary">{paras.slice(0, half).join(" ")}</p>
+            {paras.length > 2 ? <p className="mt-2 text-body leading-relaxed text-ink-secondary">{paras.slice(half).join(" ")}</p> : null}
           </section>
           </ShareUnit>
         ) : null}
@@ -204,27 +204,27 @@ export function ChapterSheetV7({ v, id, backHref = "/life" }: { v: V7View; id: n
             <p className={label}>{c("touches")}</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {ch.topics.map((t) => topicName(t) ? (
-                <span key={t} className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-[13px] font-semibold text-ink">{topicName(t)}</span>
+                <span key={t} className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-small font-semibold text-ink">{topicName(t)}</span>
               ) : null)}
             </div>
           </section>
         ) : null}
         {sh ? (
           <div className="grid grid-cols-2 gap-2" data-testid="v7-sheet-helps">
-            <section className="rounded-2xl border border-line bg-paper px-3 py-3">
-              <p className="text-[13px] font-semibold text-gold-text">{past ? c("helped") : c("helps")}</p>
-              <ul className="mt-1.5 space-y-1">{sh.helps.map((x, k) => <li key={k} className="text-[14px] leading-snug text-ink">{x}</li>)}</ul>
+            <section className="rounded-[1.25rem] border border-line bg-paper shadow-card px-3 py-3">
+              <p className="text-small font-semibold text-gold-text">{past ? c("helped") : c("helps")}</p>
+              <ul className="mt-1.5 space-y-1">{sh.helps.map((x, k) => <li key={k} className="text-sm leading-snug text-ink">{x}</li>)}</ul>
             </section>
-            <section className="rounded-2xl border border-line bg-paper px-3 py-3">
-              <p className="text-[13px] font-semibold text-warning-ink">{past ? c("pinched") : c("pinches")}</p>
-              <ul className="mt-1.5 space-y-1">{sh.pinches.map((x, k) => <li key={k} className="text-[14px] leading-snug text-ink">{x}</li>)}</ul>
+            <section className="rounded-[1.25rem] border border-line bg-paper shadow-card px-3 py-3">
+              <p className="text-small font-semibold text-warning-ink">{past ? c("pinched") : c("pinches")}</p>
+              <ul className="mt-1.5 space-y-1">{sh.pinches.map((x, k) => <li key={k} className="text-sm leading-snug text-ink">{x}</li>)}</ul>
             </section>
           </div>
         ) : null}
         {sh?.try ? (
           <section className="rounded-2xl border border-gold-accent/40 bg-gold-wash/30 px-4 py-3" data-testid="v7-sheet-try">
             <p className={label}>{past ? c("taught") : c("tryThis")}</p>
-            <p className="mt-1 text-[15px] font-medium leading-relaxed text-ink">{sh.try}</p>
+            <p className="mt-1 text-body font-medium leading-relaxed text-ink">{sh.try}</p>
           </section>
         ) : null}
         {cur ? <LifeMovesV7 v={v} /> : null}
@@ -233,7 +233,7 @@ export function ChapterSheetV7({ v, id, backHref = "/life" }: { v: V7View; id: n
             <IconMedallion kind="force" id={next.ad || next.md || ""} size="sm" />
             <span className="min-w-0 flex-1">
               <span className="block text-xs font-semibold text-ink-tertiary">{c("nextCh")}{ages(next) ? ` · ${c("age")} ${ages(next)}` : ""}</span>
-              <span className="block text-[15px] font-medium text-ink">{next.title}</span>
+              <span className="block text-body font-medium text-ink">{next.title}</span>
             </span>
             <ChevronRight className="h-4 w-4 text-gold-text" aria-hidden />
           </Link>
@@ -252,7 +252,7 @@ export function ChapterWhyV7({ why }: { why?: string[] }) {
     <section className={v7Tile} data-testid="v7-chapter-why">
       <p className={label}>{c("whyTitle")}</p>
       <ul className="mt-2 space-y-1.5">
-        {why.map((w, i) => <li key={i} className="flex gap-2 text-[15px] leading-relaxed text-ink-secondary"><span className="text-gold-text">•</span>{w}</li>)}
+        {why.map((w, i) => <li key={i} className="flex gap-2 text-body leading-relaxed text-ink-secondary"><span className="text-gold-text">•</span>{w}</li>)}
       </ul>
     </section>
   );

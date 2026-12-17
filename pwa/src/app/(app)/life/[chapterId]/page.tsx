@@ -149,7 +149,7 @@ export default function LifeChapterPage() {
             ) : null}
           </p>
           <h1 className="mt-1 font-serif text-2xl font-bold leading-tight text-gold-text">{chapter.title}</h1>
-          {chapter.highlight ? <p className="mt-2 text-[15px] font-medium leading-relaxed text-ink">{chapter.highlight}</p> : null}
+          {chapter.highlight ? <p className="mt-2 text-body font-medium leading-relaxed text-ink">{chapter.highlight}</p> : null}
           {stage || ages ? <p className="mt-1 text-xs text-ink-tertiary">{period}</p> : null}
         </div>
       </header>
@@ -183,20 +183,20 @@ export default function LifeChapterPage() {
 
       {chapter.body ? (
         <ProseBlock>
-          <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-ink-secondary" data-testid="chapter-body">{chapter.body}</p>
+          <p className="whitespace-pre-wrap text-body leading-relaxed text-ink-secondary" data-testid="chapter-body">{chapter.body}</p>
         </ProseBlock>
       ) : null}
 
       {chapter.action && chapter.tense !== "past" ? (
         <section className="rounded-2xl border border-gold-accent/40 bg-gold-wash/25 px-4 py-4" data-testid="chapter-action">
           <p className="text-xs font-semibold uppercase tracking-wide text-gold-text">{t("life5.action")}</p>
-          <p className="mt-1.5 text-[15px] leading-relaxed text-ink">{chapter.action}</p>
+          <p className="mt-1.5 text-body leading-relaxed text-ink">{chapter.action}</p>
         </section>
       ) : null}
 
       {/* One small "where this shows up" row; the v4 pressure/lens/transition lists are gone (t97u). */}
       {areas.length ? (
-        <section className="rounded-2xl border border-line bg-paper p-4">
+        <section className="rounded-[1.25rem] border border-line bg-paper shadow-card p-4">
           <ChipRow label={v5 ? t("life5.areas") : t("life.focusAreas")} items={areas} />
         </section>
       ) : null}

@@ -121,12 +121,12 @@ export default function DecodePage() {
           <Link
             href="/today"
             data-testid="decode-today"
-            className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-paper px-4 py-3 transition-colors hover:border-gold-accent/40"
+            className="flex items-center justify-between gap-3 rounded-[1.25rem] border border-line bg-paper shadow-card px-4 py-3 transition-colors hover:border-gold-accent/40"
           >
             <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-[0.12em] text-gold-text">{t("decode.hero.todayTitle")}</p>
               {/* The day's reason (Calendar phrase bank) and one action, never Today's own subtitle. */}
-              <p className="mt-1 line-clamp-2 text-[15px] font-medium text-ink" data-testid="decode-today-why">
+              <p className="mt-1 line-clamp-2 text-body font-medium text-ink" data-testid="decode-today-why">
                 {today.birthStarToday ? t("decode.hero.birthStarDay") : todayWhy || (today.dayStar ? fill(t("decode.hero.todayStar"), { star: nakLabel(today.dayStar, locale) }) : t("decode.hero.openToday"))}
               </p>
             </div>
@@ -139,7 +139,7 @@ export default function DecodePage() {
 
       <section className="space-y-3">
         <h2 className="text-sm font-semibold text-gold-text">{t("decode.strengths")}</h2>
-        <ul className="space-y-2 text-[15px] text-ink-secondary">
+        <ul className="space-y-2 text-body text-ink-secondary">
           {views.strengths.map((s) => (
             <li key={s} className="border-l-2 border-gold-wash pl-3">
               {s}
@@ -150,7 +150,7 @@ export default function DecodePage() {
 
       <section className="space-y-3">
         <h2 className="text-sm font-semibold text-gold-text">{t("decode.watchouts")}</h2>
-        <ul className="space-y-2 text-[15px] text-ink-secondary">
+        <ul className="space-y-2 text-body text-ink-secondary">
           {views.watchouts.map((s) => (
             <li key={s} className="border-l-2 border-line pl-3">
               {s}

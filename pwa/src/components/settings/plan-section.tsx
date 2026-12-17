@@ -135,7 +135,7 @@ export function PlanSection() {
               type="button"
               data-testid="plan-upgrade"
               onClick={() => openPaywall("general")}
-              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-gold-button text-sm font-semibold text-ink"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-gold-button text-sm font-semibold text-white"
             >
               <Crown className="h-4 w-4" aria-hidden />
               {t("billing.upgrade")} · ₹99

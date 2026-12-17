@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useAppData, useEngineBody } from "@/context/app-data-context";
 import { useLocale } from "@/context/locale-context";
 import { fill } from "@/lib/messages-bond";
+import { Sheet } from "@/components/ui/sheet";
 
 /** Terms the engine glossary explains (three layers: simple, traditional, practical). */
 export const TERM_TITLES: Record<string, Record<string, string>> = {
@@ -191,14 +192,7 @@ export function ExplainSheet({
   const title = data?.title ?? TERM_TITLES[term]?.[locale] ?? term;
   const q = fill(t("live.askAboutQ"), { title });
   return (
-    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-ink/40 p-0 sm:items-center sm:p-4" data-testid="explain-sheet">
-      <button type="button" className="absolute inset-0 cursor-default" aria-label={t("live.close")} onClick={onClose} />
-      <div
-        role="dialog"
-        aria-labelledby="explain-title"
-        className="relative max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-line bg-paper px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 shadow-2xl sm:rounded-2xl"
-      >
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line sm:hidden" />
+    <Sheet open={open} onClose={onClose} testId="explain-sheet" labelledBy="explain-title" layer={100}>
         <p className="text-xs font-semibold uppercase tracking-wide text-ink-tertiary">{t("live.explainTitle")}</p>
         <h2 id="explain-title" className="mt-1 font-serif text-xl font-semibold text-gold-text">{title}</h2>
         {!data && !failed ? <p className="mt-4 text-sm text-ink-tertiary">{t("live.explainLoading")}</p> : null}
@@ -208,12 +202,12 @@ export function ExplainSheet({
             {data.forYou ? (
               <section className="rounded-xl border border-gold-accent/40 bg-gold-wash/30 px-3 py-2.5" data-testid="explain-for-you">
                 <p className="text-xs font-semibold uppercase text-gold-text">{t("explain.forYou")}</p>
-                <p className="mt-1 text-[15px] leading-relaxed text-ink">{data.forYou}</p>
+                <p className="mt-1 text-body leading-relaxed text-ink">{data.forYou}</p>
               </section>
             ) : null}
             <section>
               <p className="text-xs font-semibold uppercase text-gold-text">{t("live.layerSimple")}</p>
-              <p className="mt-1 text-[15px] leading-relaxed text-ink">{data.simple}</p>
+              <p className="mt-1 text-body leading-relaxed text-ink">{data.simple}</p>
             </section>
             <section>
               <p className="text-xs font-semibold uppercase text-gold-text">{t("live.layerTraditional")}</p>
@@ -237,8 +231,7 @@ export function ExplainSheet({
             {t("explainer.gotIt")}
           </button>
         </div>
-      </div>
-    </div>
+      </Sheet>
   );
 }
 

@@ -112,7 +112,7 @@ export function LuckyStrip({
 
   return (
     <section
-      className={`rounded-2xl border border-line bg-paper ${compact ? "px-4 py-4" : "px-5 py-5"}`}
+      className={`rounded-[1.25rem] border border-line bg-paper shadow-card ${compact ? "px-4 py-4" : "px-5 py-5"}`}
       data-testid="lucky-strip"
     >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-6">

@@ -2,12 +2,17 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import NumberFlow from "@number-flow/react";
 import { LoadingState } from "@/components/editorial/loading-state";
 import { Statement } from "@/components/forecast/bits";
 import { useForecast } from "@/components/forecast/use-forecast";
 import { useAppData } from "@/context/app-data-context";
 import { useLocale } from "@/context/locale-context";
 import { usePaywall } from "@/context/paywall-context";
+import { cn } from "@/components/ui/cn";
+import { EmptyState } from "@/components/ui/empty-state";
+import { toast } from "@/components/ui/providers";
+import { Surface } from "@/components/ui/surface";
 
 const KEY = "muh_past_marks_v1";
 type Mark = "yes" | "partly" | "no";
@@ -30,7 +35,7 @@ export default function PastPage() {
   useEffect(() => setMarks(readMarks()), []);
   if (loading && !forecast) return <LoadingState message={t("fc.loading")} />;
   if (error || !forecast) {
-    return <p className="text-sm text-ink-secondary">{t("fc.unavailable")}</p>;
+    return <EmptyState title={t("fc.pastTitle")} body={t("fc.unavailable")} testId="past-loaded" />;
   }
   const lines = forecast.past;
   const answered = lines.filter((l) => marks[l.why]);
@@ -39,47 +44,77 @@ export default function PastPage() {
     const next = { ...marks, [why]: mark };
     setMarks(next);
     try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* ignore */ }
+    toast.success(t("ui.noted"), { duration: 1400 });
   };
   return (
-    <div className="space-y-4" data-testid="past-loaded">
-      <h1 className="font-serif text-2xl text-ink">{t("fc.pastTitle")}</h1>
-      <p className="text-sm leading-relaxed text-ink-secondary">{t("fc.pastLead")}</p>
+    <div className="space-y-4 pb-2" data-testid="past-loaded">
+      <header className="space-y-1.5 pt-1">
+        <h1 className="t-h1">{t("fc.pastTitle")}</h1>
+        <p className="t-body text-ink-secondary">{t("fc.pastLead")}</p>
+      </header>
       {answered.length > 0 ? (
-        <div className="rounded-2xl border border-gold-accent/40 bg-gold-wash/40 p-4" data-testid="past-score">
-          <p className="text-sm font-medium text-gold-text">{matched} / {lines.length} {t("fc.score")}</p>
+        <Surface variant="hero" data-testid="past-score">
+          <p className="flex items-baseline gap-2">
+            <span className="font-serif text-4xl text-gold-text tabular-nums"><NumberFlow value={matched} /></span>
+            <span className="t-muted">/ {lines.length} {t("fc.score")}</span>
+          </p>
+          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-sunken" aria-hidden>
+            <div className="h-full rounded-full bg-gold-accent transition-[width] duration-500" style={{ width: (lines.length ? (answered.length / lines.length) * 100 : 0) + "%" }} />
+          </div>
           {answered.length === lines.length ? (
             <>
-              <p className="mt-1 text-sm text-ink">{matched * 2 >= lines.length ? t("fc.birthOk") : t("fc.birthCheck")}</p>
+              <p className="t-body mt-3">{matched * 2 >= lines.length ? t("fc.birthOk") : t("fc.birthCheck")}</p>
               {isPro ? (
                 <Link href="/forecast" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-gold-text">{t("fc.proofSee")}</Link>
               ) : (
-                <button type="button" className="mt-3 min-h-11 rounded-full bg-ink px-4 text-sm font-semibold text-paper" onClick={() => openPaywall("general")}>
+                <button type="button" className="mt-3 min-h-11 rounded-full bg-ink px-5 text-sm font-semibold text-paper" onClick={() => openPaywall("general")}>
                   {t("fc.proofSee")}
                 </button>
               )}
             </>
           ) : null}
-        </div>
+        </Surface>
       ) : null}
-      {lines.map((line) => (
-        <section key={line.why + (line.from ?? "")} className="rounded-2xl border border-line bg-paper px-4 py-3">
-          <Statement line={line} />
-          <div className="mt-2 flex gap-2">
-            {(["yes", "partly", "no"] as Mark[]).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => set(line.why, m)}
-                className={`min-h-11 flex-1 rounded-full border text-sm font-medium ${marks[line.why] === m ? "border-gold-accent bg-gold-wash text-gold-text" : "border-line text-ink-secondary"}`}
+      <ol className="relative space-y-3 before:absolute before:bottom-4 before:left-[0.95rem] before:top-4 before:w-px before:bg-line">
+        {lines.map((line, i) => {
+          const mark = marks[line.why];
+          return (
+            <li key={line.why + (line.from ?? "")} className="relative pl-9">
+              <span
+                className={cn(
+                  "absolute left-0 top-4 flex h-[1.9rem] w-[1.9rem] items-center justify-center rounded-full text-xs font-semibold ring-4 ring-canvas",
+                  mark === "no" ? "bg-sunken text-ink-tertiary" : mark ? "bg-gold-button text-white" : "bg-paper text-gold-text ring-1",
+                )}
+                aria-hidden
               >
-                {t(`fc.${m}`)}
-              </button>
-            ))}
-          </div>
-        </section>
-      ))}
+                {i + 1}
+              </span>
+              <Surface className="px-4 py-3.5">
+                <Statement line={line} />
+                <div className="mt-3 grid grid-cols-3 gap-1 rounded-full bg-sunken p-1" role="radiogroup">
+                  {(["yes", "partly", "no"] as Mark[]).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      role="radio"
+                      aria-checked={mark === m}
+                      onClick={() => set(line.why, m)}
+                      className={cn(
+                        "min-h-10 rounded-full text-sm font-medium transition",
+                        mark === m ? "bg-paper text-gold-text shadow-card" : "text-ink-secondary",
+                      )}
+                    >
+                      {t("fc." + m)}
+                    </button>
+                  ))}
+                </div>
+              </Surface>
+            </li>
+          );
+        })}
+      </ol>
       <Link href="/forecast" className="inline-flex min-h-11 items-center text-sm font-semibold text-gold-text">
-        {t("nav.forecast")}
+        {t("nav.forecast")} →
       </Link>
     </div>
   );

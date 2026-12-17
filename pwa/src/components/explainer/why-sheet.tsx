@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import type { ExplainerEntry } from "@/lib/jyotish-explainers";
 import { useLocale } from "@/context/locale-context";
+import { Sheet } from "@/components/ui/sheet";
 
 type Props = {
   open: boolean;
@@ -12,7 +13,6 @@ type Props = {
 
 export function WhySheet({ open, onClose, entry }: Props) {
   const { t } = useLocale();
-  const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -26,20 +26,7 @@ export function WhySheet({ open, onClose, entry }: Props) {
   if (!open || !entry) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-ink/40 p-0 sm:items-center sm:p-4">
-      <button
-        type="button"
-        className="absolute inset-0 cursor-default"
-        aria-label={t("explainer.close")}
-        onClick={onClose}
-      />
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-labelledby="why-sheet-title"
-        className="relative max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-line bg-paper px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 shadow-2xl sm:rounded-2xl"
-      >
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line sm:hidden" />
+    <Sheet open={open} onClose={onClose} labelledBy="why-sheet-title" layer={100}>
         <h2 id="why-sheet-title" className="font-serif text-xl font-semibold text-gold-text">
           {entry.title}
         </h2>
@@ -55,7 +42,6 @@ export function WhySheet({ open, onClose, entry }: Props) {
         >
           {t("explainer.gotIt")}
         </button>
-      </div>
-    </div>
+      </Sheet>
   );
 }

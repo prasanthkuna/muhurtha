@@ -20,8 +20,8 @@ export function PolicyPage({ title, intro, children }: { title: string; intro?: 
       </nav>
       <h1 className="mt-8 font-serif text-3xl leading-tight">{title}</h1>
       <p className="mt-1 text-xs text-ink-tertiary">Last updated: {POLICY_UPDATED}</p>
-      {intro ? <p className="mt-4 text-[15px] leading-relaxed text-ink-secondary">{intro}</p> : null}
-      <div className="policy mt-6 space-y-6 text-[15px] leading-relaxed text-ink [&_h2]:font-serif [&_h2]:text-xl [&_h2]:text-ink [&_li]:ml-5 [&_li]:list-disc [&_li]:py-0.5 [&_p]:text-ink-secondary">
+      {intro ? <p className="mt-4 text-body leading-relaxed text-ink-secondary">{intro}</p> : null}
+      <div className="policy mt-6 space-y-6 text-body leading-relaxed text-ink [&_h2]:font-serif [&_h2]:text-xl [&_h2]:text-ink [&_li]:ml-5 [&_li]:list-disc [&_li]:py-0.5 [&_p]:text-ink-secondary">
         {children}
       </div>
       <p className="mt-12 border-t border-line pt-4 text-xs text-ink-tertiary">

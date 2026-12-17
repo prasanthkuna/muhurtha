@@ -80,7 +80,7 @@ export function PartnerForm({ initial, replace, onSaved, onProRequired, onCancel
   }
 
   return (
-    <section className="space-y-4 rounded-3xl border border-line bg-paper px-5 py-5" data-testid="partner-form">
+    <section className="space-y-4 rounded-[1.5rem] border border-line bg-paper shadow-card px-5 py-5" data-testid="partner-form">
       <div>
         <h2 className="font-serif text-xl text-ink">{t("bond.add.title")}</h2>
         <p className="mt-1 text-sm text-ink-secondary">{t("bond.add.sub")}</p>
@@ -108,7 +108,7 @@ export function PartnerForm({ initial, replace, onSaved, onProRequired, onCancel
             {t("common.cancel")}
           </button>
         ) : null}
-        <button type="button" disabled={busy} onClick={() => void save()} className="min-h-12 flex-[2] rounded-full bg-gold-button text-sm font-semibold text-ink disabled:opacity-60" data-testid="partner-save">
+        <button type="button" disabled={busy} onClick={() => void save()} className="min-h-12 flex-[2] rounded-full bg-gold-button text-sm font-semibold text-white disabled:opacity-60" data-testid="partner-save">
           {busy ? t("bond.add.saving") : t("bond.add.save")}
         </button>
       </div>

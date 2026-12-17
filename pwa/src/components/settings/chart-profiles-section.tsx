@@ -202,13 +202,13 @@ export function ChartProfilesSection() {
           {isPro ? <Plus className="h-4 w-4" aria-hidden /> : <Lock className="h-4 w-4" aria-hidden />}
           {t("chart.addTitle")}
           {!isPro ? (
-            <span className="rounded-full bg-gold-button px-1.5 py-0.5 text-xs font-bold uppercase text-ink">
+            <span className="rounded-full bg-gold-button px-1.5 py-0.5 text-xs font-bold uppercase text-white">
               {t("billing.badge")}
             </span>
           ) : null}
         </button>
       ) : (
-        <div className="space-y-3 rounded-2xl border border-line bg-paper p-4">
+        <div className="space-y-3 rounded-[1.25rem] border border-line bg-paper shadow-card p-4">
           <p className="text-sm font-semibold text-ink">{t("chart.addTitle")}</p>
           <BirthDetailsFields
             values={values}

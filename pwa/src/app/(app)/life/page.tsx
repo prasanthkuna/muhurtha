@@ -264,9 +264,9 @@ function StoryCard({ text, t }: { text: string; t: (key: string) => string }) {
   if (!text) return null;
   return (
     <ShareUnit source="life" title={t("life5.storyTitle")} line={text}>
-    <section className="rounded-2xl border border-line bg-paper px-5 py-4" data-testid="life-story">
+    <section className="rounded-[1.25rem] border border-line bg-paper shadow-card px-5 py-4" data-testid="life-story">
       <p className="pr-9 text-xs font-semibold uppercase tracking-[0.12em] text-gold-text">{t("life5.storyTitle")}</p>
-      <p className="mt-2 font-serif text-[17px] leading-relaxed text-ink">{text}</p>
+      <p className="mt-2 font-serif text-lead leading-relaxed text-ink">{text}</p>
     </section>
     </ShareUnit>
   );
@@ -282,7 +282,7 @@ function ApproxNote({
 }) {
   if (!est) return null;
   return (
-    <div className="rounded-2xl border border-line bg-paper px-4 py-3 text-sm leading-relaxed text-ink-secondary" data-testid="life-approx-note">
+    <div className="rounded-[1.25rem] border border-line bg-paper shadow-card px-4 py-3 text-sm leading-relaxed text-ink-secondary" data-testid="life-approx-note">
       <p>{fill(t("life.approxNote"), { months: Math.max(1, est.uncertaintyMonths) })}</p>
       {est.secondStar ? <p className="mt-1">{fill(t("life.approxSplit"), { star: est.star, second: est.secondStar })}</p> : null}
       {est.split ? <p className="mt-1">{t("life.approxThemes")}</p> : null}
@@ -314,7 +314,7 @@ function NowCard({ c, locale, t, plain }: { c: ChapterView; locale: AppLocale; t
             {c.lifeStage ? ` · ${t(`stage.${c.lifeStage}`)}` : ages ? ` · ${ages}` : ""}
           </p>
           <h2 className="mt-1 font-serif text-2xl font-bold leading-tight text-gold-text">{c.title}</h2>
-          {c.highlight ? <p className="mt-2 text-[15px] font-medium leading-relaxed text-ink">{c.highlight}</p> : null}
+          {c.highlight ? <p className="mt-2 text-body font-medium leading-relaxed text-ink">{c.highlight}</p> : null}
         </div>
       </div>
       {c.action ? (

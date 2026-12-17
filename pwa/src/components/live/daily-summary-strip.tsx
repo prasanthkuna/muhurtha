@@ -56,7 +56,7 @@ export function DailySummaryStrip({ className }: { className?: string }) {
       className={className ?? "mb-5 rounded-2xl border border-gold-accent/30 bg-gold-wash/40 px-4 py-3"}
     >
       <p className="text-xs font-semibold uppercase tracking-wide text-gold-text">{t("live.todaySummary")}</p>
-      <p className="mt-1 text-[15px] font-semibold leading-snug text-ink">{s.headline}</p>
+      <p className="mt-1 text-body font-semibold leading-snug text-ink">{s.headline}</p>
       {s.line ? <p className="mt-1 text-sm leading-relaxed text-ink-secondary">{s.line}</p> : null}
       <dl className="mt-2 grid gap-1 text-sm text-ink-secondary">
         {s.focus ? (

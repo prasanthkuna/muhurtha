@@ -15,6 +15,7 @@ import {
   whatsappHref,
   type CreatedShare,
 } from "@/lib/share/share-client";
+import { Sheet } from "@/components/ui/sheet";
 
 /**
  * Bottom sheet: themed card preview + WhatsApp first, then the system share sheet with the
@@ -149,16 +150,7 @@ export function ShareSheet({
     "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-line bg-paper px-3 text-sm font-semibold text-ink transition-colors active:bg-gold-wash/50 disabled:opacity-50";
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-end justify-center bg-ink/45 sm:items-center sm:p-4">
-      <button type="button" className="absolute inset-0 cursor-default" aria-label={t("shareCard.close")} onClick={onClose} />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="share-sheet-title"
-        className="relative max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-line bg-canvas px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 shadow-2xl sm:rounded-3xl"
-        data-testid="share-sheet"
-      >
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line sm:hidden" />
+    <Sheet open={open} onClose={onClose} testId="share-sheet" labelledBy="share-sheet-title" tone="canvas" layer={110}>
         <div className="flex items-center justify-between gap-3">
           <h2 id="share-sheet-title" className="flex items-center gap-2 font-serif text-xl font-semibold text-ink">
             <Glyph name="share" size={20} className="text-gold-text" />
@@ -251,7 +243,6 @@ export function ShareSheet({
             {t("shareCard.close")}
           </button>
         </div>
-      </div>
-    </div>
+      </Sheet>
   );
 }

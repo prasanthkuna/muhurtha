@@ -30,8 +30,8 @@ function CardBody({ card, loc, onChip, activeChip }: Props) {
     <>
       <dl className="mt-3 divide-y divide-line border-y border-line">
         {ROW.map(r => (
-          <div key={r.key} className="py-2 text-[15px] leading-relaxed">
-            <dt className="mr-1.5 inline-flex items-baseline gap-1.5 align-baseline text-[13px] font-semibold text-gold-text">
+          <div key={r.key} className="py-2 text-body leading-relaxed">
+            <dt className="mr-1.5 inline-flex items-baseline gap-1.5 align-baseline text-small font-semibold text-gold-text">
               <Dot tone={r.tone} className="translate-y-[-2px]" />
               <span className={loc === "en" ? "text-xs uppercase tracking-[0.08em]" : ""}>{tr(loc, r.label)}</span>
             </dt>
@@ -61,7 +61,7 @@ function CardBody({ card, loc, onChip, activeChip }: Props) {
                       onClick={() => onChip(chip)}
                       aria-pressed={activeChip === chip.id}
                       className={cn(
-                        "min-h-10 rounded-full border px-3 text-[13px] font-medium leading-tight transition-colors",
+                        "min-h-10 rounded-full border px-3 text-small font-medium leading-tight transition-colors",
                         activeChip === chip.id ? "border-gold-accent bg-gold-wash text-gold-text" : "border-line bg-canvas text-ink-secondary hover:border-gold-accent/50",
                       )}
                     >{chip.label}</button>
@@ -69,7 +69,7 @@ function CardBody({ card, loc, onChip, activeChip }: Props) {
                 ))}
               </ul>
             ) : null}
-            {card.paragraphs.map((p, i) => <p key={i} className="text-[15px] leading-relaxed text-ink-secondary">{p}</p>)}
+            {card.paragraphs.map((p, i) => <p key={i} className="text-body leading-relaxed text-ink-secondary">{p}</p>)}
             <Link className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-gold-text" href={"/ask?screen=decode&chapter=" + encodeURIComponent(card.id)}>
               {tr(loc, "ask")} <span aria-hidden>↗</span>
             </Link>
@@ -87,12 +87,12 @@ export function ReadingCard(props: Props) {
     <section
       id={"part-" + card.id}
       tabIndex={-1}
-      className="reading-card scroll-mt-20 rounded-2xl border border-line bg-paper px-4 pb-1 pt-4"
+      className="reading-card scroll-mt-20 rounded-[1.25rem] border border-line bg-paper shadow-card px-4 pb-1 pt-4"
       aria-labelledby={"title-" + card.id}
       data-card={card.id}
     >
       {label ? (
-        <p className="flex items-center gap-1.5 text-[13px] font-semibold text-gold-text">
+        <p className="flex items-center gap-1.5 text-small font-semibold text-gold-text">
           <AreaMark house={TOPIC_HOUSE_NO[card.id] ?? 1} className="text-sm" />
           <span className={loc === "en" ? "text-xs uppercase tracking-[0.08em]" : ""}>{label}</span>
         </p>
@@ -126,13 +126,13 @@ export function ReadingHero({ book, card, onChip, activeChip }: { book: Consulta
         <div className="flex items-center gap-3">
           <SignMedallion signKey={RASHI_KEYS[book.moon]} size="md" />
           <div className="min-w-0">
-            <p className={cn("text-[13px] font-semibold text-gold-text", loc === "en" && "text-xs uppercase tracking-[0.08em]")}>{tr(loc, "kicker")}</p>
+            <p className={cn("text-small font-semibold text-gold-text", loc === "en" && "text-xs uppercase tracking-[0.08em]")}>{tr(loc, "kicker")}</p>
             <ul className="mt-1.5 flex flex-wrap gap-1.5" aria-label={tr(loc, "kicker")}>
-              {facts.map(f => <li key={f} className="rounded-full border border-gold-accent/40 bg-gold-wash/50 px-2.5 py-0.5 text-[13px] font-semibold leading-snug text-gold-text">{f}</li>)}
+              {facts.map(f => <li key={f} className="rounded-full border border-gold-accent/40 bg-gold-wash/50 px-2.5 py-0.5 text-small font-semibold leading-snug text-gold-text">{f}</li>)}
             </ul>
           </div>
         </div>
-        <h1 id="title-portrait" className="mt-3 font-serif text-[1.625rem] font-medium leading-snug text-ink [text-wrap:balance]">{card.title}</h1>
+        <h1 id="title-portrait" className="mt-3 font-serif text-display font-medium leading-snug text-ink [text-wrap:balance]">{card.title}</h1>
         <p className="mt-1.5 text-base leading-relaxed text-ink-secondary">{card.gist}</p>
         <CardBody card={card} loc={loc} onChip={onChip} activeChip={activeChip} />
       </div>

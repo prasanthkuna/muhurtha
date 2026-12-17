@@ -150,7 +150,7 @@ export function PushSection() {
   return (
     <div className="space-y-2">
       <p className="px-1 text-sm text-ink-secondary">{t("settings.alertsHint")}</p>
-      <dl className="rounded-2xl border border-line bg-paper px-4 py-1">
+      <dl className="rounded-[1.25rem] border border-line bg-paper shadow-card px-4 py-1">
         <StatusRow
           label={t("install.openedAs")}
           value={installReady ? (standalone ? t("install.modeApp") : t("install.modeBrowser")) : "…"}
@@ -187,7 +187,7 @@ export function PushSection() {
       <InstallChip variant="row" force />
       {on ? (
         <>
-          <div className="rounded-2xl border border-line bg-paper px-4 py-2">
+          <div className="rounded-[1.25rem] border border-line bg-paper shadow-card px-4 py-2">
             {(
               [
                 ["chapter", t("settings.pushPrefChapter")],

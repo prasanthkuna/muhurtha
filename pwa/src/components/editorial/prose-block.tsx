@@ -1,5 +1,6 @@
 import { cn } from "@/components/ui/cn";
 
+/** Legacy name kept for existing screens; renders the shared card surface. */
 export function ProseBlock({
   children,
   className,
@@ -8,12 +9,7 @@ export function ProseBlock({
   className?: string;
 }) {
   return (
-    <div
-      className={cn(
-        "rounded-2xl border border-line bg-paper px-4 py-4 text-[15px] leading-[1.65] text-ink-secondary shadow-[0_1px_0_rgba(36,32,25,0.04)]",
-        className,
-      )}
-    >
+    <div className={cn("rounded-[1.25rem] bg-paper p-4 text-body text-ink-secondary shadow-card ring-1 ring-line", className)}>
       {children}
     </div>
   );

@@ -105,7 +105,7 @@ export default function SharePage() {
         {items.map((it) => (
           <li
             key={it.type}
-            className="flex items-center gap-3 rounded-2xl border border-line bg-paper px-4 py-3"
+            className="flex items-center gap-3 rounded-[1.25rem] border border-line bg-paper shadow-card px-4 py-3"
           >
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gold-wash text-gold-text">
               <Glyph name={it.glyph} size={22} />

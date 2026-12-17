@@ -1,9 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { ChevronRight, ExternalLink } from "@/components/celestial/muh-icon";
 import { cn } from "@/components/ui/cn";
+
+const GroupContext = createContext(false);
+
+/** Rows that belong together share one card, separated by hairlines (never one bordered card per row). */
+export function SettingsGroup({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <GroupContext.Provider value>
+      <div className={cn("divide-y divide-line/80 overflow-hidden rounded-[1.25rem] bg-paper shadow-card ring-1 ring-line", className)} data-testid="settings-group">
+        {children}
+      </div>
+    </GroupContext.Provider>
+  );
+}
 
 export function SettingsRow({
   href,
@@ -24,6 +37,7 @@ export function SettingsRow({
   trailing?: ReactNode;
   className?: string;
 }) {
+  const grouped = useContext(GroupContext);
   const inner = (
     <>
       {icon ? (
@@ -46,7 +60,8 @@ export function SettingsRow({
   );
 
   const classes = cn(
-    "flex min-h-[52px] w-full items-center gap-3 rounded-xl border border-line bg-paper px-3 py-2.5 transition-colors hover:border-gold-accent/35 hover:bg-gold-wash/20",
+    "flex min-h-[56px] w-full items-center gap-3 px-3.5 py-3 transition-colors hover:bg-gold-wash/25",
+    grouped ? "bg-transparent active:bg-gold-wash/40" : "rounded-2xl border border-line bg-paper shadow-card active:scale-[0.995]",
     className,
   );
 

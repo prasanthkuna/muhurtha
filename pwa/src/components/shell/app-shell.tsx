@@ -12,25 +12,27 @@ import { v7NavLabel } from "@/lib/v7";
 import { useAppData } from "@/context/app-data-context";
 import { prefetchBondStatus } from "@/lib/bond";
 import { prefetchCalendar } from "@/lib/cal-cache";
-import { Settings } from "@/components/celestial/muh-icon";
 import { PendingInviteAccept } from "@/components/bond/pending-invite";
+import { motion } from "motion/react";
 import {
-  NavIconAsk,
-  NavIconBond,
-  NavIconCalendar,
-  NavIconDecode,
-  NavIconLife,
-  NavIconToday,
-} from "./nav-icons";
+  ChatCircleText,
+  ClockCounterClockwise,
+  GearSix,
+  HandHeart,
+  Sparkle,
+  SunHorizon,
+  TrendUp,
+  type Icon as PhosphorIcon,
+} from "@phosphor-icons/react";
 
 /** Me, Past, Forecast, Ask, Bond, Today. Calendar, Life and the full reading stay one tap away. */
 const tabKeys = [
-  { href: "/me", key: "nav.me", primary: true, Icon: NavIconDecode, also: ["/you", "/decode"] as string[] },
-  { href: "/past", key: "nav.past", Icon: NavIconLife, also: [] as string[] },
-  { href: "/forecast", key: "nav.forecast", Icon: NavIconCalendar, also: ["/calendar", "/life"] as string[] },
-  { href: "/ask", key: "nav.ask", Icon: NavIconAsk, also: [] as string[] },
-  { href: "/bond", key: "nav.bond", Icon: NavIconBond, also: [] as string[] },
-  { href: "/today", key: "nav.today", Icon: NavIconToday, also: [] as string[] },
+  { href: "/me", key: "nav.me", primary: true, Icon: Sparkle as PhosphorIcon, also: ["/you", "/decode"] as string[] },
+  { href: "/past", key: "nav.past", Icon: ClockCounterClockwise as PhosphorIcon, also: [] as string[] },
+  { href: "/forecast", key: "nav.forecast", Icon: TrendUp as PhosphorIcon, also: ["/calendar", "/life"] as string[] },
+  { href: "/ask", key: "nav.ask", Icon: ChatCircleText as PhosphorIcon, also: [] as string[] },
+  { href: "/bond", key: "nav.bond", Icon: HandHeart as PhosphorIcon, also: [] as string[] },
+  { href: "/today", key: "nav.today", Icon: SunHorizon as PhosphorIcon, also: [] as string[] },
 ] as const;
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -87,57 +89,57 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col overflow-x-clip bg-canvas text-ink">
-      <header className="flex items-center justify-between px-4 pt-[max(0.5rem,env(safe-area-inset-top))]">
-        <div className="flex min-w-0 flex-1 items-center gap-2 min-[400px]:gap-3">
-          <span className="shrink-0 text-xs font-semibold uppercase tracking-[0.08em] text-gold-text min-[400px]:tracking-[0.12em]">
-            Muhūrta
-          </span>
+      <header className="sticky top-0 z-40 flex items-center justify-between gap-2 bg-canvas/85 px-4 pb-2 pt-[max(0.6rem,env(safe-area-inset-top))] backdrop-blur-md supports-[backdrop-filter]:bg-canvas/70">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <Link href="/me" className="shrink-0 font-serif text-lg font-medium tracking-tight text-ink" aria-label="Muhūrta">
+            Muhūrta<span className="text-gold-accent">.</span>
+          </Link>
           <ProfileSwitcher />
         </div>
-        <div className="ml-1.5 flex shrink-0 items-center gap-0.5 min-[400px]:ml-2 min-[400px]:gap-1">
         <Link
           href="/settings"
-          className="flex h-10 w-9 items-center justify-center rounded-full text-ink-secondary min-[400px]:w-10 transition-colors hover:bg-paper hover:text-gold-text"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-secondary ring-1 ring-line transition-colors hover:bg-paper hover:text-gold-text"
           aria-label={t("common.settings")}
         >
-          <Settings className="h-5 w-5" strokeWidth={1.75} aria-hidden />
+          <GearSix size={20} weight="light" aria-hidden />
         </Link>
-        </div>
       </header>
-      <main className="flex-1 px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-2">
+      <main className="flex-1 px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-1">
         <PendingInviteAccept />
         <ChartProfileBanner />
         <PageTransition>{children}</PageTransition>
       </main>
       <nav
-        className="fixed bottom-0 left-0 right-0 z-50 border-t border-line bg-paper/95 backdrop-blur-md [html[data-kb=open]_&]:hidden"
+        className="fixed inset-x-0 bottom-0 z-50 px-3 pb-[max(0.6rem,env(safe-area-inset-bottom))] [html[data-kb=open]_&]:hidden"
         aria-label="Primary"
         data-testid="primary-nav"
         data-build={process.env.NEXT_PUBLIC_BUILD_ID}
       >
-        <div className="mx-auto grid max-w-lg grid-cols-6 px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2">
+        <div className="mx-auto grid max-w-lg grid-cols-6 gap-0.5 rounded-[1.6rem] bg-paper/85 p-1.5 shadow-float ring-1 ring-line backdrop-blur-xl supports-[backdrop-filter]:bg-paper/70">
           {tabKeys.map((tab) => {
-            const active = [tab.href, ...tab.also].some(
-              (h) => pathname === h || pathname.startsWith(`${h}/`),
-            );
+            const active = [tab.href, ...tab.also].some((h) => pathname === h || pathname.startsWith(h + "/"));
             const Icon = tab.Icon;
             return (
               <Link
                 key={tab.href}
                 href={tab.href}
-                data-testid={`tab-${tab.href.slice(1)}`}
+                data-testid={"tab-" + tab.href.slice(1)}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-1 text-[10px] font-medium leading-none transition-colors",
-                  active ? "text-gold-text" : "text-ink-tertiary",
-                  "primary" in tab && tab.primary && "font-semibold",
-                  "primary" in tab && tab.primary && (active ? "bg-gold-wash/50" : "text-gold-text/80"),
+                  "relative flex min-h-[54px] min-w-0 flex-col items-center justify-center gap-1 rounded-[1.15rem] px-0.5 py-1.5 font-medium leading-none transition-colors",
+                  active ? "text-gold-text" : "text-ink-tertiary hover:text-ink-secondary",
                 )}
               >
-                <span className="flex h-6 w-6 items-center justify-center">
-                  <Icon active={active} className={active ? "text-gold-accent" : undefined} />
-                </span>
-                <span className="block max-w-full truncate whitespace-nowrap">{v7NavLabel(tab.key, locale, userId, t(tab.key))}</span>
+                {active ? (
+                  <motion.span
+                    layoutId="nav-active-pill"
+                    className="absolute inset-0 rounded-[1.15rem] bg-gold-wash"
+                    transition={{ type: "spring", stiffness: 480, damping: 38 }}
+                    aria-hidden
+                  />
+                ) : null}
+                <Icon size={22} weight={active ? "duotone" : "light"} className="relative" aria-hidden />
+                <span className="relative block max-w-full truncate whitespace-nowrap text-[0.6875rem]">{v7NavLabel(tab.key, locale, userId, t(tab.key))}</span>
               </Link>
             );
           })}

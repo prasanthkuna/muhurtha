@@ -20,7 +20,7 @@ export function BondLoader({ pct, title, onRetry, failed }: { pct: number; title
     };
   }, []);
   return (
-    <section className="flex flex-col items-center rounded-3xl border border-line bg-paper px-5 py-6 text-center" aria-busy={!failed} data-testid="bond-loader">
+    <section className="flex flex-col items-center rounded-[1.5rem] border border-line bg-paper shadow-card px-5 py-6 text-center" aria-busy={!failed} data-testid="bond-loader">
       <div className="relative aspect-square w-[min(56vw,200px)]">
         <div className="absolute inset-6 rounded-full bg-gold-wash/50 blur-2xl" aria-hidden />
         <div className="relative h-full w-full">
@@ -37,7 +37,7 @@ export function BondLoader({ pct, title, onRetry, failed }: { pct: number; title
           <p key={myth} className="ngl-fade mt-4 min-h-[3rem] max-w-xs text-sm leading-relaxed text-ink-secondary">{t(`bond.myth.${myth + 1}`)}</p>
         </>
       ) : onRetry ? (
-        <button type="button" onClick={onRetry} className="mt-4 inline-flex min-h-11 items-center rounded-full bg-gold-button px-5 text-sm font-semibold text-ink">
+        <button type="button" onClick={onRetry} className="mt-4 inline-flex min-h-11 items-center rounded-full bg-gold-button px-5 text-sm font-semibold text-white">
           {t("bond.retry")}
         </button>
       ) : null}

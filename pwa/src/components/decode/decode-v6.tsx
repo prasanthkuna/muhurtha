@@ -21,10 +21,10 @@ const LUCK_LABELS = {
   "luck.colours": "d6.luckColours",
 } as const;
 
-const tile = "rounded-2xl border border-line bg-paper px-4 py-4";
+const tile = "rounded-[1.25rem] border border-line bg-paper shadow-card px-4 py-4";
 const labelEn = "text-xs font-semibold uppercase tracking-[0.12em] text-gold-text";
 // Letter-spacing breaks Telugu/Hindi conjuncts: plain weight only for those scripts.
-const labelIndic = "text-[13px] font-semibold text-gold-text";
+const labelIndic = "text-small font-semibold text-gold-text";
 const useLabel = () => (useLocale().locale === "en" ? labelEn : labelIndic);
 /** The row already says "This week": drop a repeated lead-in from the action text. */
 export function stripWeekLead(s: string): string {
@@ -67,8 +67,8 @@ export function DecodeV6({ d6, luck, footer }: { d6: Decode6View; luck: NatalLuc
         <OrbitBackdrop />
         <div className="relative space-y-2">
           <p className="pr-10 text-xs font-semibold uppercase tracking-[0.14em] text-ink-tertiary">{t("d6.eyebrow")}</p>
-          <h1 className="font-serif text-[28px] leading-tight text-ink">{p.title}</h1>
-          <p className="text-[16px] leading-relaxed text-ink-secondary">{p.one_liner}</p>
+          <h1 className="font-serif text-display leading-tight text-ink">{p.title}</h1>
+          <p className="text-lead leading-relaxed text-ink-secondary">{p.one_liner}</p>
           {p.why ? <p className="pt-1 text-sm leading-relaxed text-ink-tertiary" data-testid="decode6-why">{p.why}</p> : null}
         </div>
       </section>
@@ -82,7 +82,7 @@ export function DecodeV6({ d6, luck, footer }: { d6: Decode6View; luck: NatalLuc
             <p className={label}>{t("d6.week")}</p>
             <p className="text-xs text-ink-tertiary">{t("d6.weekNote")}</p>
           </div>
-          <p className="mt-2 text-[16px] font-medium leading-relaxed text-ink">{week}</p>
+          <p className="mt-2 text-lead font-medium leading-relaxed text-ink">{week}</p>
         </section>
       ) : null}
 
@@ -95,8 +95,8 @@ export function DecodeV6({ d6, luck, footer }: { d6: Decode6View; luck: NatalLuc
           return (
             <div key={k} className="border-l-2 border-gold-accent/50 pl-3" data-testid={`decode6-side-${k}`}>
               <p className={label}>{t(`d6.${k}`)}</p>
-              <p className="mt-0.5 text-[16px] font-semibold leading-snug text-ink">{s.headline}</p>
-              <p className="mt-1 text-[15px] leading-relaxed text-ink-secondary">{s.text}</p>
+              <p className="mt-0.5 text-lead font-semibold leading-snug text-ink">{s.headline}</p>
+              <p className="mt-1 text-body leading-relaxed text-ink-secondary">{s.text}</p>
             </div>
           );
         })}
@@ -105,8 +105,8 @@ export function DecodeV6({ d6, luck, footer }: { d6: Decode6View; luck: NatalLuc
       {/* The twist */}
       <section className={tile} data-testid="decode6-misread">
         <p className={label}>{t("d6.misread")}</p>
-        <p className="mt-2 text-[15px] text-ink-tertiary line-through decoration-ink-tertiary/40">{p.misread.seen_as}</p>
-        <p className="mt-1 text-[16px] font-medium leading-relaxed text-ink">{p.misread.really}</p>
+        <p className="mt-2 text-body text-ink-tertiary line-through decoration-ink-tertiary/40">{p.misread.seen_as}</p>
+        <p className="mt-1 text-lead font-medium leading-relaxed text-ink">{p.misread.really}</p>
       </section>
 
       {/* Gift and shadow */}
@@ -116,7 +116,7 @@ export function DecodeV6({ d6, luck, footer }: { d6: Decode6View; luck: NatalLuc
         {p.hidden_strength ? <Row title={t("d6.hidden")} body={p.hidden_strength} /> : null}
         <div>
           <p className={label}>{t("d6.trap")}</p>
-          <p className="mt-1 text-[15px] leading-relaxed text-ink-secondary">{p.trap}</p>
+          <p className="mt-1 text-body leading-relaxed text-ink-secondary">{p.trap}</p>
           {p.trap_fix ? (
             <p className="mt-1 text-sm leading-relaxed text-ink">
               <span className="font-semibold text-gold-text">{t("d6.try")}: </span>
@@ -133,7 +133,7 @@ export function DecodeV6({ d6, luck, footer }: { d6: Decode6View; luck: NatalLuc
         <Link href="/life" data-testid="decode6-chapter" className={`${tile} flex items-center justify-between gap-3 transition-colors hover:border-gold-accent/40`}>
           <div className="min-w-0">
             <p className={label}>{t("d6.chapter")}</p>
-            <p className="mt-1 text-[15px] leading-relaxed text-ink">{p.chapter_line}</p>
+            <p className="mt-1 text-body leading-relaxed text-ink">{p.chapter_line}</p>
             <p className="mt-2 text-sm font-medium text-gold-text">{t("d6.openLife")}</p>
           </div>
           <ChevronRight className="h-5 w-5 shrink-0 text-gold-text" aria-hidden />
@@ -151,7 +151,7 @@ function Row({ title, body }: { title: string; body: string }) {
   return (
     <div>
       <p className={label}>{title}</p>
-      <p className="mt-1 text-[15px] leading-relaxed text-ink-secondary">{body}</p>
+      <p className="mt-1 text-body leading-relaxed text-ink-secondary">{body}</p>
     </div>
   );
 }
@@ -160,8 +160,8 @@ function TopicText({ topic }: { topic: Decode6Topic }) {
   const { t } = useLocale();
   return (
     <>
-      {!topic.line && topic.headline ? <span className="block text-[15px] font-medium leading-snug text-ink">{topic.headline}</span> : null}
-      <span className="block text-[15px] leading-relaxed text-ink-secondary">{topicLine(topic)}</span>
+      {!topic.line && topic.headline ? <span className="block text-body font-medium leading-snug text-ink">{topic.headline}</span> : null}
+      <span className="block text-body leading-relaxed text-ink-secondary">{topicLine(topic)}</span>
       {!topic.line && topic.action ? (
         <span className="mt-1 block text-sm text-ink">
           <span className="font-semibold text-gold-text">{t("d6.thisWeek")}: </span>
@@ -210,12 +210,12 @@ function Topics({ d6 }: { d6: Decode6View }) {
         ))}
       </div>
       {rest.length ? (
-        <div className="rounded-2xl border border-line bg-paper" data-testid="decode6-rest">
+        <div className="rounded-[1.25rem] border border-line bg-paper shadow-card" data-testid="decode6-rest">
           <p className="px-4 pt-3 text-xs font-semibold text-ink-tertiary">{t("d6.restTopics")}</p>
           <ul className="divide-y divide-line">
             {rest.map(({ topic }) => (
               <li key={topic.topic_id} id={`d6-topic-${topic.topic_id}`} data-testid={`decode6-topic-${topic.topic_id}`} data-open="0" className={`scroll-mt-20 px-4 py-3 transition-shadow ${ring(topic.topic_id)}`}>
-                <p className="text-[13px] font-semibold text-ink">{names[topic.topic_id] ?? topic.topic_id}</p>
+                <p className="text-small font-semibold text-ink">{names[topic.topic_id] ?? topic.topic_id}</p>
                 <div className="mt-0.5"><TopicText topic={topic} /></div>
               </li>
             ))}

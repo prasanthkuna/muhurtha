@@ -12,7 +12,7 @@ export function DaySheet({ panchang, best }: { panchang: DayPanchang | null | un
   const line = panchang.chandraGrade === "hard" ? t("day.restDay") : panchang.chandraGrade === "good" ? t("day.goodDay") : t("day.finishDay");
   const skip = [panchang.rahu ? `${t("day.skip")} ${panchang.rahu.start}–${panchang.rahu.end}` : "", ...panchang.durmuhurta.map((d) => `${d.start}–${d.end}`)].filter(Boolean);
   return (
-    <section className="rounded-2xl border border-line bg-paper p-4" data-testid="day-sheet">
+    <section className="rounded-[1.25rem] border border-line bg-paper shadow-card p-4" data-testid="day-sheet">
       <p className="font-serif text-lg leading-snug text-ink">{line}</p>
       {best ? <p className="mt-1 text-sm text-ink-secondary">{t("day.best")}: {best.start}–{best.end}</p> : null}
       <button type="button" className="mt-2 min-h-11 text-sm font-medium text-gold-text" onClick={() => setOpen((v) => !v)} aria-expanded={open}>

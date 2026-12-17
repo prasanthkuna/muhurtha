@@ -118,7 +118,7 @@ export function StarTeaser({
   }
 
   return (
-    <section className="rounded-2xl border border-line bg-paper px-4 py-4 shadow-sm" data-testid="teaser">
+    <section className="rounded-[1.25rem] border border-line bg-paper shadow-card px-4 py-4 shadow-sm" data-testid="teaser">
       <p className="font-serif text-lg text-ink">{t("welcome.teaserTitle")}</p>
       <div className="mt-3 grid grid-cols-[1.25fr_1fr] gap-2">
         <label className="block min-w-0">
@@ -142,7 +142,7 @@ export function StarTeaser({
         type="button"
         onClick={() => void submit()}
         disabled={busy}
-        className="mt-3 min-h-11 w-full rounded-full bg-gold-button px-5 text-sm font-semibold text-ink disabled:opacity-60"
+        className="mt-3 min-h-11 w-full rounded-full bg-gold-button px-5 text-sm font-semibold text-white disabled:opacity-60"
         data-testid="teaser-cta"
       >
         {busy ? t("welcome.teaserBusy") : t("welcome.teaserCta")}

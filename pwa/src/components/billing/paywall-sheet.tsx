@@ -10,6 +10,7 @@ import { clearEngineCache } from "@/lib/engine-cache";
 import { fetchBillingStatus, startCheckout, type AccessDetails, type PlanCode } from "@/lib/billing";
 import { fill } from "@/lib/messages-bond";
 import { logProduct } from "@/lib/product-events";
+import { Sheet } from "@/components/ui/sheet";
 
 export type PaywallReason = "general" | "charts" | "language" | "ask" | "timing" | "chapter" | "bond" | "calendar";
 
@@ -128,15 +129,7 @@ export function PaywallSheet({
   const sub = r === "general" ? t("pw.sub.general") : t(`billing.sub.${r}`);
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-end justify-center bg-ink/45 sm:items-center sm:p-4" data-testid="paywall">
-      <button type="button" aria-label={t("billing.notNow")} className="absolute inset-0 cursor-default" onClick={onClose} />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="paywall-title"
-        className="relative max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-gold-accent/30 bg-paper px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 shadow-2xl sm:rounded-3xl"
-      >
-        <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-line sm:hidden" />
+    <Sheet open={open} onClose={onClose} testId="paywall" labelledBy="paywall-title" layer={120}>
         <button
           type="button"
           onClick={onClose}
@@ -151,7 +144,7 @@ export function PaywallSheet({
             <Crown className="h-6 w-6" strokeWidth={1.6} aria-hidden />
           </span>
           <p className="mt-2.5 text-xs font-semibold uppercase tracking-[0.18em] text-gold-text">{t("pw.eyebrow")}</p>
-          <h2 id="paywall-title" className="mt-1 font-serif text-[1.4rem] leading-snug text-ink">{title}</h2>
+          <h2 id="paywall-title" className="mt-1 font-serif text-2xl leading-snug text-ink">{title}</h2>
           <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-ink-secondary">{sub}</p>
           {lockedCount > 0 && (r === "general" || r === "chapter") ? (
             <p className="mt-2 rounded-full bg-gold-wash/60 px-3 py-1 text-xs font-semibold text-gold-text" data-testid="paywall-hook">
@@ -217,7 +210,7 @@ export function PaywallSheet({
                 )}
               >
                 {yearly ? (
-                  <span className="absolute -top-2.5 left-3 rounded-full bg-gold-button px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-ink">
+                  <span className="absolute -top-2.5 left-3 rounded-full bg-gold-button px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-white">
                     {t("billing.bestValue")}
                   </span>
                 ) : null}
@@ -250,7 +243,7 @@ export function PaywallSheet({
           data-testid="paywall-cta"
           disabled={!enabled || phase === "busy"}
           onClick={() => void onContinue()}
-          className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-gold-button px-6 text-sm font-semibold text-ink shadow-sm transition-opacity disabled:opacity-55"
+          className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-gold-button px-6 text-sm font-semibold text-white shadow-sm transition-opacity disabled:opacity-55"
         >
           {phase === "busy" ? t("billing.ctaBusy") : enabled ? t(`pw.cta.${plan}`) : payments ? t("billing.soon") : t("common.loading")}
         </button>
@@ -271,7 +264,6 @@ export function PaywallSheet({
             {t("billing.notNow")}
           </button>
         </div>
-      </div>
-    </div>
+      </Sheet>
   );
 }

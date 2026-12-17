@@ -60,7 +60,7 @@ export function CalendarV7({ v, today }: { v: V7View; today: string }) {
               aria-label={dayLabel(d.date)} aria-pressed={pd?.date === d.date} aria-current={d.date === today ? "date" : undefined}
               data-testid={`v7-cal-${d.date}`}
               className={cn(
-                "flex aspect-square flex-col items-center justify-center rounded-xl border text-[13px]",
+                "flex aspect-square flex-col items-center justify-center rounded-xl border text-small",
                 d.date === pd?.date ? "border-ink bg-ink text-paper" : d.date === today ? "border-gold-accent bg-gold-wash/40 text-ink" : "border-line bg-paper text-ink",
                 d.date < today && d.date !== pd?.date ? "opacity-50" : "",
               )}
@@ -83,7 +83,7 @@ export function CalendarV7({ v, today }: { v: V7View; today: string }) {
           </section>
         ) : null}
         {v.calendar_pro?.days.some(day => day.date.startsWith(ym)) ? (
-          <div className="flex flex-wrap gap-3 text-[13px] text-ink-secondary" data-testid="v7-cal-legend">
+          <div className="flex flex-wrap gap-3 text-small text-ink-secondary" data-testid="v7-cal-legend">
             <span className="inline-flex items-center gap-1"><Dot tone="gold" />
               {locale === "te" ? "తారాబలం, చంద్రబలం రెండూ ఉన్నాయి" : locale === "hi" ? "तारा और चंद्र बल" : "Both star and Moon favour the day"}
             </span>

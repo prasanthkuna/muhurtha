@@ -41,7 +41,7 @@ export default function PlansPage() {
           {plans.map((p) => (
             <li
               key={p.id}
-              className="rounded-2xl border border-line bg-paper p-4 shadow-[0_8px_24px_rgba(36,32,25,0.04)]"
+              className="rounded-[1.25rem] border border-line bg-paper shadow-card p-4 shadow-[0_8px_24px_rgba(36,32,25,0.04)]"
             >
               <p className="text-xs font-semibold uppercase tracking-wide text-gold-text">
                 {PURPOSE_IDS.includes(p.purposeType as PurposeId) ? t(`calp.p.${p.purposeType}`) : p.purposeLabel}

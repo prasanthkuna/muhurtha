@@ -54,7 +54,7 @@ export function ShareLanding({
         <Link
           href={`/match?src=${src}&ref=${id}`}
           onClick={() => logProduct("share_cta", { type, to: "match" })}
-          className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-gold-button px-6 text-base font-semibold text-ink shadow-sm"
+          className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-gold-button px-6 text-base font-semibold text-white shadow-sm"
           data-testid="share-match-cta"
         >
           {t("share.matchCta")}

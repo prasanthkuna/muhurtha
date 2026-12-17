@@ -62,14 +62,14 @@ export default function JoinPage() {
           <p className="mt-3 text-base text-ink">{t("join.expired")}</p>
         ) : (
           <>
-            <h1 className="mt-2 font-serif text-[1.8rem] leading-tight text-ink">{fill(t("join.title"), { name: p.inviter })}</h1>
+            <h1 className="mt-2 font-serif text-display leading-tight text-ink">{fill(t("join.title"), { name: p.inviter })}</h1>
             <p className="mx-auto mt-2 max-w-xs text-sm leading-relaxed text-ink-secondary">{t("join.sub")}</p>
             <ul className="mx-auto mt-5 max-w-xs space-y-2 text-left text-sm text-ink">
               {(["join.point1", "join.point2", "join.point3"] as const).map((k) => (
                 <li key={k} className="flex items-center gap-2"><Dot tone="gold" />{t(k)}</li>
               ))}
             </ul>
-            <button type="button" disabled={busy} onClick={() => void accept()} className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-gold-button text-sm font-semibold text-ink disabled:opacity-60" data-testid="join-accept">
+            <button type="button" disabled={busy} onClick={() => void accept()} className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-gold-button text-sm font-semibold text-white disabled:opacity-60" data-testid="join-accept">
               {busy ? t("join.accepting") : t("join.cta")}
             </button>
           </>

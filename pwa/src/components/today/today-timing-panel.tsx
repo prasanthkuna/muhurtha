@@ -39,7 +39,7 @@ export function TodayTimingPanel({
   const nextCaution = cautionWindows[0];
 
   return (
-    <section className="space-y-4 rounded-2xl border border-line bg-paper px-4 py-4">
+    <section className="space-y-4 rounded-[1.25rem] border border-line bg-paper shadow-card px-4 py-4">
       <div>
         <p className="text-xs font-semibold uppercase tracking-wide text-gold-text">
           {isToday ? t("today.clockTitle") : t("today.clockTitleDay")}

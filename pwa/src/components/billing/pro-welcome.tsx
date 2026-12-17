@@ -11,6 +11,7 @@ import { fill, nakLabel } from "@/lib/messages-bond";
 import { logProduct } from "@/lib/product-events";
 import { clip, rashiGlyph } from "@/lib/share/builders";
 import { featureForReason, orderedFeatures, type PaywallReason, type ProFeature } from "./paywall-sheet";
+import { Sheet } from "@/components/ui/sheet";
 
 export const PRO_WELCOMED_PREFIX = "muh_pro_welcomed_";
 
@@ -86,7 +87,7 @@ export function ProWelcome({
   }
 
   return (
-    <div className="fixed inset-0 z-[130] overflow-y-auto bg-paper" role="dialog" aria-modal="true" aria-labelledby="pro-welcome-title" data-testid="pro-welcome">
+    <Sheet open onClose={onClose} size="full" layer={130} testId="pro-welcome" labelledBy="pro-welcome-title">
       <div className="relative mx-auto flex min-h-dvh max-w-lg flex-col px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))]">
         <button
           type="button"
@@ -105,7 +106,7 @@ export function ProWelcome({
             <Crown className="h-8 w-8" strokeWidth={1.5} aria-hidden />
           </span>
           <p className="mt-3 text-xs font-semibold uppercase tracking-[0.18em] text-gold-text">{t("pwel.eyebrow")}</p>
-          <h1 id="pro-welcome-title" className="mt-1 font-serif text-[1.65rem] leading-tight text-ink">
+          <h1 id="pro-welcome-title" className="mt-1 font-serif text-display leading-tight text-ink">
             {first ? fill(t("pwel.title"), { name: first }) : t("pwel.titleNoName")}
           </h1>
           {star ? (
@@ -191,6 +192,6 @@ export function ProWelcome({
           </p>
         </div>
       </div>
-    </div>
+    </Sheet>
   );
 }

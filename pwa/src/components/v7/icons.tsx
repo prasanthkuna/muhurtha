@@ -7,7 +7,7 @@ import { cn } from "@/components/ui/cn";
  * MUH-16 symbols. Planets always show their real glyph (in the same gold medallion as before, no stand-in pictures).
  * Life areas default to words; where a mark helps, an area carries the glyph of its significator planet (no ring, no picture).
  */
-const SIZE = { xs: "h-6 w-6 text-[13px]", sm: "h-8 w-8 text-[17px]", md: "h-10 w-10 text-[21px]", lg: "h-12 w-12 text-[26px]" };
+const SIZE = { xs: "h-6 w-6 text-small", sm: "h-8 w-8 text-lead", md: "h-10 w-10 text-title", lg: "h-12 w-12 text-display" };
 
 /** House number (1-12) for a v7 topic id or a calendar purpose id. */
 export const houseOf = (kind: "topic" | "purpose", id: string | number) => (kind === "topic" ? TOPIC_HOUSE[String(id)] ?? 1 : Number(id) || 1);

@@ -27,12 +27,12 @@ export function MonthView({ facts, text, today }: { facts: MonthFactsView; text:
     <div className="space-y-5" data-testid="month-view">
       {text ? (
         <section className="rounded-3xl border border-gold-accent/25 bg-paper px-5 py-5">
-          <h2 className="font-serif text-[1.35rem] leading-snug text-ink">{text.headline}</h2>
-          <p className="mt-2 text-[15px] leading-relaxed text-ink-secondary">{text.body}</p>
+          <h2 className="font-serif text-title leading-snug text-ink">{text.headline}</h2>
+          <p className="mt-2 text-body leading-relaxed text-ink-secondary">{text.body}</p>
         </section>
       ) : null}
 
-      <section className="rounded-3xl border border-line bg-paper px-3 py-4">
+      <section className="rounded-[1.5rem] border border-line bg-paper shadow-card px-3 py-4">
         <div className="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-ink-tertiary">
           {wd.map((w, i) => <span key={i}>{w}</span>)}
         </div>

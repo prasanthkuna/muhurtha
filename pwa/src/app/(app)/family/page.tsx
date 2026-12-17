@@ -56,13 +56,13 @@ export default function FamilyPage() {
           <section className="space-y-2" data-testid="fam-members">
             <h3 className="text-sm font-semibold text-gold-text">{t("fam.members")}</h3>
             {data.members.length === 0 ? (
-              <div className="rounded-2xl border border-line bg-paper px-4 py-3 text-sm text-ink-secondary">
+              <div className="rounded-[1.25rem] border border-line bg-paper shadow-card px-4 py-3 text-sm text-ink-secondary">
                 <p>{t("fam.noMembers")}</p>
                 <Link href="/settings#charts" className="mt-1 inline-block font-semibold text-gold-text">{t("fam.addMembers")} →</Link>
               </div>
             ) : (
               data.members.map((m) => (
-                <div key={m.id} className="rounded-2xl border border-line bg-paper px-4 py-3" data-testid={`fam-member-${m.id}`}>
+                <div key={m.id} className="rounded-[1.25rem] border border-line bg-paper shadow-card px-4 py-3" data-testid={`fam-member-${m.id}`}>
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-sm font-semibold text-ink">{m.label}{m.child ? <span className="ml-2 text-xs font-normal text-ink-tertiary">{t("fam.child")}</span> : null}</p>
                     {m.today_tone ? <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", TONE_CHIP[m.today_tone])}>{t("fam.today")}: {t(`cal.tone.${m.today_tone}`)}</span> : null}
@@ -78,8 +78,8 @@ export default function FamilyPage() {
                   {m.match ? (
                     <div className="mt-2 rounded-xl bg-gold-wash/30 px-3 py-2" data-testid="fam-pc">
                       <p className="text-xs font-semibold text-gold-text">{t("fam.pc")} · {m.match.total} / 36</p>
-                      <p className="mt-0.5 text-[13px] text-ink-secondary">{t(`bstage.emo.${m.match.emotional}`)}</p>
-                      <p className="mt-0.5 text-[13px] text-ink-secondary">{t(`bstage.com.${m.match.communication}`)}</p>
+                      <p className="mt-0.5 text-small text-ink-secondary">{t(`bstage.emo.${m.match.emotional}`)}</p>
+                      <p className="mt-0.5 text-small text-ink-secondary">{t(`bstage.com.${m.match.communication}`)}</p>
                     </div>
                   ) : null}
                 </div>

@@ -34,7 +34,7 @@ export function MemorySection() {
   return (
     <section className="space-y-2" data-testid="memory-section">
       <h2 className="px-1 text-xs font-semibold uppercase tracking-wide text-ink-tertiary">{t("live.memoryTitle")}</h2>
-      <div className="rounded-2xl border border-line bg-paper px-4 py-3">
+      <div className="rounded-[1.25rem] border border-line bg-paper shadow-card px-4 py-3">
         <p className="text-xs text-ink-tertiary">{t("live.memoryHint")}</p>
         {items && items.length === 0 ? <p className="mt-2 text-sm text-ink-secondary">{t("live.memoryEmpty")}</p> : null}
         <ul className="mt-2 divide-y divide-line/70">
@@ -76,7 +76,7 @@ export function MemorySection() {
             placeholder={t("live.memoryAdd")}
             className="min-h-11 flex-1 rounded-xl border border-line bg-canvas px-3 text-sm outline-none focus:ring-2 focus:ring-gold-text/25"
           />
-          <button type="submit" disabled={busy} className="rounded-xl bg-gold-button px-4 text-sm font-semibold text-ink disabled:opacity-50">
+          <button type="submit" disabled={busy} className="rounded-xl bg-gold-button px-4 text-sm font-semibold text-white disabled:opacity-50">
             {t("common.save")}
           </button>
         </form>

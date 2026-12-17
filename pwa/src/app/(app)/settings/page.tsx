@@ -13,8 +13,9 @@ import {
   User,
 } from "@/components/celestial/muh-icon";
 import { ChartProfilesSection } from "@/components/settings/chart-profiles-section";
+import { Surface } from "@/components/ui/surface";
 import { PageHeader } from "@/components/editorial/page-header";
-import { SettingsRow } from "@/components/editorial/settings-row";
+import { SettingsGroup, SettingsRow } from "@/components/editorial/settings-row";
 import { useAppData } from "@/context/app-data-context";
 import { useLocale } from "@/context/locale-context";
 import { accountDeletionMailto, LegalUrls } from "@/lib/legal-urls";
@@ -234,7 +235,7 @@ export default function SettingsPage() {
       </div>
 
       <Section title={t("settings.signedIn")}>
-        <div className="rounded-xl border border-line bg-paper px-4 py-1">
+        <Surface className="px-4 py-1">
           <dl>
             <Fact
               label={t("settings.displayName")}
@@ -259,7 +260,7 @@ export default function SettingsPage() {
               pending={pending && !today?.locationVerified}
             />
           </dl>
-        </div>
+        </Surface>
         {pending ? (
           <p className="px-1 text-sm text-ink-tertiary" aria-live="polite">{t("ui.loadingBirth")}</p>
         ) : null}
@@ -306,55 +307,59 @@ export default function SettingsPage() {
       <MemorySection />
 
       <Section title={t("settings.moreTitle")}>
-        <SettingsRow
-          href="/traditions"
-          icon={<Sparkles className="h-4 w-4" />}
-          title={t("settings.traditions")}
-        />
-        <SettingsRow
-          href="/plans"
-          icon={<Bookmark className="h-4 w-4" />}
-          title={t("settings.plans")}
-        />
-        <SettingsRow
-          href="/share"
-          icon={<Share2 className="h-4 w-4" />}
-          title={t("settings.share")}
-        />
+        <SettingsGroup>
+          <SettingsRow
+            href="/traditions"
+            icon={<Sparkles className="h-4 w-4" />}
+            title={t("settings.traditions")}
+          />
+          <SettingsRow
+            href="/plans"
+            icon={<Bookmark className="h-4 w-4" />}
+            title={t("settings.plans")}
+          />
+          <SettingsRow
+            href="/share"
+            icon={<Share2 className="h-4 w-4" />}
+            title={t("settings.share")}
+          />
+        </SettingsGroup>
       </Section>
 
       <Section title={t("settings.legalTitle")}>
-        <SettingsRow
-          href="/settings/disclaimer"
-          icon={<ScrollText className="h-4 w-4" />}
-          title={t("legal.disclaimerTitle")}
-        />
-        <SettingsRow
-          href={LegalUrls.privacy}
-          external
-          icon={<ScrollText className="h-4 w-4" />}
-          title={t("settings.privacy")}
-        />
-        <SettingsRow
-          href={LegalUrls.terms}
-          external
-          icon={<ScrollText className="h-4 w-4" />}
-          title={t("settings.terms")}
-        />
-        <SettingsRow
-          href={LegalUrls.deleteAccount}
-          external
-          title={t("settings.deleteWeb")}
-        />
-        <SettingsRow
-          href={accountDeletionMailto(phone ?? undefined)}
-          external
-          title={t("settings.deleteEmail")}
-        />
-        <SettingsRow href="/pricing" icon={<ScrollText className="h-4 w-4" />} title={t("billing.legal.pricing")} />
-        <SettingsRow href="/refund" icon={<ScrollText className="h-4 w-4" />} title={t("billing.legal.refund")} />
-        <SettingsRow href="/contact" icon={<ScrollText className="h-4 w-4" />} title={t("billing.legal.contact")} />
-        <SettingsRow href={`mailto:${LegalUrls.supportEmail}`} external title={t("settings.support")} />
+        <SettingsGroup>
+          <SettingsRow
+            href="/settings/disclaimer"
+            icon={<ScrollText className="h-4 w-4" />}
+            title={t("legal.disclaimerTitle")}
+          />
+          <SettingsRow
+            href={LegalUrls.privacy}
+            external
+            icon={<ScrollText className="h-4 w-4" />}
+            title={t("settings.privacy")}
+          />
+          <SettingsRow
+            href={LegalUrls.terms}
+            external
+            icon={<ScrollText className="h-4 w-4" />}
+            title={t("settings.terms")}
+          />
+          <SettingsRow
+            href={LegalUrls.deleteAccount}
+            external
+            title={t("settings.deleteWeb")}
+          />
+          <SettingsRow
+            href={accountDeletionMailto(phone ?? undefined)}
+            external
+            title={t("settings.deleteEmail")}
+          />
+          <SettingsRow href="/pricing" icon={<ScrollText className="h-4 w-4" />} title={t("billing.legal.pricing")} />
+          <SettingsRow href="/refund" icon={<ScrollText className="h-4 w-4" />} title={t("billing.legal.refund")} />
+          <SettingsRow href="/contact" icon={<ScrollText className="h-4 w-4" />} title={t("billing.legal.contact")} />
+          <SettingsRow href={`mailto:${LegalUrls.supportEmail}`} external title={t("settings.support")} />
+        </SettingsGroup>
       </Section>
 
       <button

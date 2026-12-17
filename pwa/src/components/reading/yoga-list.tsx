@@ -24,16 +24,16 @@ export function YogaList({
       </div>
       <ul className="space-y-3">
         {yogas.map(y => (
-          <li key={y.key + y.planets.join()} className="rounded-2xl border border-line bg-paper p-4">
+          <li key={y.key + y.planets.join()} className="rounded-[1.25rem] border border-line bg-paper shadow-card p-4">
             <h3 className="flex items-start gap-2.5 font-serif text-lg font-medium leading-snug text-ink">
               <YogaMark className="mt-1.5 text-gold-accent" size={18} />
               <span>{y.name}</span>
             </h3>
-            <p className="mt-1.5 text-[15px] leading-relaxed text-ink">{y.meaning}</p>
+            <p className="mt-1.5 text-body leading-relaxed text-ink">{y.meaning}</p>
             <div className="mt-2 space-y-2 border-t border-line pt-2 text-sm leading-relaxed text-ink-secondary">
               <p><span className="font-semibold text-gold-text">{tr(loc, "yogaWhy")}: </span>{y.rule}</p>
               {y.limit ? <p><span className="font-semibold text-gold-text">{tr(loc, "yogaLimit")}: </span>{y.limit}</p> : null}
-              <p className="text-[13px] text-ink-tertiary">{y.planets.map(p => planetName(loc, p)).join(" · ")}</p>
+              <p className="text-small text-ink-tertiary">{y.planets.map(p => planetName(loc, p)).join(" · ")}</p>
             </div>
             {live(y) ? (
               <p className="mt-2 rounded-xl bg-gold-wash px-3 py-1.5 text-sm text-ink">
@@ -45,12 +45,12 @@ export function YogaList({
               type="button"
               aria-pressed={activeKey === y.key}
               onClick={() => onShow({ label: y.name, houses: y.houses, planets: y.planets }, y.key)}
-              className="mt-1 min-h-11 rounded-full border border-line px-4 text-[13px] font-medium text-gold-text hover:border-gold-accent/60 aria-pressed:border-gold-accent aria-pressed:bg-gold-wash"
+              className="mt-1 min-h-11 rounded-full border border-line px-4 text-small font-medium text-gold-text hover:border-gold-accent/60 aria-pressed:border-gold-accent aria-pressed:bg-gold-wash"
             >{tr(loc, "yogaHighlight")}</button>
           </li>
         ))}
       </ul>
-      <p className="px-1 text-[13px] leading-relaxed text-ink-tertiary">{tr(loc, "yogaStanding")}</p>
+      <p className="px-1 text-small leading-relaxed text-ink-tertiary">{tr(loc, "yogaStanding")}</p>
     </section>
   );
 }

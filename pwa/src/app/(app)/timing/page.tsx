@@ -274,7 +274,7 @@ function TimingInner() {
               type="button"
               data-testid="timing-upgrade"
               onClick={() => openPaywall("timing")}
-              className="mt-3 inline-flex min-h-10 items-center rounded-full bg-gold-button px-4 text-sm font-semibold text-ink"
+              className="mt-3 inline-flex min-h-10 items-center rounded-full bg-gold-button px-4 text-sm font-semibold text-white"
             >
               {t("billing.upgradeShort")} · ₹99
             </button>

@@ -10,6 +10,10 @@ export type KootaFact = { id: string; points: number; max: number; code: string;
 export type SideFact = { name: string; nakshatra: string; pada: number; moon_sign: string; gana: string; nadi: string; yoni: string; love: { needs: Element; shows: Element; conflict: Element } };
 export type MatchFull = {
   total: number; max: 36; band: Band; approximate: boolean; a_name: string; b_name: string;
+  /** Low/high score across the star pairings an uncertain birth time allows (present only when approximate). */
+  total_range?: [number, number];
+  /** How many star pairings were tried to make `total_range`. */
+  scenarios?: number;
   kootas?: KootaFact[];
   kuja?: { pair: string; note_code: string; a: { status: string; cancellations: string[]; approximate: boolean }; b: { status: string; cancellations: string[]; approximate: boolean } };
   a?: SideFact; b?: SideFact;

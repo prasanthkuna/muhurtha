@@ -25,8 +25,8 @@ export function ErrorState({
   const offline = typeof navigator !== "undefined" && navigator.onLine === false;
   if (isSignInError(error)) {
     return (
-      <section className="rounded-2xl border border-line bg-paper px-5 py-6 text-center" data-testid="signin-state">
-        <p className="text-[15px] text-ink-secondary">{t("state.signIn")}</p>
+      <section className="rounded-[1.25rem] border border-line bg-paper shadow-card px-5 py-6 text-center" data-testid="signin-state">
+        <p className="text-body text-ink-secondary">{t("state.signIn")}</p>
         <a href="/auth" className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-gold-accent px-5 text-sm font-semibold text-paper">
           {t("state.signInCta")}
         </a>
@@ -42,7 +42,7 @@ export function ErrorState({
     }
   };
   return (
-    <section className="rounded-2xl border border-line bg-paper px-5 py-6 text-center" role="alert" data-testid={testId}>
+    <section className="rounded-[1.25rem] border border-line bg-paper shadow-card px-5 py-6 text-center" role="alert" data-testid={testId}>
       {title ? <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-tertiary">{title}</p> : null}
       <p className="mt-1 font-serif text-xl text-ink">{t("state.errorTitle")}</p>
       <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-ink-secondary">
@@ -98,7 +98,7 @@ export function NotWrittenCard() {
   const other = t(`lang.${otherCode}`);
   return (
     <div className="flex flex-col items-center gap-4 py-4" data-testid="not-written">
-      <section className="w-full rounded-2xl border border-line bg-paper px-5 py-6 text-center">
+      <section className="w-full rounded-[1.25rem] border border-line bg-paper shadow-card px-5 py-6 text-center">
         <p className="font-serif text-xl text-ink">{fill(t("notWritten.title"), { lang })}</p>
         <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-ink-secondary">{fill(t("notWritten.body"), { lang, other })}</p>
         <button

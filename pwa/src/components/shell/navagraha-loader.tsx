@@ -249,7 +249,7 @@ export function NavagrahaLoader({ preparing, name }: { preparing: PackPreparing;
           <button
             type="button"
             onClick={retryPreparing}
-            className="mt-4 inline-flex min-h-11 items-center rounded-full bg-gold-button px-5 text-sm font-semibold text-ink"
+            className="mt-4 inline-flex min-h-11 items-center rounded-full bg-gold-button px-5 text-sm font-semibold text-white"
           >
             {t("loader.retry")}
           </button>
@@ -301,11 +301,11 @@ export function NavagrahaLoader({ preparing, name }: { preparing: PackPreparing;
       ) : null}
 
       {!failed ? (
-        <figure className="mt-8 w-full max-w-sm rounded-2xl border border-line bg-paper px-5 py-4 text-left shadow-[0_8px_24px_rgba(36,32,25,0.05)]">
+        <figure className="mt-8 w-full max-w-sm rounded-[1.25rem] border border-line bg-paper shadow-card px-5 py-4 text-left shadow-[0_8px_24px_rgba(36,32,25,0.05)]">
           <figcaption className="text-xs font-semibold uppercase tracking-[0.16em] text-gold-text">
             {t("loader.mythLabel")}
           </figcaption>
-          <p key={myth} className="ngl-fade mt-2 min-h-[4.5rem] text-[15px] leading-relaxed text-ink" data-testid="loader-myth">
+          <p key={myth} className="ngl-fade mt-2 min-h-[4.5rem] text-body leading-relaxed text-ink" data-testid="loader-myth">
             {t(`loader.myth.${myth + 1}`)}
           </p>
         </figure>

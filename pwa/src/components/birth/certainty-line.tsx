@@ -46,7 +46,7 @@ export function CertaintyLine({ certainty, always = false, className = "" }: { c
   if (!c) return null;
   if (!always && c.star_status === "confirmed" && c.time === "exact") return null;
   return (
-    <div className={`rounded-2xl border border-line bg-paper px-4 py-2.5 text-xs text-ink-secondary ${className}`} data-testid="certainty-line">
+    <div className={`rounded-[1.25rem] border border-line bg-paper shadow-card px-4 py-2.5 text-xs text-ink-secondary ${className}`} data-testid="certainty-line">
       <p className="font-semibold text-ink">{certaintyText(c, t, locale)}</p>
       {c.show_both ? <p className="mt-0.5">{t("cert.bothNote")}</p> : null}
       {c.time !== "exact" ? <p className="mt-0.5">{t(c.time === "range" ? "cert.rangeTime" : "cert.unknownTime")}</p> : null}

@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { useLocale } from "@/context/locale-context";
+import { toast } from "@/components/ui/providers";
 import { setPurposeRemind, type PurposeId } from "@/lib/cal-cache";
 
 const T = {
-  en: { err: "Could not save. Please try again.", on: "Remind me of good days", off: "Stop reminders", note: "A shortlist from the almanac and your star, not a full ceremony muhurta. For a wedding or griha pravesh, confirm with a priest." },
-  te: { err: "సేవ్ కాలేదు. మళ్ళీ ప్రయత్నించండి.", on: "మంచి రోజులు గుర్తు చేయండి", off: "గుర్తు చేయడం ఆపండి", note: "ఇది పంచాంగం, మీ నక్షత్రం ఆధారంగా చేసిన చిన్న జాబితా మాత్రమే, పూర్తి ముహూర్తం కాదు. పెళ్లి, గృహప్రవేశం లాంటి వాటికి పురోహితులతో ఒకసారి చూపించుకోండి." },
-  hi: { err: "सेव नहीं हुआ। फिर से कोशिश करें।", on: "अच्छे दिनों की याद दिलाएं", off: "याद दिलाना बंद करें", note: "यह पंचांग और आपके नक्षत्र से बनी छोटी सूची है, पूरा मुहूर्त नहीं। विवाह या गृह प्रवेश के लिए पुरोहित से पुष्टि करें।" },
+  en: { err: "Could not save. Please try again.", savedOn: "Reminders are on.", savedOff: "Reminders stopped.", on: "Remind me of good days", off: "Stop reminders", note: "A shortlist from the almanac and your star, not a full ceremony muhurta. For a wedding or griha pravesh, confirm with a priest." },
+  te: { err: "సేవ్ కాలేదు. మళ్ళీ ప్రయత్నించండి.", savedOn: "రిమైండర్లు ఆన్ అయ్యాయి.", savedOff: "రిమైండర్లు ఆపివేయబడ్డాయి.", on: "మంచి రోజులు గుర్తు చేయండి", off: "గుర్తు చేయడం ఆపండి", note: "ఇది పంచాంగం, మీ నక్షత్రం ఆధారంగా చేసిన చిన్న జాబితా మాత్రమే, పూర్తి ముహూర్తం కాదు. పెళ్లి, గృహప్రవేశం లాంటి వాటికి పురోహితులతో ఒకసారి చూపించుకోండి." },
+  hi: { err: "सेव नहीं हुआ। फिर से कोशिश करें।", savedOn: "याद दिलाना चालू हो गया।", savedOff: "याद दिलाना बंद हो गया।", on: "अच्छे दिनों की याद दिलाएं", off: "याद दिलाना बंद करें", note: "यह पंचांग और आपके नक्षत्र से बनी छोटी सूची है, पूरा मुहूर्त नहीं। विवाह या गृह प्रवेश के लिए पुरोहित से पुष्टि करें।" },
 } as const;
 
 /** Audit B5: explicit, removable reminder for one purpose. Browsing the calendar never sets one. */
@@ -28,13 +29,14 @@ export function PurposeRemind({ month, purpose, watched }: { month: string; purp
       try { localStorage.setItem(k, on ? "0" : "1"); } catch { /* ignore */ }
       setOn(!on);
       setErr(false);
-    } catch { setErr(true); /* Audit P1 #141: a failed save is shown, never silent */ } finally { setBusy(false); }
+      toast.success(on ? c.savedOff : c.savedOn);
+    } catch { setErr(true); toast.error(c.err); /* Audit P1 #141: a failed save is shown, never silent */ } finally { setBusy(false); }
   };
   return (
     <div className="space-y-2" data-testid="calp-remind">
       <p className="text-center text-xs leading-relaxed text-ink-tertiary" data-testid="calp-shortlist-note">{c.note}</p>
       <button type="button" onClick={() => void toggle()} aria-pressed={on} aria-busy={busy}
-        className="mx-auto block min-h-10 rounded-full border border-line px-4 text-[13px] font-semibold text-ink-secondary">
+        className="mx-auto block min-h-10 rounded-full border border-line px-4 text-small font-semibold text-ink-secondary">
         {on ? c.off : c.on}
       </button>
       {err ? <p role="alert" className="text-center text-xs font-semibold text-rose-700" data-testid="calp-remind-error">{c.err}</p> : null}

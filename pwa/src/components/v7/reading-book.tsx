@@ -77,7 +77,7 @@ export function ReadingBook({ book, period }: { book: Consultation; readerKey?: 
   ];
   return (
     <article className="reading-book space-y-4" data-testid="decode-loaded" data-decode-version={book.version} lang={loc} id="reading">
-      <div className="reading-hero relative overflow-hidden rounded-2xl border border-line bg-paper p-4" style={{ backgroundImage: "radial-gradient(ellipse at top right, var(--gold-wash), transparent 75%)" }}>
+      <div className="reading-hero relative overflow-hidden rounded-[1.25rem] border border-line bg-paper shadow-card p-4" style={{ backgroundImage: "radial-gradient(ellipse at top right, var(--gold-wash), transparent 75%)" }}>
         <OrbitBackdrop />
         <div className="relative flex items-center gap-4">
           <SignMedallion signKey={RASHI_KEYS[book.moon]} size="lg" />

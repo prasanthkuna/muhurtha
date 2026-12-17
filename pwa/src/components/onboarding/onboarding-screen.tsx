@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "motion/react";
 import { GrahaMedallion } from "@/components/celestial/lord-medallion";
 import { OrbitBackdrop } from "@/components/celestial/orbit-backdrop";
 import {
@@ -145,19 +146,17 @@ export function OnboardingScreen() {
   }
 
   if (!localeReady) return <LoadingState message={t("common.loading")} />;
-  if (generating) return <OnboardingGenerating />;
-
-  return (
+  const form = (
     <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col overflow-x-clip bg-canvas px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(2.5rem,env(safe-area-inset-top))]">
-      <section className="relative overflow-hidden rounded-2xl border border-gold-accent/35 bg-gradient-to-br from-paper via-paper to-gold-wash/25 px-4 py-4 shadow-[0_10px_32px_rgba(119,84,31,0.08)]">
+      <section className="surface-hero relative overflow-hidden rounded-[1.5rem] px-4 py-4 shadow-hero ring-1 ring-gold-accent/20">
         <OrbitBackdrop />
         <div className="relative flex gap-3">
           <GrahaMedallion lord="Moon" size="md" shimmer />
           <div className="min-w-0 flex-1 pt-0.5">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-tertiary">
+            <p className="t-eyebrow">
               {t("onboarding.eyebrow")}
             </p>
-            <h1 className="mt-1 font-serif text-2xl font-bold leading-tight text-gold-text">
+            <h1 className="t-h1 mt-1 text-gold-text">
               {t("onboarding.title")}
             </h1>
           </div>
@@ -211,6 +210,21 @@ export function OnboardingScreen() {
         </button>
       </form>
     </div>
+  );
+
+  const step = generating ? "generating" : "form";
+  return (
+    <AnimatePresence mode="wait" initial={false}>
+      <motion.div
+        key={step}
+        initial={{ opacity: 0, y: 14 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: -10 }}
+        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+      >
+        {generating ? <OnboardingGenerating /> : form}
+      </motion.div>
+    </AnimatePresence>
   );
 }
 

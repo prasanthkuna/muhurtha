@@ -85,7 +85,7 @@ export function PushDefaultCard() {
                 type="button"
                 disabled={state === "busy"}
                 onClick={() => void allow()}
-                className="inline-flex min-h-10 items-center gap-2 rounded-full bg-gold-button px-4 text-sm font-semibold text-ink disabled:opacity-60"
+                className="inline-flex min-h-10 items-center gap-2 rounded-full bg-gold-button px-4 text-sm font-semibold text-white disabled:opacity-60"
                 data-testid="push-default-allow"
               >
                 {state === "busy" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}

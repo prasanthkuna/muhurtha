@@ -75,7 +75,7 @@ function MatchInner() {
           <div className="mt-5 rounded-2xl bg-gold-wash/40 px-4 py-4 text-center">
             <p className="font-serif text-lg text-ink">{t("match.full")}</p>
             <p className="mt-1 text-sm text-ink-secondary">{t("match.fullSub")}</p>
-            <Link href="/welcome?next=/bond&src=match" className="mt-3 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-gold-button text-sm font-semibold text-ink" data-testid="public-full">
+            <Link href="/welcome?next=/bond&src=match" className="mt-3 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-gold-button text-sm font-semibold text-white" data-testid="public-full">
               {t("match.start")} →
             </Link>
           </div>
@@ -86,11 +86,11 @@ function MatchInner() {
         <div className="space-y-5" data-testid="public-match">
           <div className="space-y-2 text-center">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gold-text">{t("match.eyebrow")}</p>
-            <h1 className="font-serif text-[2rem] leading-tight text-ink">{t("match.title")}</h1>
+            <h1 className="font-serif text-3xl leading-tight text-ink">{t("match.title")}</h1>
             <p className="text-sm text-ink-secondary">{t("match.sub")}</p>
           </div>
           {[0, 1].map((i) => (
-            <section key={i} className="space-y-3 rounded-3xl border border-line bg-paper px-5 py-5">
+            <section key={i} className="space-y-3 rounded-[1.5rem] border border-line bg-paper shadow-card px-5 py-5">
               <MuhField label={i === 0 ? t("match.you") : t("match.partner")} htmlFor={`pm-n${i}`}>
                 <MuhInput id={`pm-n${i}`} value={names[i]} maxLength={30} autoComplete="off" onChange={(e) => setNames((n) => (i === 0 ? [e.target.value, n[1]] : [n[0], e.target.value]))} placeholder={t("bond.add.name")} />
               </MuhField>
@@ -98,7 +98,7 @@ function MatchInner() {
             </section>
           ))}
           {msg ? <p className="text-center text-sm text-warning-ink">{msg}</p> : null}
-          <button type="button" disabled={busy} onClick={() => void run()} className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-gold-button text-sm font-semibold text-ink shadow-sm disabled:opacity-60" data-testid="public-cta">
+          <button type="button" disabled={busy} onClick={() => void run()} className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-gold-button text-sm font-semibold text-white shadow-sm disabled:opacity-60" data-testid="public-cta">
             {busy ? t("bond.quick.busy") : t("match.cta")}
           </button>
           <p className="text-center text-xs text-ink-tertiary">{t("match.privacy")}</p>

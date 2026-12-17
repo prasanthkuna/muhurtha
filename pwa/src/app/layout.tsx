@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Instrument_Sans, Noto_Sans_Symbols_2, Noto_Sans_Telugu } from "next/font/google";
+import { Fraunces, Instrument_Sans, Noto_Sans_Devanagari, Noto_Sans_Symbols_2, Noto_Sans_Telugu, Noto_Serif_Telugu } from "next/font/google";
+import { UiProviders } from "@/components/ui/providers";
 import { SwRegister } from "@/components/pwa/sw-register";
 import { MovedSheet } from "@/components/pwa/moved-sheet";
 import { CANONICAL_ORIGIN } from "@/lib/site";
@@ -18,12 +19,28 @@ const instrument = Instrument_Sans({
   display: "swap",
 });
 
-// Telugu glyphs: consistent shaping on every Android skin (only the Telugu subset is fetched,
-// and only when Telugu text is on screen thanks to unicode-range).
+// Indian scripts: consistent shaping on every Android skin. Only the script subset is fetched,
+// and only when that script is on screen (unicode-range), so English users pay nothing.
 const telugu = Noto_Sans_Telugu({
   variable: "--font-telugu",
   subsets: ["telugu"],
-  weight: ["400", "600"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+  preload: false,
+});
+
+const teluguSerif = Noto_Serif_Telugu({
+  variable: "--font-serif-telugu",
+  subsets: ["telugu"],
+  weight: ["500", "600", "700"],
+  display: "swap",
+  preload: false,
+});
+
+const devanagari = Noto_Sans_Devanagari({
+  variable: "--font-devanagari",
+  subsets: ["devanagari"],
+  weight: ["400", "500", "600", "700"],
   display: "swap",
   preload: false,
 });
@@ -76,8 +93,8 @@ export default function RootLayout({
         {/* Capture beforeinstallprompt before hydration (Chrome may fire it very early). */}
         <script dangerouslySetInnerHTML={{ __html: INSTALL_CAPTURE_SCRIPT }} />
       </head>
-      <body className={`${fraunces.variable} ${instrument.variable} ${symbols.variable} ${telugu.variable} antialiased`}>
-        {children}
+      <body className={`${fraunces.variable} ${instrument.variable} ${symbols.variable} ${telugu.variable} ${teluguSerif.variable} ${devanagari.variable} antialiased`}>
+        <UiProviders>{children}</UiProviders>
         <SwRegister />
         <MovedSheet />
       </body>

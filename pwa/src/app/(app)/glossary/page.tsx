@@ -34,7 +34,7 @@ export default function GlossaryPage() {
       />
       <ul className="space-y-2">
         {rows.map((term) => (
-          <li key={term.en} className="rounded-2xl border border-line bg-paper p-4">
+          <li key={term.en} className="rounded-[1.25rem] border border-line bg-paper shadow-card p-4">
             <p className="font-medium text-ink">{title(term)}</p>
             <p className="mt-1 text-sm leading-relaxed text-ink-secondary">{say(term)}</p>
           </li>

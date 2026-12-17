@@ -51,13 +51,13 @@ function AiAnswer({ ai, locale }: { ai: AskAi; locale: string }) {
   const L = AI_LABELS[(locale === "te" || locale === "hi" ? locale : "en") as keyof typeof AI_LABELS];
   return (
     <div data-testid="ask-ai">
-      <p className="mt-2 font-serif text-[17px] font-semibold leading-snug text-ink">{ai.headline}</p>
+      <p className="mt-2 font-serif text-lead font-semibold leading-snug text-ink">{ai.headline}</p>
       {ai.why.length ? (
         <div className="mt-4">
           <p className="text-xs font-semibold uppercase tracking-wide text-ink-tertiary">{L.why}</p>
           <ul className="mt-2 space-y-2.5">
             {ai.why.map((w) => (
-              <li key={w.text} className="flex gap-2.5 text-[15px] leading-relaxed text-ink-secondary">
+              <li key={w.text} className="flex gap-2.5 text-body leading-relaxed text-ink-secondary">
                 {w.planet !== "none" ? (
                   <Glyph name={GRAHA_GLYPHS[w.planet.toLowerCase()] ?? "ask"} size={18} className="mt-1 shrink-0 text-gold-text" aria-label={w.planet} />
                 ) : (
@@ -88,7 +88,7 @@ function AiAnswer({ ai, locale }: { ai: AskAi; locale: string }) {
       {ai.tip ? (
         <div className="mt-4 border-l-2 border-gold-accent/70 pl-3">
           <p className="text-xs font-semibold uppercase tracking-wide text-gold-text">{L.tip}</p>
-          <p className="mt-1 text-[15px] leading-relaxed text-ink">{ai.tip}</p>
+          <p className="mt-1 text-body leading-relaxed text-ink">{ai.tip}</p>
         </div>
       ) : null}
     </div>
@@ -151,7 +151,7 @@ export function AskAnswerCard({
           {t("ask.answerLabel")}
         </p>
         {ai ? <AiAnswer ai={ai} locale={locale} /> : (
-        <p className="mt-2 text-[17px] font-semibold leading-snug text-ink">
+        <p className="mt-2 text-lead font-semibold leading-snug text-ink">
           {result.directAnswer}
         </p>
         )}
@@ -211,14 +211,14 @@ export function AskAnswerCard({
       ) : null}
 
       {!ai && result.actionLine ? (
-        <div className="rounded-2xl border border-line bg-paper px-4 py-3">
+        <div className="rounded-[1.25rem] border border-line bg-paper shadow-card px-4 py-3">
           <p className="text-xs font-semibold uppercase text-gold-text">{t("ask.actionNow")}</p>
           <p className="mt-2 text-sm leading-relaxed text-ink-secondary">{result.actionLine}</p>
         </div>
       ) : null}
 
       {result.remember && result.remember.length > 0 ? (
-        <div className="rounded-2xl border border-line bg-paper px-4 py-3" data-testid="ask-remember">
+        <div className="rounded-[1.25rem] border border-line bg-paper shadow-card px-4 py-3" data-testid="ask-remember">
           <p className="text-xs font-semibold uppercase text-ink-tertiary">{t("live.rememberTitle")}</p>
           <ul className="mt-2 space-y-2">
             {result.remember.map((f) => (

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { LOCALE_STORAGE_KEY, normalizeLocale, type AppLocale } from "@/lib/locale";
 import { logProduct } from "@/lib/product-events";
 import { APP_MODE_COOKIE, CANONICAL_HOST, CANONICAL_ORIGIN, isLegacyHost } from "@/lib/site";
+import { Sheet } from "@/components/ui/sheet";
 
 const SEEN_KEY = "muh_moved_seen_v1";
 
@@ -103,16 +104,7 @@ export function MovedSheet() {
   }
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-end justify-center bg-ink/45 sm:items-center sm:p-4" data-testid="moved-sheet">
-      <button type="button" className="absolute inset-0 cursor-default" aria-label={c.later} onClick={() => close("later")} />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="moved-title"
-        lang={locale}
-        className="relative w-full max-w-lg rounded-t-3xl border border-line bg-canvas px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 shadow-2xl sm:rounded-3xl"
-      >
-        <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-line sm:hidden" />
+    <Sheet open={open} onClose={() => close("later")} testId="moved-sheet" labelledBy="moved-title" lang={locale} tone="canvas" layer={120}>
         <div className="flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/icons/icon-192.png" alt="" width={56} height={56} className="h-14 w-14 rounded-2xl border border-line" />
@@ -125,7 +117,7 @@ export function MovedSheet() {
         </div>
         <p className="mt-4 text-sm leading-relaxed text-ink-secondary">{c.body}</p>
 
-        <div className="mt-4 rounded-2xl border border-line bg-paper p-4">
+        <div className="mt-4 rounded-[1.25rem] border border-line bg-paper shadow-card p-4">
           <p className="text-sm font-semibold text-ink">{c.how}</p>
           <ol className="mt-2 space-y-2 text-sm text-ink-secondary">
             {c.steps.map((s, i) => (
@@ -147,7 +139,7 @@ export function MovedSheet() {
             rel="noopener"
             onClick={() => close("open")}
             data-testid="moved-open"
-            className="inline-flex min-h-12 flex-[1.6] items-center justify-center rounded-xl bg-gold-button px-3 text-sm font-semibold text-ink"
+            className="inline-flex min-h-12 flex-[1.6] items-center justify-center rounded-xl bg-gold-button px-3 text-sm font-semibold text-white"
           >
             {c.open}
           </a>
@@ -159,7 +151,6 @@ export function MovedSheet() {
             {c.later}
           </button>
         </div>
-      </div>
-    </div>
+      </Sheet>
   );
 }

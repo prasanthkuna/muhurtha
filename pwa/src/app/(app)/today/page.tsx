@@ -33,6 +33,8 @@ import { VerdictCard } from "@/components/v5/verdict-card";
 import { readingForDate, v7User } from "@/lib/v7";
 import { TodayV7 } from "@/components/v7/today-v7";
 import { DaySheet } from "@/components/today/day-sheet";
+import { Skeleton } from "@/components/ui/skeleton";
+import { TodayRitual } from "@/components/today/today-ritual";
 
 /** How far the day browser goes from today (days). */
 const MIN_OFFSET = -30;
@@ -332,8 +334,8 @@ export default function TodayPage() {
 
       {dayLoading ? (
         <div className="space-y-3" aria-busy="true" aria-label={t("today.dayLoading")}>
-          <div className="h-24 animate-pulse rounded-2xl bg-line/40" />
-          <div className="h-40 animate-pulse rounded-2xl bg-line/40" />
+          <Skeleton className="h-24 w-full rounded-[1.25rem]" />
+          <Skeleton className="h-40 w-full rounded-[1.25rem]" />
         </div>
       ) : null}
 
@@ -353,7 +355,7 @@ export default function TodayPage() {
       {dayLoading || dayError ? null : (
         <>
           {!day?.locationVerified ? (
-            <p className="rounded-xl border border-line bg-paper px-4 py-3 text-sm text-ink-secondary">
+            <p className="rounded-2xl bg-warning-wash/70 px-4 py-3 text-sm text-warning-ink">
               {t("today.locationHint")}{" "}
               <Link href="/settings" className="font-medium text-gold-text">
                 {t("common.settings")}
@@ -437,7 +439,9 @@ export default function TodayPage() {
         </div>
       ) : null}
 
-      <PrimaryButton href="/timing">{t("today.checkTiming")}</PrimaryButton>
+      {isToday && !dayLoading ? <TodayRitual /> : null}
+
+      <PrimaryButton href="/timing" className="w-full">{t("today.checkTiming")}</PrimaryButton>
       <CertaintyLine />
       {!dayLoading && !dayError && !cardMissing ? (
         <div className="flex flex-wrap items-center justify-end gap-2" data-testid="today-share-row">

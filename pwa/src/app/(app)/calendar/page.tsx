@@ -19,6 +19,9 @@ import { calWhyLine, tithiIndex, tithiLabel } from "@/lib/cal-text";
 import { upcomingWindows } from "@/lib/day-dedupe";
 
 import { PurposeRemind } from "@/components/calendar/purpose-remind";
+import { SlotRibbon } from "@/components/calendar/slot-ribbon";
+import { Sheet } from "@/components/ui/sheet";
+import { toast } from "@/components/ui/providers";
 import { cachedMonth, cachedPurpose, cachedYear, fetchMonth, fetchPurpose, fetchYear, PURPOSE_IDS, type MonthResp, type PurposeDay, type PurposeId, type PurposeResp, type YearResp } from "@/lib/cal-cache";
 import { CertaintyLine } from "@/components/birth/certainty-line";
 import { listSavedPlans, savePlan, syncSavedPlans } from "@/lib/saved-plans";
@@ -40,7 +43,7 @@ function PurposeGrid({ data, picked, onPick }: { data: PurposeResp; picked: stri
   const lead = first ? (new Date(`${first.date}T12:00:00Z`).getUTCDay() + 6) % 7 : 0;
   const wd = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(locale === "te" ? "te-IN" : locale === "hi" ? "hi-IN" : "en-IN", { weekday: "narrow" }));
   return (
-    <section className="rounded-3xl border border-line bg-paper px-3 py-4" data-testid="calp-month">
+    <section className="rounded-[1.5rem] border border-line bg-paper shadow-card px-3 py-4" data-testid="calp-month">
       <div className="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-ink-tertiary">{wd.map((w, i) => <span key={i}>{w}</span>)}</div>
       <div className="mt-1 grid grid-cols-7 gap-1">
         {Array.from({ length: lead }, (_, i) => <span key={`x${i}`} />)}
@@ -78,7 +81,7 @@ function PurposeDetail({ d, purpose, today }: { d: PurposeDay; purpose: PurposeI
   }, [d.date, purpose]);
   const checks = (["tithi", "vara", "nakshatra", "yoga", "karana", "tara", "chandra"] as const).filter((k) => d.checks[k] !== null);
   return (
-    <div className="rounded-2xl border border-line bg-paper px-4 py-4" data-testid={`calp-detail-${d.date}`}>
+    <div className="rounded-[1.25rem] border border-line bg-paper shadow-card px-4 py-4" data-testid={`calp-detail-${d.date}`}>
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-semibold text-ink">{t(`calp.p.${purpose}`)} · {shortDate(d.date, locale)}</p>
         <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", PTONE[d.tone].chip)}>{t(`calp.tone.${d.tone}`)}</span>
@@ -105,6 +108,7 @@ function PurposeDetail({ d, purpose, today }: { d: PurposeDay; purpose: PurposeI
             onClick={() => {
               savePlan({ purposeType: purpose, purposeLabel: t(`calp.p.${purpose}`), eventDate: d.date, cityLabel: "", windowStart: d.window?.start, windowEnd: d.window?.end, method: "purpose_calendar" });
               setSaved(true);
+              toast.success(t("calp.saved"));
             }}
             className="mt-3 inline-flex min-h-10 items-center rounded-full border border-gold-accent/40 px-4 text-xs font-semibold text-gold-text"
             data-testid="calp-save"
@@ -143,6 +147,18 @@ function shiftMonth(ym: string, n: number) {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
+/** Minutes since midnight in the chart's time zone (for the "now" marker on today's ribbon). */
+function nowMinutes(zone: string, nowMs?: number): number | null {
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(nowMs ?? Date.now()));
+    const h = Number(parts.find((x) => x.type === "hour")?.value);
+    const m = Number(parts.find((x) => x.type === "minute")?.value);
+    return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null;
+  } catch {
+    return null;
+  }
+}
+
 function DayDetail({ d, label, today, zone, nowMs }: { d: CalDay; label?: string; today?: string; zone?: string; nowMs?: number }) {
   const { t, locale } = useLocale();
   // Today's card follows the Today tab: a slot that has ended reads as over, never as upcoming.
@@ -166,7 +182,7 @@ function DayDetail({ d, label, today, zone, nowMs }: { d: CalDay; label?: string
               verdict: d.tone === "supportive" ? "good" : "mixed",
             }) }}
     >
-    <div className="rounded-2xl border border-line bg-paper px-4 py-4" data-testid={`cal-detail-${d.date}`}>
+    <div className="rounded-[1.25rem] border border-line bg-paper shadow-card px-4 py-4" data-testid={`cal-detail-${d.date}`}>
       <div className="flex items-center justify-between gap-2 pr-9">
         <p className="text-sm font-semibold text-ink">{label ? `${label} · ` : ""}{shortDate(d.date, locale)}</p>
         <span className="flex items-center gap-1">
@@ -176,6 +192,7 @@ function DayDetail({ d, label, today, zone, nowMs }: { d: CalDay; label?: string
       {calWhyLine(d, t, locale) ? (
         <p className="mt-2 text-sm leading-relaxed text-ink-secondary" data-testid="cal-why">{calWhyLine(d, t, locale)}</p>
       ) : null}
+      <SlotRibbon day={d} nowMin={isToday ? nowMinutes(z, nowMs) : null} className="mt-3" />
       {d.chandrashtama ? (
         <div className="mt-2 rounded-lg bg-warning-wash/60 px-2.5 py-1.5 text-xs text-warning-ink">
           <p className="font-medium">{t("cal.chandrashtama")}</p>
@@ -212,13 +229,38 @@ function DayDetail({ d, label, today, zone, nowMs }: { d: CalDay; label?: string
   );
 }
 
+const DETAILS = { en: "Day details", te: "రోజు వివరాలు", hi: "दिन का विवरण" } as const;
+
+/** The picked day at a glance under the grid: tone, best slot and the time-of-day ribbon; opens the full sheet. */
+function DaySummary({ d, label, onOpen }: { d: CalDay; label?: string; onOpen: () => void }) {
+  const { t, locale } = useLocale();
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="block w-full rounded-[1.25rem] bg-paper p-4 text-left shadow-card ring-1 ring-line transition active:scale-[0.99]"
+      data-testid={`cal-summary-${d.date}`}
+    >
+      <span className="flex items-center justify-between gap-2">
+        <span className="text-sm font-semibold text-ink">{label ? `${label} · ` : ""}{shortDate(d.date, locale)}</span>
+        <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", TONE[d.tone].chip)}>{t(`cal.tone.${d.tone}`)}</span>
+      </span>
+      <SlotRibbon day={d} compact className="mt-3" />
+      <span className="mt-2 flex items-center justify-between text-xs text-ink-secondary">
+        <span>{d.best ? `${d.best_kind === "calm" ? t("cal.calm") : t("cal.best")}: ${clock(d.best.start)}–${clock(d.best.end)}` : ""}</span>
+        <span className="inline-flex items-center gap-0.5 font-semibold text-gold-text">{DETAILS[(locale === "te" || locale === "hi" ? locale : "en") as keyof typeof DETAILS]}<ChevronRight className="h-3.5 w-3.5" aria-hidden /></span>
+      </span>
+    </button>
+  );
+}
+
 function MonthGrid({ data, picked, onPick }: { data: MonthResp; picked: string | null; onPick: (d: string) => void }) {
   const { locale } = useLocale();
   const first = data.days[0];
   const lead = first ? (first.weekday + 6) % 7 : 0;
   const wd = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(locale === "te" ? "te-IN" : locale === "hi" ? "hi-IN" : "en-IN", { weekday: "narrow" }));
   return (
-    <section className="rounded-3xl border border-line bg-paper px-3 py-4" data-testid="cal-month">
+    <section className="rounded-[1.5rem] border border-line bg-paper shadow-card px-3 py-4" data-testid="cal-month">
       <div className="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-ink-tertiary">{wd.map((w, i) => <span key={i}>{w}</span>)}</div>
       <div className="mt-1 grid grid-cols-7 gap-1">
         {Array.from({ length: lead }, (_, i) => <span key={`x${i}`} />)}
@@ -249,7 +291,7 @@ function YearList({ data }: { data: YearResp }) {
   return (
     <div className="space-y-3" data-testid="cal-year">
       {data.months.map((m) => (
-        <section key={m.month} className="rounded-2xl border border-line bg-paper px-4 py-4">
+        <section key={m.month} className="rounded-[1.25rem] border border-line bg-paper shadow-card px-4 py-4">
           <div className="flex items-baseline justify-between gap-2">
             <p className="font-serif text-lg text-ink">{monthLabel(m.month, locale)}</p>
             <p className="text-xs font-semibold uppercase tracking-wide text-gold-text">{t(m.sun_theme ? `cal.mtheme.${m.theme}` : `cal.theme.${m.theme}`)}</p>
@@ -259,7 +301,7 @@ function YearList({ data }: { data: YearResp }) {
             {m.sun_theme && m.sun_theme !== m.theme ? ` ${fill(t("cal.year.alsoSun"), { theme: t(`cal.mtheme.${m.sun_theme}`) })}` : ""}
           </p>
           {m.notes?.length ? (
-            <ul className="mt-1.5 space-y-0.5 text-[13px] text-ink">
+            <ul className="mt-1.5 space-y-0.5 text-small text-ink">
               {m.notes.map((n) => (
                 <li key={n}>{t(`cal.mnote.${n}`)}</li>
               ))}
@@ -299,6 +341,12 @@ export default function CalendarPage() {
   const [data, setData] = useState<MonthResp | null>(null);
   const [year, setYear] = useState<YearResp | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
+  // Day details open in the shared bottom sheet, only after the reader taps a day.
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const openDay = (d: string) => {
+    setPicked(d);
+    setSheetOpen(true);
+  };
   const [err, setErr] = useState<string | null>(null);
   // Minute ticker so today's best time flips to "over" without a reload.
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -432,7 +480,7 @@ export default function CalendarPage() {
                 <Lock className="mx-auto h-6 w-6 text-gold-text" aria-hidden />
                 <h2 className="mt-2 font-serif text-xl text-ink">{t("cal.locked.title")}</h2>
                 <p className="mx-auto mt-1 max-w-xs text-sm text-ink-secondary">{t("cal.locked.sub")}</p>
-                <button type="button" onClick={() => openPaywall("calendar")} className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-gold-button text-sm font-semibold text-ink" data-testid="cal-unlock">
+                <button type="button" onClick={() => openPaywall("calendar")} className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-gold-button text-sm font-semibold text-white" data-testid="cal-unlock">
                   {t("cal.locked.cta")}
                 </button>
               </div>
@@ -462,7 +510,7 @@ export default function CalendarPage() {
             </div>
             {purpose && pdata ? (
               <>
-                <PurposeGrid data={pdata} picked={picked} onPick={setPicked} />
+                <PurposeGrid data={pdata} picked={picked} onPick={openDay} />
                 <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs text-ink-secondary">
                   {(["favourable", "mixed", "caution"] as const).map((k) => (
                     <span key={k} className="inline-flex items-center gap-1"><span className={cn("h-3.5 w-3.5 rounded border", PTONE[k].dot)} />{t(`calp.tone.${k}`)}</span>
@@ -470,25 +518,24 @@ export default function CalendarPage() {
                 </div>
                 <p className="text-center text-xs text-ink-secondary" data-testid="calp-count">{favCount ? fill(t("calp.count"), { n: favCount }) : t("calp.none")}</p>
                 <PurposeRemind month={pdata.month} purpose={purpose} watched={(pdata as { watched?: boolean }).watched} />
-                {pickedPurposeDay ? <PurposeDetail d={pickedPurposeDay} purpose={purpose} today={pdata.today} /> : null}
                 <p className="text-center text-xs text-ink-tertiary">{t("calp.engineNote")}</p>
               </>
             ) : purpose ? (
               <MonthSkeleton />
             ) : (
             <>
-            <MonthGrid data={data} picked={picked} onPick={setPicked} />
+            <MonthGrid data={data} picked={picked} onPick={openDay} />
             <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs text-ink-secondary">
               {(["supportive", "mixed", "rest"] as const).map((k) => (
                 <span key={k} className="inline-flex items-center gap-1"><span className={cn("h-3.5 w-3.5 rounded border", TONE[k].dot)} />{t(`cal.tone.${k}`)}</span>
               ))}
             </div>
-            <details className="rounded-2xl border border-line bg-paper px-4 py-2 text-xs text-ink-secondary" data-testid="cal-legend">
+            <details className="rounded-[1.25rem] border border-line bg-paper shadow-card px-4 py-2 text-xs text-ink-secondary" data-testid="cal-legend">
               <summary className="cursor-pointer py-1 font-semibold text-ink-tertiary">{t("cal.legend.title")}</summary>
               <p className="mt-1 inline-flex items-center gap-1.5"><Dot tone="gold" />{t("cal.legend.icon")}</p>
               <p className="mt-1.5 inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-warning-ink/70" />{t("cal.legend.dot")}</p>
             </details>
-            {pickedDay ? <DayDetail d={pickedDay} label={pickedDay.date === data.today ? t("cal.today") : undefined} today={data.today} zone={data.zone} nowMs={nowMs} /> : null}
+            {pickedDay ? <DaySummary d={pickedDay} label={pickedDay.date === data.today ? t("cal.today") : undefined} onOpen={() => setSheetOpen(true)} /> : null}
             </>
             )}
           </div>
@@ -499,13 +546,29 @@ export default function CalendarPage() {
         <section className="rounded-3xl border border-gold-accent/30 bg-paper px-5 py-6 text-center" data-testid="cal-year-locked">
           <Lock className="mx-auto h-6 w-6 text-gold-text" aria-hidden />
           <p className="mt-2 text-sm text-ink-secondary">{t("cal.yearLocked")}</p>
-          <button type="button" onClick={() => openPaywall("calendar")} className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-gold-button text-sm font-semibold text-ink">{t("cal.locked.cta")}</button>
+          <button type="button" onClick={() => openPaywall("calendar")} className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-gold-button text-sm font-semibold text-white">{t("cal.locked.cta")}</button>
         </section>
       ) : (
         <YearList data={year} />
       )}
 
       {data?.approximate ? <p className="mt-3 text-center text-xs text-ink-tertiary">{t("cal.approx")}</p> : null}
+      {data && !data.locked ? (
+        <Sheet
+          open={sheetOpen && !!(purpose && pdata ? pickedPurposeDay : pickedDay)}
+          onClose={() => setSheetOpen(false)}
+          testId="day-sheet"
+          label={picked ? shortDate(picked, locale) : t("cal.title")}
+          layer={90}
+          size="auto"
+        >
+          {purpose && pdata ? (
+            pickedPurposeDay ? <PurposeDetail d={pickedPurposeDay} purpose={purpose} today={pdata.today} /> : null
+          ) : pickedDay ? (
+            <DayDetail d={pickedDay} label={pickedDay.date === data.today ? t("cal.today") : undefined} today={data.today} zone={data.zone} nowMs={nowMs} />
+          ) : null}
+        </Sheet>
+      ) : null}
       <Link href="/timing" className="mt-6 block text-center text-sm font-semibold text-gold-text underline-offset-4 hover:underline">{t("cal.findDate")} →</Link>
     </div>
   );

@@ -58,7 +58,7 @@ export function InstallChip({
           <span className="block text-sm font-semibold text-ink">{t(titleKey)}</span>
           <span className="block text-xs leading-snug text-ink-secondary">{t(bodyKey)}</span>
         </span>
-        <span className="rounded-full bg-gold-button px-3 py-1.5 text-xs font-semibold text-ink">{t("install.chip")}</span>
+        <span className="rounded-full bg-gold-button px-3 py-1.5 text-xs font-semibold text-white">{t("install.chip")}</span>
       </button>
     ) : variant === "row" ? (
       <button
@@ -66,7 +66,7 @@ export function InstallChip({
         onClick={() => setOpen(true)}
         data-testid="install-row"
         className={cn(
-          "flex min-h-12 w-full items-center gap-3 rounded-2xl border border-line bg-paper px-4 py-3 text-left text-sm font-medium text-ink",
+          "flex min-h-12 w-full items-center gap-3 rounded-[1.25rem] border border-line bg-paper shadow-card px-4 py-3 text-left text-sm font-medium text-ink",
           className,
         )}
       >
@@ -80,7 +80,7 @@ export function InstallChip({
         onClick={() => setOpen(true)}
         data-testid="install-chip"
         className={cn(
-          "inline-flex min-h-10 items-center gap-1.5 rounded-full bg-gold-button px-3 text-xs font-semibold text-ink shadow-sm",
+          "inline-flex min-h-10 items-center gap-1.5 rounded-full bg-gold-button px-3 text-xs font-semibold text-white shadow-sm",
           className,
         )}
       >

@@ -83,7 +83,7 @@ export function QuickMatch({ myName, onSave, renderExtra, hideSave = false }: { 
         {hideSave ? null : <button
           type="button"
           onClick={() => onSave(result)}
-          className="mt-5 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-gold-button px-6 text-sm font-semibold text-ink shadow-sm"
+          className="mt-5 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-gold-button px-6 text-sm font-semibold text-white shadow-sm"
           data-testid="quick-save"
         >
           {fill(t("bond.save.cta"), { name: result.partnerName })}
@@ -95,7 +95,7 @@ export function QuickMatch({ myName, onSave, renderExtra, hideSave = false }: { 
   }
 
   return (
-    <section className="space-y-4 rounded-3xl border border-line bg-paper px-5 py-5" data-testid="quick-match" lang={locale}>
+    <section className="space-y-4 rounded-[1.5rem] border border-line bg-paper shadow-card px-5 py-5" data-testid="quick-match" lang={locale}>
       <div>
         <h2 className="font-serif text-xl text-ink">{t("bond.quick.title")}</h2>
         <p className="mt-1 text-sm text-ink-secondary">{t("bond.quick.sub")}</p>
@@ -129,7 +129,7 @@ export function QuickMatch({ myName, onSave, renderExtra, hideSave = false }: { 
         type="button"
         disabled={busy}
         onClick={() => void run()}
-        className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-gold-button px-6 text-sm font-semibold text-ink shadow-sm disabled:opacity-60"
+        className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-gold-button px-6 text-sm font-semibold text-white shadow-sm disabled:opacity-60"
         data-testid="quick-cta"
       >
         {busy ? t("bond.quick.busy") : t("bond.quick.cta")}

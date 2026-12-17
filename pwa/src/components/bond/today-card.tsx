@@ -44,7 +44,7 @@ export function TodayCard({ status, partnerName }: { status: BondStatus; partner
           onClick={() => void mark()}
           className={cn(
             "min-h-10 shrink-0 rounded-full px-4 text-sm font-semibold transition-colors",
-            done ? "bg-success-wash text-success-ink" : "bg-gold-button text-ink",
+            done ? "bg-success-wash text-success-ink" : "bg-gold-button text-white",
           )}
           data-testid="bond-action-done"
         >

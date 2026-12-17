@@ -169,7 +169,7 @@ export function BirthEditSection({ onSaved }: { onSaved: () => void }) {
               type="button"
               disabled={busy || !dob}
               onClick={() => void save()}
-              className="inline-flex min-h-11 flex-1 items-center justify-center rounded-full bg-gold-button px-4 text-sm font-semibold text-ink disabled:opacity-60"
+              className="inline-flex min-h-11 flex-1 items-center justify-center rounded-full bg-gold-button px-4 text-sm font-semibold text-white disabled:opacity-60"
             >
               {busy ? t("birthEdit.saving") : t("birthEdit.save")}
             </button>

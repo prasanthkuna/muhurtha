@@ -33,7 +33,7 @@ export function DecodeV7({ v, chapterTitle, footer, sign }: { v: V7View; chapter
           <div className="relative flex items-start gap-4">
             <div className="min-w-0 flex-1 space-y-2">
               <p className="pr-8 text-xs font-semibold text-ink-tertiary">{c("eyebrow")}</p>
-              <h1 className="font-serif text-[28px] leading-tight text-ink">{d.title.text}</h1>
+              <h1 className="font-serif text-display leading-tight text-ink">{d.title.text}</h1>
             </div>
             {sign?.moonSignKey || sign?.moonSymbol ? (
               <div className="flex shrink-0 flex-col items-center gap-1" data-testid="v7-sign">
@@ -42,7 +42,7 @@ export function DecodeV7({ v, chapterTitle, footer, sign }: { v: V7View; chapter
               </div>
             ) : null}
           </div>
-          <p className="relative mt-2 text-[16px] leading-relaxed text-ink-secondary">{d.hook.text}</p>
+          <p className="relative mt-2 text-lead leading-relaxed text-ink-secondary">{d.hook.text}</p>
         </section>
         </ShareUnit>
 
@@ -55,8 +55,8 @@ export function DecodeV7({ v, chapterTitle, footer, sign }: { v: V7View; chapter
             return (
               <div key={k} className="border-l-2 border-gold-accent/50 pl-3" data-testid={`v7-side-${k}`}>
                 <p className={label}>{c(k)}</p>
-                <p className="mt-0.5 text-[16px] font-semibold leading-snug text-ink">{s.headline}</p>
-                <p className="mt-1 text-[15px] leading-relaxed text-ink-secondary">{s.text}</p>
+                <p className="mt-0.5 text-lead font-semibold leading-snug text-ink">{s.headline}</p>
+                <p className="mt-1 text-body leading-relaxed text-ink-secondary">{s.text}</p>
               </div>
             );
           })}
@@ -64,8 +64,8 @@ export function DecodeV7({ v, chapterTitle, footer, sign }: { v: V7View; chapter
 
         <section className={tile} data-testid="v7-misread">
           <p className={label}>{c("misread")}</p>
-          <p className="mt-2 text-[15px] leading-relaxed text-ink-secondary">{d.misread.seen_as}</p>
-          <p className="mt-1 text-[16px] font-medium leading-relaxed text-ink">{d.misread.really}</p>
+          <p className="mt-2 text-body leading-relaxed text-ink-secondary">{d.misread.seen_as}</p>
+          <p className="mt-1 text-lead font-medium leading-relaxed text-ink">{d.misread.really}</p>
         </section>
 
         <ShareUnit source="decode" title={c("gift")} line={d.gift.text} planet="Sun" sheet={{ type: "decode", build: buildFull }}>
@@ -74,11 +74,11 @@ export function DecodeV7({ v, chapterTitle, footer, sign }: { v: V7View; chapter
             <div className="flex items-center justify-between gap-2 pr-9">
               <p className={label}>{c("gift")}</p>
             </div>
-            <p className="mt-1 text-[15px] leading-relaxed text-ink-secondary">{d.gift.text}</p>
+            <p className="mt-1 text-body leading-relaxed text-ink-secondary">{d.gift.text}</p>
           </div>
           <div>
             <p className={label}>{c("trap")}</p>
-            <p className="mt-1 text-[15px] leading-relaxed text-ink-secondary">{d.trap.text}</p>
+            <p className="mt-1 text-body leading-relaxed text-ink-secondary">{d.trap.text}</p>
             <p className="mt-1 text-sm leading-relaxed text-ink"><span className="font-semibold text-gold-text">{c("fix")}: </span>{d.trap.fix}</p>
           </div>
         </section>
@@ -92,7 +92,7 @@ export function DecodeV7({ v, chapterTitle, footer, sign }: { v: V7View; chapter
         <Link href="/life#now" data-testid="v7-chapter" className={`${tile} flex items-center justify-between gap-3 transition-colors hover:border-gold-accent/40`}>
           <div className="min-w-0">
             <p className={label}>{c("chapter")}</p>
-            {chapterTitle ? <p className="mt-1 text-[15px] font-medium text-ink">{chapterTitle}</p> : null}
+            {chapterTitle ? <p className="mt-1 text-body font-medium text-ink">{chapterTitle}</p> : null}
             <p className="mt-1 text-sm font-medium text-gold-text">{c("openLife")}</p>
           </div>
           <ChevronRight className="h-5 w-5 shrink-0 text-gold-text" aria-hidden />
@@ -116,7 +116,7 @@ function Topics({ v }: { v: V7View }) {
           <summary className="cursor-pointer font-semibold text-ink">
             <span className="inline-flex items-center gap-2 align-middle"><IconMedallion kind="topic" id={t.topic_id} size="xs" />{t.name}</span>
           </summary>
-          <p className="mt-2 text-[15px] leading-relaxed text-ink-secondary">{t.text}</p>
+          <p className="mt-2 text-body leading-relaxed text-ink-secondary">{t.text}</p>
           {t.why?.length ? (
             <details className="mt-2 text-xs text-ink-secondary">
               <summary className="cursor-pointer font-semibold">{whyLabel}</summary>

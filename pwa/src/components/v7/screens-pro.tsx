@@ -37,7 +37,7 @@ export function DayFactors({ v, date }: { v: V7View; date: string }) {
       <summary className="cursor-pointer py-2 text-sm font-semibold text-gold-text">
         {l === "te" ? "నక్షత్రం, తారాబలం, చంద్రబలం" : l === "hi" ? "नक्षत्र और चंद्र बल" : "Star and Moon factors"}
       </summary>
-      <table className="mt-3 w-full text-[13px]"><tbody>
+      <table className="mt-3 w-full text-small"><tbody>
         <tr className="border-t border-line/60"><td className="py-1.5 text-ink-tertiary">{t.area}</td><td className="py-1.5 text-right font-semibold text-ink">{AREA[l][d.h - 1]}{d.on ? ` · ${t.on}` : ""}</td></tr>
         <tr className="border-t border-line/60"><td className="py-1.5 text-ink-tertiary">{t.star}</td><td className="py-1.5 text-right font-semibold text-ink"><span className="inline-flex items-center gap-1.5"><NakshatraMark size={14} className="text-gold-text" />{d.star_name}</span></td></tr>
         <tr className="border-t border-line/60"><td className="py-1.5 text-ink-tertiary">{t.tara}</td><td className="py-1.5 text-right"><span className={pill(d.tara_good)}><Dot tone={d.tara_good ? "good" : "weak"} />{taraName(d.tara, l)} · {d.tara_good ? t.good : t.weak}</span></td></tr>
@@ -60,7 +60,7 @@ export function CalendarPro({ v, month }: { v: V7View; month: string }) {
     <ShareUnit source="calendar" title={t.cal} line={m?.gist || t.cal}>
     <section className={v7Tile} data-testid="pro-calendar">
       <p className={label}>{t.cal}</p>
-      {m?.gist ? <p className="mt-2 text-[15px] leading-relaxed text-ink">{m.gist}</p> : null}
+      {m?.gist ? <p className="mt-2 text-body leading-relaxed text-ink">{m.gist}</p> : null}
       <p className="mt-3 text-xs font-semibold text-gold-text">{t.best} ({rows.length}) · {t.bestOn} ({rows.filter((d) => d.on).length})</p>
       <table className="mt-2 w-full text-xs">
         <thead><tr className="text-left text-ink-tertiary"><th className="py-1 font-semibold">{t.date}</th><th className="py-1 font-semibold">{t.star}</th><th className="py-1 font-semibold">{t.tara}</th><th className="py-1 font-semibold">{t.area}</th></tr></thead>

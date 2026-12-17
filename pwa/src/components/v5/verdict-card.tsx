@@ -49,7 +49,7 @@ export function VerdictCard({
       </div>
       <p className="mt-1 text-sm text-ink-secondary">{t(`verdict.${cal.tone}Sub`)}</p>
       {best ? (
-        <p className="mt-3 flex flex-wrap items-baseline gap-x-2 text-[15px]" data-testid="verdict-best">
+        <p className="mt-3 flex flex-wrap items-baseline gap-x-2 text-body" data-testid="verdict-best">
           <span className="text-xs font-semibold uppercase tracking-wide text-ink-tertiary">
             {cal.bestKind === "calm" ? t("verdict.calm") : t("verdict.best")}
           </span>
