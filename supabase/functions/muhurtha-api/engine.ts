@@ -5915,7 +5915,11 @@ async function _handleInternal(
     const bi = rawBi ? await ensureBirthPlacePrecision(supabase, rawBi) : null;
     if (!bi) throw new ActionError("birth_missing", "Add your birth details first", 400);
     const c = chartForBio(bi);
-    return buildForecast(c, Date.now());
+    return buildForecast(c, Date.now(), {
+      zone: profile.current_timezone ?? "Asia/Kolkata",
+      latitude: Number(profile.current_lat ?? bi.birth_lat ?? 17.385),
+      longitude: Number(profile.current_lng ?? bi.birth_lng ?? 78.4867),
+    });
   }
 
   if (action === "weekly_get" || action === "monthly_get") {

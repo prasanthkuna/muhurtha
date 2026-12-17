@@ -3,11 +3,13 @@
  * Dates, actions and precautions are computed here; the "why" line stays behind a tap.
  */
 import { DateTime } from "luxon";
-import { windows, type Grade } from "./classical.ts";
+import { scoreDay } from "./calendar.ts";
+import { windows } from "./classical.ts";
 import { starTraits } from "./koota.ts";
 import { nakMeaning } from "./meanings.ts";
+import { quickDayFacts } from "./panchanga.ts";
 import { type RemedyItem, selectRemedies } from "./remedy_engine.ts";
-import { NAK_EN, nth, SIGN_EN, type Chart, type P, stayAt } from "./vedic_core.ts";
+import { NAK_EN, nth, SIGN_EN, type Chart, type P, type Seg, stayAt } from "./vedic_core.ts";
 
 export type Loc = "en" | "te" | "hi";
 export type Tri = { en: string; te: string; hi: string };
@@ -62,7 +64,12 @@ export type Forecast = {
   months: MonthRow[];
   sadeSati: { on: boolean; nextFrom: string | null; nextTo: string | null; line: Tri };
   remedies: { day: string; text: string; kind: string }[];
+  /** Collect, repay, or hold. Times are the day's good window. */
+  moneyDays: MoneyDay[];
 };
+
+export type MoneyDay = { date: string; kind: "collect" | "repay" | "hold"; start?: string; end?: string };
+export type ForecastPlace = { zone: string; latitude: number; longitude: number };
 
 const iso = (ms: number) => DateTime.fromMillis(ms, { zone: "Asia/Kolkata" }).toISODate()!;
 const J_GOOD = [2, 5, 7, 9, 11], S_HARD = [12, 1, 2, 4, 8];
@@ -106,37 +113,93 @@ function bestOpen(c: Chart, now: number): { from: number; to: number } | null {
 
 const AREA_TITLE: Record<AreaId, Tri> = {
   money: t("Money", "డబ్బు", "पैसा"),
-  career: t("Career", "ఉద్యోగం", "करियर"),
+  career: t("Career", "ఉద్యోగం", "नौकरी"),
   relationship: t("Relationship", "బంధం", "रिश्ता"),
   children: t("Children", "పిల్లలు", "संतान"),
   health: t("Health", "ఆరోగ్యం", "सेहत"),
 };
 
+const Y = 365.25 * 86400000;
+
+function futureHard(c: Chart, now: number) {
+  return c.events.find((e) => (e.k === "ashtama" || e.k === "sade_sati") && e.e > now && e.s < now + 8 * Y) ?? null;
+}
+
+function earningStretch(c: Chart, now: number): Seg | null {
+  const yk = (Object.keys(c.planets) as P[]).find((p) => c.planets[p].funcRule === "yogakaraka");
+  let best: Seg | null = null;
+  for (const md of c.mds) for (const ad of md.ads) {
+    if (ad.s < now || ad.s > now + 12 * Y || ad.e - ad.s < 300 * 86400000) continue;
+    const rules = c.planets[ad.lord].rules;
+    if (ad.lord === yk || rules.some((h) => h === 2 || h === 10 || h === 11)) {
+      if (!best || ad.e - ad.s > best.e - best.s) best = ad;
+    }
+  }
+  return best;
+}
+
 function areaLines(c: Chart, id: AreaId, now: number, best: { from: number; to: number } | null): { headline: Tri; lines: Line[]; doNow: Tri; avoid: Tri; remedy: Tri } {
   const nowScore = areaScore(c, id, now);
-  const later = best ? areaScore(c, id, best.from + 86400000) : nowScore;
   const { ad } = period(c, now);
+  const pd = ad.pds.find((p) => p.s <= now && now < p.e) ?? null;
   const who = PLANET[ad.lord];
+  const hard = futureHard(c, now);
+  const earn = id === "money" ? earningStretch(c, now) : null;
   const head = nowScore >= 1.2
-    ? t(`${who.en} is helping this area right now.`, `ఇప్పుడు ${who.te} ఈ విషయానికి తోడుగా ఉన్నాడు.`, `अभी ${who.hi} इस विषय में साथ दे रहे हैं।`)
+    ? t(`${who.en} supports this right now.`, `ఇప్పుడు ${who.te} దీనికి తోడుగా ఉన్నాడు.`, `अभी ${who.hi} इसमें साथ दे रहे हैं।`)
     : nowScore < 0
-    ? t(`Go slow here until the next good window.`, `తర్వాతి మంచి సమయం వరకు ఇక్కడ నెమ్మదిగా వెళ్లండి.`, `अगली अच्छी अवधि तक यहाँ धीरे चलें।`)
-    : t(`Steady, not a peak. Finish what is already open.`, `నిలకడగా ఉంది, శిఖరం కాదు. తెరిచిన పని ముగించండి.`, `स्थिर है, शिखर नहीं। जो खुला है उसे पूरा करें।`);
-  const lines: Line[] = [{ strength: nowScore >= 1.2 ? "strong" : nowScore < 0 ? "watch" : "likely", text: head, why: `${id} score ${nowScore} under ${ad.lord}` }];
-  if (best && later >= nowScore) {
+    ? t("Go slow here until the next good window.", "తర్వాతి మంచి సమయం వరకు ఇక్కడ నెమ్మదిగా వెళ్లండి.", "अगली अच्छी अवधि तक यहाँ धीरे चलें।")
+    : t("Steady, not a peak. Finish what is already open.", "నిలకడగా ఉంది, శిఖరం కాదు. తెరిచిన పని ముగించండి.", "स्थिर है, शिखर नहीं। जो खुला है उसे पूरा करें।");
+  const lines: Line[] = [{ strength: nowScore >= 1.2 ? "strong" : nowScore < 0 ? "watch" : "likely", text: head, why: `${PLANET[ad.lord].en} is handling the day to day` }];
+  const span = (from: number, to: number) => ({ from: iso(from), to: iso(to) });
+  if (best) {
+    const copy: Record<AreaId, Tri> = {
+      money: t("A pending payment, hike or gain comes through. Ask for it in this window.", "రావలసిన చెల్లింపు, జీతం పెంపు లేదా లాభం ఈ సమయంలో వస్తుంది. ఈ లోపు అడగండి.", "बकाया भुगतान, बढ़ोतरी या लाभ इस अवधि में आता है। इसी में माँगें।"),
+      career: t("Best window to interview, switch, or ask for a review.", "ఉద్యోగం మార్చడానికి, సమీక్ష అడగడానికి ఇదే మంచి సమయం.", "साक्षात्कार, बदलाव, या समीक्षा माँगने का यही अच्छा समय है।"),
+      relationship: t("Best time for marriage, an engagement, or renewing a bond.", "పెళ్లి, నిశ్చయం, లేదా బంధం తిరిగి బలపరచడానికి ఇదే సమయం.", "विवाह, सगाई, या रिश्ता मज़बूत करने का यही समय है।"),
+      children: t("A supportive window if you want to begin the effort for a child.", "పిల్లల కోసం ప్రయత్నం మొదలుపెట్టాలనుకుంటే ఇది అనుకూల సమయం.", "संतान के लिए कोशिश शुरू करनी हो तो यह सहायक अवधि है।"),
+      health: t("Use this window for a check-up and for building the daily walk.", "పరీక్షకు, రోజువారీ నడకను నిలబెట్టుకోవడానికి ఈ సమయం వాడుకోండి.", "जाँच और रोज़ की चाल के लिए यह अवधि इस्तेमाल करें।"),
+    };
+    lines.push({ strength: "strong", text: copy[id], ...span(best.from, best.to), why: "Guru supports, and Shani is not sitting hard from your Moon" });
+  }
+  if (earn) {
     lines.push({
-      strength: "strong", text: t(
-        "Your strongest stretch for this starts in the window below.",
-        "దీనికి మీ బలమైన కాలం కింద చూపిన సమయంలో మొదలవుతుంది.",
-        "इसके लिए आपकी मज़बूत अवधि नीचे दी गई खिड़की में शुरू होती है।",
-      ), from: iso(best.from), to: iso(best.to), why: `Guru and Shani both favourable ${iso(best.from)}`,
+      strength: "strong", ...span(earn.s, earn.e),
+      why: `${PLANET[earn.lord].en} takes the day to day`,
+      text: t("Your strongest earning years: income from your work and the people around you peaks.", "మీ బలమైన సంపాదన ఏళ్లు: పని నుంచి, చుట్టూ ఉన్నవారి నుంచి ఆదాయం ఎక్కువవుతుంది.", "आपके सबसे मज़बूत कमाई के साल: काम और आस-पास के लोगों से आय चरम पर होती है।"),
     });
+  }
+  if ((id === "money" || id === "health") && hard && hard.s > now) {
+    lines.push({
+      strength: "watch", ...span(hard.s, hard.e),
+      why: "Shani moves into a hard place from your Moon",
+      text: id === "money"
+        ? t("Don't stand guarantee for anyone's loan, and don't take a new big debt.", "ఎవరి అప్పుకీ పూచీ వద్దు, కొత్త పెద్ద అప్పు వద్దు.", "किसी के कर्ज़ की ज़मानत नहीं, नया बड़ा कर्ज़ नहीं।")
+        : t("Get a full check-up before this stretch. Slow issues surface then.", "ఈ కాలం ముందు పూర్తి పరీక్ష చేయించుకోండి. నెమ్మదిగా పెరిగే ఇబ్బందులు అప్పుడు కనిపిస్తాయి.", "इस अवधि से पहले पूरी जाँच करा लें। धीमी समस्याएँ तब दिखती हैं।"),
+    });
+  }
+  if (id === "money") {
+    lines.push({ strength: "watch", why: "Spending runs ahead of what is written down", text: t("Money leaks through things you don't track. Write down every spend you would notice tomorrow.", "లెక్క లేని ఖర్చుల్లో డబ్బు పోతుంది. రేపు గుర్తుండే ప్రతి ఖర్చు రాయండి.", "बिना हिसाब के खर्च में पैसा बहता है। कल याद रहे हर खर्च लिखें।") });
+    lines.push({ strength: "avoid", why: "Shortcuts fight this chart", text: t("Quick-profit schemes and same-day trading. This chart rewards slow money.", "త్వరగా లాభం చూపే పథకాలు, రోజులోనే కొనడం-అమ్మడం. ఈ జాతకం నెమ్మది డబ్బుకు ఫలిస్తుంది.", "जल्दी मुनाफ़े की योजनाएँ और उसी दिन की खरीद-बिक्री। यह कुंडली धीमे पैसे को फलती है।") });
+  }
+  if (id === "career" && ad.lord === "Saturn") {
+    lines.push({ strength: "strong", to: iso(ad.e), why: `${who.en} is in charge until then`, text: t("Work is heavy and credit is slow. Don't quit in anger before the good window.", "పని భారంగా ఉంటుంది, గుర్తింపు ఆలస్యం. మంచి సమయం ముందు కోపంతో వదలకండి.", "काम भारी है, श्रेय धीमा है। अच्छी अवधि से पहले गुस्से में न छोड़ें।") });
+  }
+  if (id === "relationship" && pd?.lord === "Mars") {
+    lines.push({ strength: "watch", to: iso(pd.e), why: `${PLANET.Mars.en} colours these weeks`, text: t("Tempers run hot. Wait an hour before you answer in an argument.", "కోపం త్వరగా వస్తుంది. గొడవలో జవాబు ఇవ్వాలంటే ఒక గంట ఆగండి.", "गुस्सा जल्दी आता है। झगड़े में जवाब से पहले एक घंटा रुकें।") });
+  }
+  if (id === "relationship") {
+    const seventh = c.sav[(c.lagna + 6) % 12] ?? 0;
+    if (seventh >= 32) lines.push({ strength: "strong", why: "Partnership carries the highest strength in the chart", text: t("Your partner brings luck and good counsel into your life.", "మీ జీవితంలో అదృష్టం, మంచి ఆలోచన భాగస్వామి ద్వారా వస్తాయి.", "साथी आपके जीवन में भाग्य और अच्छी सलाह लाते हैं।") });
+  }
+  if (id === "health" && pd?.lord === "Mars") {
+    lines.push({ strength: "watch", to: iso(pd.e), why: `${PLANET.Mars.en} colours these weeks`, text: t("Mind cuts, burns and the road. Drive carefully.", "కోతలు, కాలిన గాయాలు, రోడ్డు జాగ్రత్త. నెమ్మదిగా నడపండి.", "कटने, जलने और सड़क से बचें। धीरे चलाएँ।") });
   }
   const DO: Record<AreaId, Tri> = {
     money: t("Ask, invoice or collect on a Thursday or Friday this week.", "ఈ వారం గురువారం లేదా శుక్రవారం అడగండి, బిల్లు పంపండి, వసూలు చేయండి.", "इस हफ़्ते गुरुवार या शुक्रवार को माँगें, बिल भेजें या वसूली करें।"),
-    career: t("Update your work and let results speak. Ask for a review inside the good window.", "పని చూపించండి. మంచి సమయంలోనే సమీక్ష అడగండి.", "काम दिखाएँ। समीक्षा अच्छी अवधि में ही माँगें।"),
-    relationship: t("Say the warm thing out loud. Plan a commitment inside the good window.", "మంచి మాట బయటకు చెప్పండి. నిశ్చయం మంచి సమయంలో పెట్టుకోండి.", "अच्छी बात ज़ुबान पर लाएँ। निश्चय अच्छी अवधि में करें।"),
-    children: t("If you are planning, the good window is the time to begin the effort.", "ప్లాన్ చేస్తుంటే, ప్రయత్నం మంచి సమయంలో మొదలుపెట్టండి.", "योजना हो तो कोशिश अच्छी अवधि में शुरू करें।"),
+    career: t("Update your work and let the results speak. Ask for a review inside the good window.", "పని చూపించండి. మంచి సమయంలోనే సమీక్ష అడగండి.", "काम दिखाएँ। समीक्षा अच्छी अवधि में ही माँगें।"),
+    relationship: t("Say the warm thing out loud. Keep a commitment inside the good window.", "మంచి మాట బయటకు చెప్పండి. నిశ్చయం మంచి సమయంలో పెట్టుకోండి.", "अच्छी बात ज़ुबान पर लाएँ। निश्चय अच्छी अवधि में करें।"),
+    children: t("If you want this, begin the effort inside the good window.", "కావాలంటే ప్రయత్నం మంచి సమయంలో మొదలుపెట్టండి.", "चाहिए तो कोशिश अच्छी अवधि में शुरू करें।"),
     health: t("Walk daily. Book a full check before any heavy stretch.", "రోజూ నడవండి. భారం పెరిగే ముందు పూర్తి పరీక్ష చేయించుకోండి.", "रोज़ चलें। भारी अवधि से पहले पूरी जाँच करा लें।"),
   };
   const AVOID: Record<AreaId, Tri> = {
@@ -158,23 +221,57 @@ function areaLines(c: Chart, id: AreaId, now: number, best: { from: number; to: 
 
 function pastLines(c: Chart, now: number): Line[] {
   const out: Line[] = [];
+  const cutoff = now - 25 * Y;
   for (const e of c.events) {
-    if (e.e > now || e.s < c.birth || e.e < now - 25 * 365.25 * 86400000) continue;
-    if (e.k === "sade_sati") out.push({ strength: "strong", from: iso(e.s), to: iso(e.e), why: "sade_sati", text: t("Those years asked twice the effort for the same result, and they built your stamina.", "ఆ ఏళ్లు ఒకే ఫలితానికి రెట్టింపు కష్టం అడిగాయి, మీ ఓపికను నిలబెట్టాయి.", "उन सालों ने एक ही नतीजे के लिए दोगुनी मेहनत माँगी, और आपकी सहनशक्ति बनाई।") });
-    if (e.k === "s_return") out.push({ strength: "likely", from: iso(e.s), to: iso(e.e), why: "saturn_return", text: t("Responsibility jumped: work, a home, or family duties landed on you.", "బాధ్యత పెరిగింది: పని, ఇల్లు, లేదా ఇంటి పనులు మీ మీద పడ్డాయి.", "ज़िम्मेदारी बढ़ी: काम, घर, या घर के फ़र्ज़ आप पर आए।") });
-    if (e.k === "ardhashtama") out.push({ strength: "likely", from: iso(e.s), to: iso(e.e), why: "ardhashtama", text: t("Home or your mother needed extra care, and peace at home was harder.", "ఇల్లు లేదా అమ్మకు ఎక్కువ శ్రద్ధ కావలసి వచ్చింది, ఇంట్లో ప్రశాంతత కష్టమైంది.", "घर या माँ को ज़्यादा ध्यान चाहिए था, और घर में शांति कठिन रही।") });
+    if (e.e > now || e.s < c.birth || e.e < cutoff) continue;
+    if (e.k === "sade_sati") out.push({ strength: "strong", from: iso(e.s), to: iso(e.e), why: "Shani crossed the signs around your Moon", text: t("Studies and early work took twice the effort for the same result. Those years built your work ethic.", "చదువు, తొలి పని ఒకే ఫలితానికి రెట్టింపు కష్టం అడిగాయి. ఆ ఏళ్లు మీ పని తత్వాన్ని నిలబెట్టాయి.", "पढ़ाई और शुरुआती काम ने एक ही नतीजे के लिए दोगुनी मेहनत माँगी। उन सालों ने आपकी काम की आदत बनाई।") });
+    if (e.k === "s_return") out.push({ strength: "strong", from: iso(e.s), to: iso(e.e), why: "Shani returned to the sign it held at your birth", text: t("Responsibility jumped: work, a home, or family duties landed on you.", "బాధ్యత పెరిగింది: పని, ఇల్లు, లేదా ఇంటి పనులు మీ మీద పడ్డాయి.", "ज़िम्मेदारी बढ़ी: काम, घर, या घर के फ़र्ज़ आप पर आए।") });
+    if (e.k === "ardhashtama") out.push({ strength: "likely", from: iso(e.s), to: iso(e.e), why: "Shani sat over home and your mother", text: t("Home or your mother needed extra care, and peace at home was harder.", "ఇల్లు లేదా అమ్మకు ఎక్కువ శ్రద్ధ కావలసి వచ్చింది, ఇంట్లో ప్రశాంతత కష్టమైంది.", "घर या माँ को ज़्यादा ध्यान चाहिए था, और घर में शांति कठिन रही।") });
+  }
+  let luck: Seg | null = null;
+  for (const md of c.mds) for (const ad of md.ads) {
+    if (ad.e > now || ad.s < cutoff || ad.e - ad.s < 200 * 86400000) continue;
+    if ((ad.lord === "Venus" || ad.lord === "Jupiter") && (!luck || ad.e > luck.e)) luck = ad;
+  }
+  if (luck) {
+    const p = PLANET[luck.lord];
+    out.push({ strength: "strong", from: iso(luck.s), to: iso(luck.e), why: `${p.en} handled the day to day`, text: t(`A big step in work or a relationship. ${p.en} was in charge.`, `పనిలో లేదా బంధంలో ఒక పెద్ద అడుగు. ఆ రోజులు ${p.te} చూశాడు.`, `काम या रिश्ते में एक बड़ा कदम। वे दिन ${p.hi} संभाल रहे थे।`) });
   }
   const md = c.mds.find((m) => m.s <= now && now < m.e);
   const prev = c.mds.filter((m) => m.e <= now).slice(-1)[0];
-  if (prev && md && now - prev.e < 8 * 365.25 * 86400000) {
-    out.push({ strength: "likely", from: iso(prev.e), to: iso(prev.e), why: `${prev.lord}_to_${md.lord}`, text: t("Life turned steadier and more meaningful around then.", "ఆ సమయంలో జీవితం నిలకడగా, అర్థవంతంగా మారింది.", "उस समय ज़िंदगी स्थिर और सार्थक हुई।") });
+  if (prev && md && now - prev.e < 8 * Y) {
+    out.push({ strength: "likely", from: iso(prev.e), to: iso(prev.e), why: `${PLANET[prev.lord].en} handed the years to ${PLANET[md.lord].en}`, text: t("Life turned steadier and more meaningful around then.", "ఆ సమయంలో జీవితం నిలకడగా, అర్థవంతంగా మారింది.", "उस समय ज़िंदगी स्थिर और सार्थक हुई।") });
   }
-  return out.slice(-5);
+  return out.sort((a, b) => (a.from ?? "").localeCompare(b.from ?? "")).slice(-5);
 }
 
-export function buildForecast(c: Chart, now: number): Forecast {
+function moneyDays(c: Chart, now: number, place: ForecastPlace): MoneyDay[] {
+  const natalNakshatra = NAK_EN[c.moonNak] ?? "Ashwini";
+  const natalRashi = SIGN_EN[c.moonSign] ?? "Mesha";
+  const start = DateTime.fromMillis(now, { zone: place.zone }).startOf("day");
+  const out: MoneyDay[] = [];
+  for (let i = 0; i < 21; i++) {
+    const date = start.plus({ days: i }).toISODate()!;
+    const q = quickDayFacts({ date, zone: place.zone, latitude: place.latitude, longitude: place.longitude, natalNakshatra, natalRashi });
+    if (!q) continue;
+    if (q.chandraGrade === "hard") {
+      if (!out.some((d) => d.kind === "hold")) out.push({ date, kind: "hold" });
+      continue;
+    }
+    if (q.weekday === 2 && !out.some((d) => d.kind === "repay")) {
+      const w = q.good[0];
+      out.push({ date, kind: "repay", start: w?.start, end: w?.end });
+    }
+    const scored = scoreDay(q);
+    if (scored.scores.money >= 1.5 && q.good[0] && out.filter((d) => d.kind === "collect").length < 3) {
+      out.push({ date, kind: "collect", start: q.good[0].start, end: q.good[0].end });
+    }
+  }
+  return out.slice(0, 6);
+}
+
+export function buildForecast(c: Chart, now: number, place?: ForecastPlace): Forecast {
   const { md, ad, next } = period(c, now);
-  const moon = c.planets.Moon;
   const traits = starTraits(c.moonNak);
   const best = bestOpen(c, now);
   const ss = c.events.filter((e) => e.k === "sade_sati");
@@ -186,8 +283,7 @@ export function buildForecast(c: Chart, now: number): Forecast {
   const lagna = c.exact ? (L: Loc) => SIGN[L][c.lagna]! : null;
   const who = PLANET[md.lord], sub = PLANET[ad.lord];
   const remedies = (["en", "te", "hi"] as Loc[]).flatMap((L) => selectRemedies(c, now, L).phase.map((r: RemedyItem) => ({ day: r.day, text: r.text, kind: L })));
-  const gradeNow = (id: AreaId): Grade => cellOf(areaScore(c, id, now)) === "careful" ? "heavy" : "steady";
-  void gradeNow;
+  const nextYear = nxt ? iso(nxt.s).slice(0, 4) : "";
   return {
     version: "forecast1",
     identity: {
@@ -240,9 +336,14 @@ export function buildForecast(c: Chart, now: number): Forecast {
       nextTo: nxt ? iso(nxt.e) : null,
       line: on
         ? t("Shani's long test is running. Steady effort pays; shortcuts do not.", "శని యొక్క పెద్ద పరీక్ష నడుస్తోంది. నిలకడ కష్టం ఫలిస్తుంది, అడ్డదారులు కావు.", "शनि की लंबी परीक्षा चल रही है। स्थिर मेहनत फलती है, शॉर्टकट नहीं।")
-        : t("Shani's long test is not running.", "శని యొక్క పెద్ద పరీక్ష ఇప్పుడు లేదు.", "शनि की लंबी परीक्षा अभी नहीं चल रही।"),
+        : t(
+          nextYear ? `Shani's long test is not running. Your next one starts in ${nextYear}.` : "Shani's long test is not running.",
+          nextYear ? `శని యొక్క పెద్ద పరీక్ష ఇప్పుడు లేదు. తర్వాతిది ${nextYear}లో మొదలవుతుంది.` : "శని యొక్క పెద్ద పరీక్ష ఇప్పుడు లేదు.",
+          nextYear ? `शनि की लंबी परीक्षा अभी नहीं चल रही। अगली ${nextYear} में शुरू होती है।` : "शनि की लंबी परीक्षा अभी नहीं चल रही।",
+        ),
     },
     remedies: remedies.filter((r) => r.kind === "en").map(({ day, text }) => ({ day, text, kind: "phase" })),
+    moneyDays: place ? moneyDays(c, now, place) : [],
   };
 }
 

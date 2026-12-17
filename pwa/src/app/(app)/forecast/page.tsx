@@ -7,7 +7,7 @@ import { useForecast } from "@/components/forecast/use-forecast";
 import { useAppData } from "@/context/app-data-context";
 import { useLocale } from "@/context/locale-context";
 import { usePaywall } from "@/context/paywall-context";
-import { formatMonthYear } from "@/lib/format-date";
+import { formatDisplayDate, formatMonthYear } from "@/lib/format-date";
 import type { AppLocale } from "@/lib/locale";
 import type { AreaId } from "@/lib/forecast-types";
 
@@ -42,6 +42,25 @@ export default function ForecastPage() {
         <section key={area.id} className="rounded-2xl border border-line bg-paper p-4">
           <h2 className="font-serif text-lg text-ink"><L tri={area.title} /></h2>
           <p className="mt-1 text-[15px] leading-snug text-ink"><L tri={area.headline} /></p>
+          {area.id === "money" ? (
+            <div className="mt-3">
+              <p className="text-xs uppercase tracking-wide text-gold-text">{t("fc.moneyDays")}</p>
+              {isPro ? (
+                <ul className="mt-2 space-y-1 text-sm">
+                  {(forecast.moneyDays ?? []).map((d) => (
+                    <li key={`${d.kind}-${d.date}`}>
+                      {formatDisplayDate(d.date, locale as AppLocale, { weekday: false })} · {t(`fc.${d.kind}`)}
+                      {d.start && d.end ? ` ${d.start}–${d.end}` : ""}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <button type="button" className="mt-2 min-h-11 text-sm font-semibold text-gold-text" onClick={() => openPaywall("calendar")}>{t("fc.unlock")}</button>
+              )}
+            </div>
+          ) : null}
+          {area.id === "health" ? <p className="mt-2 text-xs text-ink-tertiary">{t("fc.healthNote")}</p> : null}
+          {!isPro && area.id === "money" ? <p className="mt-3 text-sm"><span className="text-ink-tertiary">{t("fc.remedy")}. </span><L tri={area.remedy} /></p> : null}
           {isPro ? (
             <div className="mt-3 space-y-2 text-sm">
               {area.lines.slice(1).map((line) => <Statement key={line.why} line={line} />)}

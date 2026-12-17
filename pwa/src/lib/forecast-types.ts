@@ -27,6 +27,7 @@ export type Forecast = {
   months: { from: string; to: string; cells: Record<AreaId, Cell> }[];
   sadeSati: { on: boolean; nextFrom: string | null; nextTo: string | null; line: Tri };
   remedies: { day: string; text: string; kind: string }[];
+  moneyDays?: { date: string; kind: "collect" | "repay" | "hold"; start?: string; end?: string }[];
 };
 
 export function parseForecast(raw: unknown): Forecast | null {

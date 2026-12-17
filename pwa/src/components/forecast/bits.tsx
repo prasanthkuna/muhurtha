@@ -32,7 +32,7 @@ export function Statement({ line, locked }: { line: FcLine; locked?: boolean }) 
   return (
     <div className="border-t border-line py-3 first:border-t-0 first:pt-0">
       <p className={`text-[11px] font-semibold uppercase tracking-wide ${TONE[line.strength]}`}>
-        {t(`fc.${line.strength === "strong" ? "strong" : line.strength === "likely" ? "good" : line.strength === "avoid" ? "careful" : "mixed"}`)}
+        {t(`fc.${line.strength}`)}
       </p>
       <p className="mt-1 text-[15px] leading-snug text-ink"><L tri={line.text} /></p>
       {locked ? null : <p className="mt-1 text-xs"><When from={line.from} to={line.to} /></p>}

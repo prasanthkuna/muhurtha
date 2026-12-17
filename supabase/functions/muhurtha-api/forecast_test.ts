@@ -52,7 +52,7 @@ Deno.test("festivals: Vaikuntha Ekadashi and star days", () => {
 Deno.test("forecast for the owner chart is plain and dated", () => {
   const c = owner();
   const now = Date.parse("2026-12-17T06:00:00Z");
-  const f = buildForecast(c, now);
+  const f = buildForecast(c, now, DAY);
   assertEquals(f.identity.star.en, "Hasta");
   assertEquals(f.identity.pada, 2);
   assertEquals(f.identity.syllable, "Sha");
@@ -60,7 +60,13 @@ Deno.test("forecast for the owner chart is plain and dated", () => {
   assert(f.bestWindow && f.bestWindow.from >= "2027-01-01" && f.bestWindow.from <= "2027-02-15", JSON.stringify(f.bestWindow));
   assertEquals(f.areas.length, 5);
   assertEquals(f.months.length, 12);
-  assert(!/dasha|house|yoga|dosha|lagna/i.test(f.running.line.en));
+  assert(f.past.length >= 4, String(f.past.length));
+  assert(f.past.some((l) => l.from?.startsWith("2006")), JSON.stringify(f.past.map((l) => l.from)));
+  assert(f.sadeSati.line.en.includes("2036"));
+  assert(f.areas[0]!.lines.some((l) => l.from === f.bestWindow!.from));
+  assert(f.moneyDays.some((d) => d.kind === "collect"));
+  const spoken = [f.running.line.en, ...f.areas.flatMap((a) => [a.headline.en, ...a.lines.map((l) => l.text.en)])].join(" ");
+  assert(!/dasha|house|yoga|dosha|lagna|may |might /i.test(spoken), spoken);
   const plan = selectRemedies(c, now, "en");
   assert(plan.lifelong.every((r) => r.planet !== "Mercury" || r.kind !== "pacify"));
 });

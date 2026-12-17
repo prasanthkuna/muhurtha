@@ -5,7 +5,9 @@ import Link from "next/link";
 import { LoadingState } from "@/components/editorial/loading-state";
 import { Statement } from "@/components/forecast/bits";
 import { useForecast } from "@/components/forecast/use-forecast";
+import { useAppData } from "@/context/app-data-context";
 import { useLocale } from "@/context/locale-context";
+import { usePaywall } from "@/context/paywall-context";
 
 const KEY = "muh_past_marks_v1";
 type Mark = "yes" | "partly" | "no";
@@ -21,6 +23,8 @@ function readMarks(): Record<string, Mark> {
 
 export default function PastPage() {
   const { t } = useLocale();
+  const { isPro } = useAppData();
+  const { openPaywall } = usePaywall();
   const { forecast, error, loading } = useForecast();
   const [marks, setMarks] = useState<Record<string, Mark>>({});
   useEffect(() => setMarks(readMarks()), []);
@@ -41,9 +45,21 @@ export default function PastPage() {
       <h1 className="font-serif text-2xl text-ink">{t("fc.pastTitle")}</h1>
       <p className="text-sm leading-relaxed text-ink-secondary">{t("fc.pastLead")}</p>
       {answered.length > 0 ? (
-        <p className="text-sm font-medium text-gold-text" data-testid="past-score">
-          {matched} / {lines.length} {t("fc.score")}
-        </p>
+        <div className="rounded-2xl border border-gold-accent/40 bg-gold-wash/40 p-4" data-testid="past-score">
+          <p className="text-sm font-medium text-gold-text">{matched} / {lines.length} {t("fc.score")}</p>
+          {answered.length === lines.length ? (
+            <>
+              <p className="mt-1 text-sm text-ink">{matched * 2 >= lines.length ? t("fc.birthOk") : t("fc.birthCheck")}</p>
+              {isPro ? (
+                <Link href="/forecast" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-gold-text">{t("fc.proofSee")}</Link>
+              ) : (
+                <button type="button" className="mt-3 min-h-11 rounded-full bg-ink px-4 text-sm font-semibold text-paper" onClick={() => openPaywall("general")}>
+                  {t("fc.proofSee")}
+                </button>
+              )}
+            </>
+          ) : null}
+        </div>
       ) : null}
       {lines.map((line) => (
         <section key={line.why + (line.from ?? "")} className="rounded-2xl border border-line bg-paper px-4 py-3">
