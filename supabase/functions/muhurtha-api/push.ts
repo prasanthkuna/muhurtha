@@ -9,6 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { DateTime } from "luxon";
 import * as webpush from "jsr:@negrel/webpush@0.3";
 import { divideDaylight, goodAndCautionWindows, sunriseSunset } from "./solar.ts";
+import { dayWindows } from "./panchanga.ts";
 
 export type PushLocale = "en" | "te" | "hi";
 export type PushKind =
@@ -456,7 +457,7 @@ export function eventsForDay(
   const sun = sunriseSunset(noon, lat, lng);
   if (!Number.isFinite(sun.sunrise.getTime()) || !Number.isFinite(sun.sunset.getTime())) return [];
   const weekday = DateTime.fromISO(dateStr, { zone: tz }).weekday % 7;
-  const { good, caution } = goodAndCautionWindows(divideDaylight(sun, weekday), tz);
+  const { good, caution } = dayWindows(sun, weekday, tz);
   const rahu = caution.find((w) => w.label === "Rahu Kalam");
   const at = (hhmm: string) => DateTime.fromISO(`${dateStr}T${hhmm}`, { zone: tz }).toMillis();
   const out: DueEvent[] = [];
@@ -548,7 +549,7 @@ function firstGoodWindowText(dateStr: string, tz: string, lat: number, lng: numb
   const day = DateTime.fromISO(dateStr, { zone: tz });
   const sun = sunriseSunset(day.set({ hour: 12 }).toJSDate(), lat, lng);
   if (!Number.isFinite(sun.sunrise.getTime())) return "";
-  const { good } = goodAndCautionWindows(divideDaylight(sun, day.weekday % 7), tz);
+  const { good } = dayWindows(sun, day.weekday % 7, tz);
   return good[0] ? fmtRange(good[0].start, good[0].end) : "";
 }
 

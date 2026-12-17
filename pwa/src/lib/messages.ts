@@ -9,6 +9,8 @@ import { WELCOME } from "./messages-welcome";
 import { LIVE } from "./messages-live";
 import { V5 } from "./messages-v5";
 import { F6 } from "./messages-f6";
+import { FORECAST } from "./messages-forecast";
+import { ASK2 } from "./messages-ask2";
 
 type MessageTree = { [key: string]: string | MessageTree };
 
@@ -936,6 +938,8 @@ function lookup(tree: MessageTree, path: string): string | undefined {
 
 export function t(locale: AppLocale, key: string): string {
   return (
+    FORECAST[locale]?.[key] ??
+    ASK2[locale]?.[key] ??
     F6[locale]?.[key] ??
     V5[locale]?.[key] ??
     LIVE[locale]?.[key] ??
@@ -957,6 +961,8 @@ export function t(locale: AppLocale, key: string): string {
     LIVE.en[key] ??
     V5.en[key] ??
     F6.en[key] ??
+    FORECAST.en[key] ??
+    ASK2.en[key] ??
     key
   );
 }

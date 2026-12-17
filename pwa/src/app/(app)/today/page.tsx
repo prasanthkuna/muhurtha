@@ -32,6 +32,7 @@ import { shortDate } from "@/lib/bond";
 import { VerdictCard } from "@/components/v5/verdict-card";
 import { readingForDate, v7User } from "@/lib/v7";
 import { TodayV7 } from "@/components/v7/today-v7";
+import { DaySheet } from "@/components/today/day-sheet";
 
 /** How far the day browser goes from today (days). */
 const MIN_OFFSET = -30;
@@ -303,6 +304,8 @@ export default function TodayPage() {
         onNext={() => go(offset + 1)}
         onToday={() => go(0)}
       />
+
+      <DaySheet panchang={day?.panchang} best={day?.calendar?.best ?? day?.goodWindows[0] ?? null} />
 
       {v7On && v7 ? (
         <TodayV7

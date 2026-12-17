@@ -5,6 +5,10 @@ import { APP_MODE_COOKIE, CANONICAL_ORIGIN, isLegacyHost } from "@/lib/site";
 const APP_PREFIXES = [
   "/you",
   "/decode",
+  "/me",
+  "/past",
+  "/forecast",
+  "/glossary",
   "/today",
   "/life",
   "/timing",
