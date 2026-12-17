@@ -107,10 +107,82 @@ function safeSliceScore(slice: DaySlice, slices: DaySlice[]): number {
   return score;
 }
 
-/** Surface only the cleanest useful windows instead of every non-Rahu daylight slice. */
+export type Span = { start: Date; end: Date };
+
+/** n-th (1-based) of the 15 daytime muhurtas. */
+export function dayMuhurta(range: SunRange, n: number): Span {
+  const step = (range.sunset.getTime() - range.sunrise.getTime()) / 15;
+  return {
+    start: new Date(range.sunrise.getTime() + (n - 1) * step),
+    end: new Date(range.sunrise.getTime() + n * step),
+  };
+}
+
+/** Abhijit = 8th daytime muhurta (traditionally weak on Wednesdays). */
+export function abhijitSpan(range: SunRange): Span {
+  return dayMuhurta(range, 8);
+}
+
+/** Daytime Durmuhurta muhurta indices (1-based of 15) by weekday (JS: 0 Sun .. 6 Sat). */
+const DURMUHURTA: Record<number, number[]> = {
+  0: [14], 1: [9, 12], 2: [4], 3: [8], 4: [6, 12], 5: [4, 9], 6: [1, 2],
+};
+export function durmuhurtaSpans(range: SunRange, weekday: number): Span[] {
+  const idx = DURMUHURTA[weekday] ?? [];
+  const out: Span[] = [];
+  for (const n of idx) {
+    const s = dayMuhurta(range, n);
+    const last = out[out.length - 1];
+    if (last && last.end.getTime() === s.start.getTime()) last.end = s.end;
+    else out.push(s);
+  }
+  return out;
+}
+
+const CHOGHADIYA = ["Udveg", "Char", "Labh", "Amrit", "Kaal", "Shubh", "Rog"] as const;
+const CHOG_DAY_START = [0, 3, 6, 2, 5, 1, 4];
+const CHOG_GOOD = new Set(["Char", "Labh", "Amrit", "Shubh"]);
+export type Choghadiya = { name: string; start: Date; end: Date; good: boolean };
+/** Eight daytime choghadiyas; the first is the weekday's own and the 8th repeats it. */
+export function dayChoghadiya(range: SunRange, weekday: number): Choghadiya[] {
+  const step = (range.sunset.getTime() - range.sunrise.getTime()) / 8;
+  const first = CHOG_DAY_START[weekday] ?? 0;
+  return Array.from({ length: 8 }, (_, i) => {
+    const name = CHOGHADIYA[(first + i) % 7]!;
+    return {
+      name,
+      start: new Date(range.sunrise.getTime() + i * step),
+      end: new Date(range.sunrise.getTime() + (i + 1) * step),
+      good: CHOG_GOOD.has(name),
+    };
+  });
+}
+
+export const MIN_WINDOW_MS = 24 * 60e3;
+
+/** [a, z] minus every block; pieces shorter than MIN_WINDOW_MS are dropped. */
+export function subtractSpans(a: number, z: number, blocks: Span[]): [number, number][] {
+  let pieces: [number, number][] = [[a, z]];
+  for (const b of blocks) {
+    const bs = b.start.getTime(), be = b.end.getTime();
+    pieces = pieces.flatMap(([s, e]): [number, number][] => {
+      if (be <= s || bs >= e) return [[s, e]];
+      const out: [number, number][] = [];
+      // Snap outward to whole minutes so an HH:mm label never shows a blocked minute.
+      if (bs > s) out.push([s, Math.floor(bs / 60e3) * 60e3]);
+      if (be < e) out.push([Math.ceil(be / 60e3) * 60e3, e]);
+      return out;
+    });
+  }
+  return pieces.filter(([s, e]) => e - s >= MIN_WINDOW_MS);
+}
+
+/** Surface only the cleanest useful windows instead of every non-Rahu daylight slice.
+ *  `blocks` (Bhadra, Durmuhurta) are cut out of each window rather than dropping the window. */
 export function goodAndCautionWindows(
   slices: DaySlice[],
   zone: string,
+  blocks: Span[] = [],
 ): {
   good: { start: string; end: string; label: string }[];
   caution: { start: string; end: string; label: string }[];
@@ -154,14 +226,24 @@ export function goodAndCautionWindows(
     .sort((a, b) => {
       if (b.score !== a.score) return b.score - a.score;
       return a.run[0]!.start.getTime() - b.run[0]!.start.getTime();
-    })
-    .slice(0, 2)
-    .sort((a, b) => a.run[0]!.start.getTime() - b.run[0]!.start.getTime());
+    });
 
+  const picked: [number, number][] = [];
   for (const entry of rankedRuns) {
+    if (picked.length >= 2) break;
+    const pieces = subtractSpans(
+      entry.run[0]!.start.getTime(),
+      entry.run[entry.run.length - 1]!.end.getTime(),
+      blocks,
+    );
+    picked.push(...pieces.slice(0, 2 - picked.length));
+  }
+  picked.sort((a, b) => a[0] - b[0]);
+
+  for (const [s, e] of picked) {
     good.push({
-      start: timeStrInZone(entry.run[0]!.start, zone),
-      end: timeStrInZone(entry.run[entry.run.length - 1]!.end, zone),
+      start: timeStrInZone(new Date(s), zone),
+      end: timeStrInZone(new Date(e), zone),
       label: "Best window",
     });
   }

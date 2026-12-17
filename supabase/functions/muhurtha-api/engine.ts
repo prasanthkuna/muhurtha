@@ -11,8 +11,9 @@ import { DateTime } from "luxon";
 import { antardashaFallbackCopy, plainPeriodLabel } from "./copy.ts";
 import { resolveBirthPlace, resolveCoordinates } from "./geo_resolver.ts";
 import { attachNatalLuckToContent, buildNatalLuck } from "./natal_luck.ts";
-import { divideDaylight, goodAndCautionWindows, sunriseSunset } from "./solar.ts";
-import { evaluateDay, type QuickDayFacts, quickDayFacts } from "./panchanga.ts";
+import { sunriseSunset } from "./solar.ts";
+import { dayWindows, evaluateDay, fullPanchang, type QuickDayFacts, quickDayFacts } from "./panchanga.ts";
+import { buildForecast } from "./forecast.ts";
 import { AD_THEME, horaLord, horaTheme, nakGoodFor, nakMeaning, taraMeaning, tithiBase, tithiGoodFor, tithiMeaning, yogaMeaning } from "./meanings.ts";
 import { planDayAngles } from "./angles.ts";
 import { grahasAt, natalGrahas } from "./grahas.ts";
@@ -849,8 +850,7 @@ function dailyTimingFacts(
     const date = DateTime.fromISO(startDate, { zone: tz }).plus({ days: idx }).toISODate()!;
     const ref = parseDateAsUtcInstant(date, tz);
     const sun = sunriseSunset(ref, lat, lng);
-    const slices = divideDaylight(sun, jsWeekday(date, tz));
-    const { good, caution } = goodAndCautionWindows(slices, tz);
+    const { good, caution } = dayWindows(sun, jsWeekday(date, tz), tz);
     return {
       date,
       good: good.map((w) => ({ start: w.start, end: w.end, label: w.label })),
@@ -4684,8 +4684,7 @@ async function prepareAsk(
   const lat = profile.current_lat != null ? Number(profile.current_lat) : DEFAULT_LAT;
   const lng = profile.current_lng != null ? Number(profile.current_lng) : DEFAULT_LNG;
   const sun = sunriseSunset(day, lat, lng);
-  const slices = divideDaylight(sun, jsWeekday(targetDate, tz));
-  const { good, caution } = goodAndCautionWindows(slices, tz);
+  const { good, caution } = dayWindows(sun, jsWeekday(targetDate, tz), tz);
   const goodWindows = good.slice(0, 2).map((w) => ({
     start: w.start,
     end: w.end,
@@ -5724,9 +5723,8 @@ async function _handleInternal(
     const lng = profile.current_lng == null ? NaN : Number(profile.current_lng);
     const locationVerified = Number.isFinite(lat) && Number.isFinite(lng);
     const sun = locationVerified ? sunriseSunset(refInstant, lat, lng) : null;
-    const slices = sun ? divideDaylight(sun, jsWeekday(dateStr, tz)) : [];
     const { good, caution } = sun
-      ? goodAndCautionWindows(slices, tz)
+      ? dayWindows(sun, jsWeekday(dateStr, tz), tz)
       : { good: [], caution: [] };
 
     const rawBi = await resolveBirthInputForRequest(supabase, profile.id, body);
@@ -5900,9 +5898,24 @@ async function _handleInternal(
       planner,
       provenance: provenance!,
       natalLuck: buildNatalLuck(natalMoon?.sign ?? luckMoonSign(bi, tz, locale), locale),
+      panchang: locationVerified
+        ? fullPanchang({
+          date: dateStr, zone: tz, latitude: lat, longitude: lng,
+          natalNakshatra: natalMoon?.nakshatra ?? bi?.janma_nakshatra ?? null,
+          natalRashi: natalMoon?.sign.key ?? null,
+        })
+        : null,
     };
 
     return result;
+  }
+
+  if (action === "forecast_get") {
+    const rawBi = await resolveBirthInputForRequest(supabase, profile.id, body);
+    const bi = rawBi ? await ensureBirthPlacePrecision(supabase, rawBi) : null;
+    if (!bi) throw new ActionError("birth_missing", "Add your birth details first", 400);
+    const c = chartForBio(bi);
+    return buildForecast(c, Date.now());
   }
 
   if (action === "weekly_get" || action === "monthly_get") {
@@ -7385,7 +7398,7 @@ export function todayWindows(profile: ProfRow, date: string) {
   const lat = profile.current_lat != null ? Number(profile.current_lat) : DEFAULT_LAT;
   const lng = profile.current_lng != null ? Number(profile.current_lng) : DEFAULT_LNG;
   const sun = sunriseSunset(zonedNoonJsDate(date, tz), lat, lng);
-  return goodAndCautionWindows(divideDaylight(sun, jsWeekday(date, tz)), tz);
+  return dayWindows(sun, jsWeekday(date, tz), tz);
 }
 
 // ---------------------------------------------------------------- daily context summary

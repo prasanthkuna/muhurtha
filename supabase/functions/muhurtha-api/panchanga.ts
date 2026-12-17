@@ -7,7 +7,7 @@
 import { DateTime } from "luxon";
 import { moonSiderealLongitudeDeg, sunSiderealLongitudeDeg } from "./ephemeris.ts";
 import { NAKSHATRAS } from "./vimshottari.ts";
-import { divideDaylight, goodAndCautionWindows, sunriseSunset } from "./solar.ts";
+import { abhijitSpan, dayChoghadiya, divideDaylight, durmuhurtaSpans, goodAndCautionWindows, type Span, type SunRange, sunriseSunset } from "./solar.ts";
 
 const TITHIS = ["Pratipada","Dwitiya","Tritiya","Chaturthi","Panchami","Shashthi","Saptami","Ashtami","Navami","Dashami","Ekadashi","Dwadashi","Trayodashi","Chaturdashi","Purnima"];
 const YOGAS = ["Vishkambha","Priti","Ayushman","Saubhagya","Shobhana","Atiganda","Sukarma","Dhriti","Shula","Ganda","Vriddhi","Dhruva","Vyaghata","Harshana","Vajra","Siddhi","Vyatipata","Variyan","Parigha","Shiva","Siddha","Sadhya","Shubha","Shukla","Brahma","Indra","Vaidhriti"];
@@ -15,6 +15,13 @@ const KARANAS = ["Bava","Balava","Kaulava","Taitila","Garaja","Vanija","Vishti"]
 const WEEKDAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 const RASHIS = ["mesha","vrishabha","mithuna","karka","simha","kanya","tula","vrishchika","dhanu","makara","kumbha","meena"];
 const TARAS = ["Janma","Sampat","Vipat","Kshema","Pratyak","Sadhana","Naidhana","Mitra","Parama Mitra"];
+/** 1,3,6,7,10,11 good; 2,5,9 middling (not a fail); 4,8,12 hard. */
+export type ChandraGrade = "good" | "middling" | "hard";
+export function chandraGrade(house: number): ChandraGrade {
+  if ([1, 3, 6, 7, 10, 11].includes(house)) return "good";
+  if ([2, 5, 9].includes(house)) return "middling";
+  return "hard";
+}
 const norm = (degrees: number) => ((degrees % 360) + 360) % 360;
 function sunSidereal(instant: Date): number {
   return sunSiderealLongitudeDeg(instant);
@@ -110,14 +117,14 @@ export function evaluateDay(args: {
   const weekday = (day.weekday % 7);
   const vara = {name:"Vara",value:WEEKDAYS[weekday]!};
   const slices = divideDaylight(sunRange,weekday);
-  const windows = goodAndCautionWindows(slices,zone);
+  const windows = dayWindows(sunRange,weekday,zone);
   const caution_windows: DayWindow[] = slices.filter(s=>s.isRahu||s.isYamagandam||s.isGulika).map(s=>({
     start:DateTime.fromJSDate(s.start).setZone(zone).toFormat("HH:mm"),
     end:DateTime.fromJSDate(s.end).setZone(zone).toFormat("HH:mm"),
     label:s.isRahu?"Rahu Kalam":s.isYamagandam?"Yamagandam":"Gulika",
     reason:"Traditional general avoidance interval for new beginnings",
   })).sort((a,b)=>a.start.localeCompare(b.start));
-  const best_windows = windows.good.map(w=>({...w,reason:"General daylight interval outside Rahu/Yamagandam/Gulika; not a purpose-specific Muhurta"}));
+  const best_windows = windows.good.map(w=>({...w,reason:"General daylight interval outside Rahu/Yamagandam/Gulika, Bhadra and Durmuhurta; not a purpose-specific Muhurta"}));
   const support: string[] = [];
   const caution: string[] = [];
   const limitations = [
@@ -139,9 +146,11 @@ export function evaluateDay(args: {
   const birthSign = nameIndex(natalRashi, RASHIS);
   if (birthSign >= 0) {
     const house = ((n.moonRashi - birthSign + 12) % 12) + 1;
-    chandrabala = {name:"Chandrabala",value:"Moon in house "+house+" from natal Rashi"};
-    if ([1,3,6,7,10,11].includes(house)) { support.push("Chandrabala: traditionally supportive"); rank += 1; }
-    else { caution.push("Chandrabala: traditionally mixed"); rank -= 1; }
+    const grade = chandraGrade(house);
+    chandrabala = {name:"Chandrabala",value:grade};
+    if (grade === "good") { support.push("Chandrabala: traditionally supportive"); rank += 1; }
+    else if (grade === "hard") { caution.push("Chandrabala: traditionally hard"); rank -= 1; }
+    else support.push("Chandrabala: middling");
   } else limitations.push("Natal Rashi is unavailable; Chandrabala was not assessed.");
   if (best_windows.length === 0) caution.push("No assessed general daytime window");
   const onlyGeneral = purpose === "relationship_marriage_talk" || purpose === "spiritual_puja" ||
@@ -183,7 +192,9 @@ export type QuickDayFacts = {
   tara: string | null;
   taraSupport: -1 | 0 | 1 | null;
   chandraHouse: number | null;
-  chandraSupport: -1 | 1 | null;
+  /** good 1 / middling 0 / hard -1. Middling (2nd, 5th, 9th) is not a fail. */
+  chandraSupport: -1 | 0 | 1 | null;
+  chandraGrade?: ChandraGrade | null;
   rank: number;
   good: { start: string; end: string }[];
   rahu: { start: string; end: string } | null;
@@ -209,7 +220,8 @@ export function quickDayFacts(args: {
   if (!Number.isFinite(sun.sunrise.getTime()) || !Number.isFinite(sun.sunset.getTime())) return null;
   const n = indices(sun.sunrise);
   const weekday = day.weekday % 7;
-  const windows = goodAndCautionWindows(divideDaylight(sun, weekday), args.zone);
+  const changes = limbChanges(sun.sunrise, sun.sunset, args.zone);
+  const windows = dayWindows(sun, weekday, args.zone, changes);
   let rank = 0;
   let tara: string | null = null;
   let taraSupport: QuickDayFacts["taraSupport"] = null;
@@ -225,7 +237,8 @@ export function quickDayFacts(args: {
   const birthSign = nameIndex(args.natalRashi, RASHIS);
   if (birthSign >= 0) {
     chandraHouse = ((n.moonRashi - birthSign + 12) % 12) + 1;
-    chandraSupport = [1, 3, 6, 7, 10, 11].includes(chandraHouse) ? 1 : -1;
+    const grade = chandraGrade(chandraHouse);
+    chandraSupport = grade === "good" ? 1 : grade === "hard" ? -1 : 0;
     rank += chandraSupport;
   }
   const rahu = windows.caution.find((w) => w.label === "Rahu Kalam");
@@ -242,6 +255,7 @@ export function quickDayFacts(args: {
     taraSupport,
     chandraHouse,
     chandraSupport,
+    chandraGrade: chandraHouse == null ? null : chandraGrade(chandraHouse),
     rank,
     good: windows.good.map((w) => ({ start: w.start, end: w.end })),
     rahu: rahu ? { start: rahu.start, end: rahu.end } : null,
@@ -250,11 +264,37 @@ export function quickDayFacts(args: {
     tithiIndex: n.tithi,
     nakIndex: n.nakshatra,
     natalNakIndex: natalNak >= 0 ? natalNak : null,
-    changes: limbChanges(sun.sunrise, sun.sunset, args.zone),
+    changes,
     natalNakIdx: natalNak >= 0 ? natalNak : null,
     birthSignIdx: birthSign >= 0 ? birthSign : null,
     moonRashiIdx: n.moonRashi,
   };
+}
+
+/** Daylight spans of Vishti (Bhadra) karana. */
+export function vishtiSpans(sun: SunRange, changes: LimbChange[]): Span[] {
+  const out: Span[] = [];
+  let ka = karana(indices(sun.sunrise).karana), from = sun.sunrise.getTime();
+  const close = (to: number) => { if (ka === "Vishti" && to > from) out.push({ start: new Date(from), end: new Date(to) }); };
+  for (const c of changes) {
+    const t = Date.parse(c.atIso);
+    if (c.karana === ka) continue;
+    close(t);
+    ka = c.karana; from = t;
+  }
+  close(sun.sunset.getTime());
+  return out;
+}
+
+/** Spans no "best" window may overlap: Bhadra and the weekday's Durmuhurta. */
+export function avoidSpans(sun: SunRange, weekday: number, changes: LimbChange[]): Span[] {
+  return [...vishtiSpans(sun, changes), ...durmuhurtaSpans(sun, weekday)];
+}
+
+/** Good / caution windows with Bhadra and Durmuhurta cut out. */
+export function dayWindows(sun: SunRange, weekday: number, zone: string, changes?: LimbChange[]) {
+  const ch = changes ?? limbChanges(sun.sunrise, sun.sunset, zone);
+  return goodAndCautionWindows(divideDaylight(sun, weekday), zone, avoidSpans(sun, weekday, ch));
 }
 
 /** Audit P0: every tithi / nakshatra / karana / yoga change between sunrise and sunset, to the minute (local HH:mm),
@@ -277,4 +317,49 @@ export function limbChanges(sunrise: Date, sunset: Date, zone: string): LimbChan
     if (tt === z) break;
   }
   return out;
+}
+
+export type HmSlot = { start: string; end: string };
+export type FullPanchang = {
+  sunrise: string; sunset: string;
+  tithi: string; nakshatra: string; yoga: string; karana: string;
+  changes: { at: string; tithi: string; nakshatra: string; yoga: string; karana: string }[];
+  abhijit: HmSlot; abhijitWeak: boolean;
+  durmuhurta: HmSlot[];
+  rahu: HmSlot | null; yamagandam: HmSlot | null; gulika: HmSlot | null;
+  choghadiya: { name: string; start: string; end: string; good: boolean }[];
+  tara: string | null;
+  chandraGrade: ChandraGrade | null;
+};
+const hmOf = (d: Date, zone: string) => DateTime.fromJSDate(d, { zone }).toFormat("HH:mm");
+
+/** Sunrise panchang plus the day's named times (Abhijit, Durmuhurta, Choghadiya, Rahu, Yama, Gulika). */
+export function fullPanchang(args: {
+  date: string; zone: string; latitude: number; longitude: number;
+  natalNakshatra?: string | null; natalRashi?: string | null;
+}): FullPanchang | null {
+  const q = quickDayFacts(args);
+  if (!q || !q.sunrise || !q.sunset) return null;
+  const day = DateTime.fromISO(args.date, { zone: args.zone });
+  const sun = sunriseSunset(day.set({ hour: 12, minute: 0 }).toJSDate(), args.latitude, args.longitude);
+  const slices = divideDaylight(sun, q.weekday);
+  const slot = (flag: "isRahu" | "isYamagandam" | "isGulika"): HmSlot | null => {
+    const s = slices.find((x) => x[flag]);
+    return s ? { start: hmOf(s.start, args.zone), end: hmOf(s.end, args.zone) } : null;
+  };
+  const ab = abhijitSpan(sun);
+  return {
+    sunrise: q.sunrise, sunset: q.sunset,
+    tithi: q.tithi, nakshatra: q.nakshatra, yoga: q.yoga, karana: q.karana ?? "",
+    changes: (q.changes ?? []).map((c) => ({
+      at: c.at, tithi: tithiLabel(c.tithiIndex), nakshatra: NAKSHATRAS[c.nakIndex] ?? "", yoga: c.yoga, karana: c.karana,
+    })),
+    abhijit: { start: hmOf(ab.start, args.zone), end: hmOf(ab.end, args.zone) },
+    abhijitWeak: q.weekday === 3,
+    durmuhurta: durmuhurtaSpans(sun, q.weekday).map((s) => ({ start: hmOf(s.start, args.zone), end: hmOf(s.end, args.zone) })),
+    rahu: slot("isRahu"), yamagandam: slot("isYamagandam"), gulika: slot("isGulika"),
+    choghadiya: dayChoghadiya(sun, q.weekday).map((c) => ({ name: c.name, start: hmOf(c.start, args.zone), end: hmOf(c.end, args.zone), good: c.good })),
+    tara: q.tara,
+    chandraGrade: q.chandraGrade ?? null,
+  };
 }

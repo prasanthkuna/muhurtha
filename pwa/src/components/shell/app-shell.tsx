@@ -23,13 +23,14 @@ import {
   NavIconToday,
 } from "./nav-icons";
 
-/** Five primary tabs. Relationships stay accessible from the header and the reading. */
+/** Me, Past, Forecast, Ask, Bond, Today. Calendar, Life and the full reading stay one tap away. */
 const tabKeys = [
-  { href: "/you", key: "nav.decode", primary: true, Icon: NavIconDecode, also: ["/decode"] as string[] },
-  { href: "/life", key: "nav.life", Icon: NavIconLife, also: [] as string[] },
-  { href: "/today", key: "nav.today", Icon: NavIconToday, also: [] as string[] },
-  { href: "/calendar", key: "nav.calendar", Icon: NavIconCalendar, also: ["/timing", "/plans"] },
+  { href: "/me", key: "nav.me", primary: true, Icon: NavIconDecode, also: ["/you", "/decode"] as string[] },
+  { href: "/past", key: "nav.past", Icon: NavIconLife, also: [] as string[] },
+  { href: "/forecast", key: "nav.forecast", Icon: NavIconCalendar, also: ["/calendar", "/life"] as string[] },
   { href: "/ask", key: "nav.ask", Icon: NavIconAsk, also: [] as string[] },
+  { href: "/bond", key: "nav.bond", Icon: NavIconBond, also: [] as string[] },
+  { href: "/today", key: "nav.today", Icon: NavIconToday, also: [] as string[] },
 ] as const;
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -95,20 +96,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
         <div className="ml-1.5 flex shrink-0 items-center gap-0.5 min-[400px]:ml-2 min-[400px]:gap-1">
         <Link
-          href="/bond"
-          data-testid="header-bond"
-          aria-label={t("nav.bond")}
-          className={cn(
-            "flex h-10 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-sm min-[400px]:gap-1.5 min-[400px]:px-3 font-medium transition-colors",
-            pathname === "/bond" || pathname.startsWith("/bond/")
-              ? "border-gold-accent/60 bg-gold-wash/40 text-gold-text"
-              : "border-line text-ink-secondary hover:border-gold-accent/40 hover:text-gold-text",
-          )}
-        >
-          <NavIconBond className="h-5 w-5" active={pathname === "/bond" || pathname.startsWith("/bond/")} />
-          <span className="hidden min-[360px]:inline">{t("nav.bond")}</span>
-        </Link>
-        <Link
           href="/settings"
           className="flex h-10 w-9 items-center justify-center rounded-full text-ink-secondary min-[400px]:w-10 transition-colors hover:bg-paper hover:text-gold-text"
           aria-label={t("common.settings")}
@@ -128,7 +115,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         data-testid="primary-nav"
         data-build={process.env.NEXT_PUBLIC_BUILD_ID}
       >
-        <div className="mx-auto grid max-w-lg grid-cols-5 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2">
+        <div className="mx-auto grid max-w-lg grid-cols-6 px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2">
           {tabKeys.map((tab) => {
             const active = [tab.href, ...tab.also].some(
               (h) => pathname === h || pathname.startsWith(`${h}/`),
@@ -141,7 +128,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 data-testid={`tab-${tab.href.slice(1)}`}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 text-xs font-medium leading-none transition-colors",
+                  "flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-1 text-[10px] font-medium leading-none transition-colors",
                   active ? "text-gold-text" : "text-ink-tertiary",
                   "primary" in tab && tab.primary && "font-semibold",
                   "primary" in tab && tab.primary && (active ? "bg-gold-wash/50" : "text-gold-text/80"),

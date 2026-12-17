@@ -83,6 +83,14 @@ export type RemedyPlan = { lifelong: RemedyItem[]; phase: RemedyItem[]; daily: R
 export const REMEDY_VERSION = "remedy1";
 const T = (x: Tri, L: Loc) => x[L] || x.en;
 
+/** Planets the chart relies on: strengthen or serve them, never treat them as a dosha to calm. */
+export function honourPlanet(c: Chart, p: P): boolean {
+  if (p === "Rahu" || p === "Ketu") return false;
+  if (p === c.lords[1] || p === c.atmakaraka) return true;
+  if (c.planets[p].funcRule === "yogakaraka") return true;
+  return c.planets[p].rules.some((h) => h === 5 || h === 9);
+}
+
 export function selectRemedies(c: Chart, now: number, L: Loc = "en"): RemedyPlan {
   const r = roles(c);
   const planets: P[] = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"];
@@ -102,7 +110,14 @@ export function selectRemedies(c: Chart, now: number, L: Loc = "en"): RemedyPlan
       // Audit P1: gemstones are never personalized (safety).
       void STONE_LINE;
     } else if (affliction(c, p).length) {
-      lifelong.push({ planet: p, category: lifelong.length % 2 ? "seva" : "daana", kind: "pacify", text: T(lifelong.length % 2 ? tb.seva : tb.daana, L), why: T(WHY.pacify, L), day: T(tb.weekday, L) });
+      // A lagna lord, soul planet, yogakaraka or 5th/9th lord is honoured, never "pacified".
+      if (honourPlanet(c, p)) {
+        lifelong.push(g.ok
+          ? { planet: p, category: "mantra", kind: "strengthen", text: T(tb.mantra, L), why: T(WHY.strengthen, L), day: T(tb.weekday, L) }
+          : { planet: p, category: "seva", kind: "phase", text: T(tb.seva, L), why: T(WHY.phase, L), day: T(tb.weekday, L) });
+      } else {
+        lifelong.push({ planet: p, category: lifelong.length % 2 ? "seva" : "daana", kind: "pacify", text: T(lifelong.length % 2 ? tb.seva : tb.daana, L), why: T(WHY.pacify, L), day: T(tb.weekday, L) });
+      }
     } else continue;
     used.add(p);
   }

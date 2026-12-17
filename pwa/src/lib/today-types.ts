@@ -28,6 +28,27 @@ export type TodayPayload = {
   calendar?: TodayCalendar | null;
   /** Next full / new moon dates (yyyy-MM-dd), so month cards can name the date. */
   moonDates?: { purnima: string | null; amavasya: string | null } | null;
+  /** Named times for the day. Absent on older payloads. */
+  panchang?: DayPanchang | null;
+};
+
+export type HmSlot = { start: string; end: string };
+export type DayPanchang = {
+  sunrise: string;
+  sunset: string;
+  tithi: string;
+  nakshatra: string;
+  yoga: string;
+  karana: string;
+  abhijit: HmSlot;
+  abhijitWeak: boolean;
+  durmuhurta: HmSlot[];
+  rahu: HmSlot | null;
+  yamagandam: HmSlot | null;
+  gulika: HmSlot | null;
+  choghadiya: { name: string; start: string; end: string; good: boolean }[];
+  tara: string | null;
+  chandraGrade: "good" | "middling" | "hard" | null;
 };
 
 export type TodayCalendar = {
@@ -116,5 +137,34 @@ export function parseTodayPayload(raw: Record<string, unknown>): TodayPayload {
           amavasya: typeof md.amavasya === "string" ? md.amavasya : null,
         }
       : null,
+    panchang: parsePanchang(raw.panchang),
+  };
+}
+
+function parsePanchang(raw: unknown): DayPanchang | null {
+  if (!raw || typeof raw !== "object") return null;
+  const o = raw as Record<string, unknown>;
+  const ab = slot(o.abhijit);
+  if (!ab || typeof o.sunrise !== "string") return null;
+  const list = (v: unknown) => Array.isArray(v) ? v.map(slot).filter((x): x is HmSlot => !!x) : [];
+  const grade = o.chandraGrade === "good" || o.chandraGrade === "middling" || o.chandraGrade === "hard" ? o.chandraGrade : null;
+  return {
+    sunrise: String(o.sunrise), sunset: String(o.sunset ?? ""),
+    tithi: String(o.tithi ?? ""), nakshatra: String(o.nakshatra ?? ""),
+    yoga: String(o.yoga ?? ""), karana: String(o.karana ?? ""),
+    abhijit: ab, abhijitWeak: o.abhijitWeak === true,
+    durmuhurta: list(o.durmuhurta),
+    rahu: slot(o.rahu), yamagandam: slot(o.yamagandam), gulika: slot(o.gulika),
+    choghadiya: Array.isArray(o.choghadiya)
+      ? o.choghadiya.flatMap((c) => {
+          if (!c || typeof c !== "object") return [];
+          const x = c as Record<string, unknown>;
+          return typeof x.name === "string" && typeof x.start === "string" && typeof x.end === "string"
+            ? [{ name: x.name, start: x.start, end: x.end, good: x.good === true }]
+            : [];
+        })
+      : [],
+    tara: typeof o.tara === "string" ? o.tara : null,
+    chandraGrade: grade,
   };
 }

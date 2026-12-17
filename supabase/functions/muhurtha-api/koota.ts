@@ -28,8 +28,12 @@ export function starFromLon(lon: number): MoonStar {
 // Gana: 0 Deva, 1 Manushya, 2 Rakshasa
 const GANA = [0, 1, 2, 1, 0, 1, 0, 0, 2, 2, 1, 1, 0, 2, 0, 2, 0, 2, 2, 1, 1, 0, 2, 2, 1, 1, 0];
 export const GANA_KEYS = ["deva", "manushya", "rakshasa"] as const;
+/** Yoni, gana and nadi of a nakshatra index (0 Ashwini). */
+export function starTraits(nak: number): { yoni: (typeof YONI_KEYS)[number]; gana: (typeof GANA_KEYS)[number]; nadi: (typeof NADI_KEYS)[number] } {
+  return { yoni: YONI_KEYS[YONI_OF_NAK[nak] ?? 0]!, gana: GANA_KEYS[GANA[nak] ?? 0]!, nadi: NADI_KEYS[NADI[nak] ?? 0]! };
+}
 // Nadi: 0 Adi, 1 Madhya, 2 Antya (repeats A M An An M A)
-const NADI = Array.from({ length: 27 }, (_, i) => [0, 1, 2, 2, 1, 0][i % 6]);
+const NADI = Array.from({ length: 27 }, (_, i) => [0, 1, 2, 2, 1, 0][i % 6]!);
 export const NADI_KEYS = ["adi", "madhya", "antya"] as const;
 // Yoni animals (order of YONI_TABLE rows)
 export const YONI_KEYS = ["horse", "elephant", "sheep", "serpent", "dog", "cat", "rat", "cow", "buffalo", "tiger", "deer", "monkey", "mongoose", "lion"] as const;
