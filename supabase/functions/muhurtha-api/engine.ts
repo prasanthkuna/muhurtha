@@ -78,10 +78,16 @@ import { isQuotaCap, isTransientLlmError } from "./llm_policy.ts";
 import { ASK_V2_PROMPT_VERSION, askWithLlm, normalizeQuestion, type AskContext, type AskLlmAnswer } from "./ask_v2.ts";
 import { type PushVerdict, sendReadingReadyToProfile } from "./push.ts";
 import {
+  getNotificationInbox,
+  markNotificationsRead,
   normalizePrefs,
+  pingTodayOpened,
+  previewPushForProfile,
   pushConfigured,
   sendTestToProfile,
+  updatePushSettings,
   vapidPublicKey,
+  type PushPreset,
 } from "./push.ts";
 import {
   allAntardashasFromMahadashas,
@@ -1843,6 +1849,9 @@ async function persistNotificationSchedule(
   locale: AppLocale,
   timing: DailyTimingFact[],
 ) {
+  // Retired: 10x Web Push engine computes live schedules & persists inbox in push_deliveries.
+  void supabase; void pack; void profile; void bi; void locale; void timing;
+  return;
   const notifications = (pack.content.notification_copy ?? {}) as Record<string, { title?: unknown; body?: unknown } | undefined>;
   const fb = NOTIFY_FALLBACK[locale] ?? NOTIFY_FALLBACK.en;
   const copy = (key: string) => ({
@@ -7053,21 +7062,24 @@ async function handlePushAction(
     const endpoint = String(body.endpoint ?? "").trim();
     const { data, error } = await admin
       .from("push_subscriptions")
-      .select("id, endpoint, created_at, last_success_at, last_status, last_error, disabled_at, prefs, locale")
+      .select("id, endpoint, created_at, last_success_at, last_status, last_error, disabled_at, prefs, locale, preset, brief_local_time, quiet_start, quiet_end, paused_until")
       .eq("profile_id", prof.id)
       .order("updated_at", { ascending: false })
       .limit(10);
     if (error) throw error;
     const rows = (data ?? []) as Record<string, unknown>[];
-    const mine = endpoint ? rows.find((r) => r.endpoint === endpoint) : undefined;
-    const { data: lastOk } = await admin
-      .from("push_deliveries")
-      .select("sent_at, kind")
-      .eq("profile_id", prof.id)
-      .eq("ok", true)
-      .order("sent_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    const mine = endpoint ? rows.find((r) => r.endpoint === endpoint) : rows.find((r) => !r.disabled_at);
+    const [{ data: lastOk }, inbox] = await Promise.all([
+      admin
+        .from("push_deliveries")
+        .select("sent_at, kind")
+        .eq("profile_id", prof.id)
+        .eq("ok", true)
+        .order("sent_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      getNotificationInbox(admin, prof.id, 1).catch(() => ({ items: [], unreadCount: 0 })),
+    ]);
     return {
       configured: pushConfigured(),
       publicKey: vapidPublicKey(),
@@ -7078,12 +7090,55 @@ async function handlePushAction(
           lastStatus: mine.last_status ?? null,
           lastError: mine.last_error ?? null,
           prefs: normalizePrefs(mine.prefs),
+          preset: (mine.preset ?? "balanced") as PushPreset,
+          briefLocalTime: mine.brief_local_time ?? "06:45",
+          quietStart: mine.quiet_start ?? "21:30",
+          quietEnd: mine.quiet_end ?? "06:30",
+          pausedUntil: mine.paused_until ?? null,
         }
         : null,
       devices: rows.filter((r) => !r.disabled_at).length,
       lastDeliveredAt: lastOk?.sent_at ?? null,
       lastDeliveredKind: lastOk?.kind ?? null,
+      unreadCount: inbox.unreadCount,
     };
+  }
+
+  if (action === "push_settings") {
+    const endpoint = typeof body.endpoint === "string" ? body.endpoint.trim() || null : null;
+    const preset = typeof body.preset === "string" ? (body.preset as PushPreset) : undefined;
+    const prefs = body.prefs && typeof body.prefs === "object" ? (body.prefs as Record<string, boolean>) : undefined;
+    const briefLocalTime = typeof body.briefLocalTime === "string" ? body.briefLocalTime : undefined;
+    const quietStart = typeof body.quietStart === "string" ? body.quietStart : undefined;
+    const quietEnd = typeof body.quietEnd === "string" ? body.quietEnd : undefined;
+    const pausedUntil = body.pausedUntil === null ? null : typeof body.pausedUntil === "string" ? body.pausedUntil : undefined;
+    return await updatePushSettings(admin, prof.id, endpoint, {
+      preset,
+      prefs,
+      briefLocalTime,
+      quietStart,
+      quietEnd,
+      pausedUntil,
+    });
+  }
+
+  if (action === "notifications_inbox") {
+    return await getNotificationInbox(admin, prof.id, Number(body.limit) || 30);
+  }
+
+  if (action === "notifications_read") {
+    const ids = Array.isArray(body.ids) ? body.ids.map(String) : undefined;
+    return await markNotificationsRead(admin, prof.id, ids);
+  }
+
+  if (action === "notifications_ping_opened") {
+    return await pingTodayOpened(admin, prof.id);
+  }
+
+  if (action === "push_preview") {
+    const dateStr = typeof body.date === "string" ? body.date.slice(0, 10) : null;
+    const localeOverride = typeof body.locale === "string" ? body.locale : null;
+    return await previewPushForProfile(admin, prof.id, dateStr, localeOverride);
   }
 
   if (action === "push_test") {

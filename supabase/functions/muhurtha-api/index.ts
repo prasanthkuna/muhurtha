@@ -524,6 +524,7 @@ async function serveRequest(req: Request): Promise<Response> {
         savedEvents: pushSavedEvents,
         verdict: pushVerdict,
         planMoments: pushPlanMoments,
+        dryRun: Boolean(body.dry_run),
       });
       if (result.considered > 0 || result.suppressed > 0) console.log("[push_dispatch]", JSON.stringify(result));
       return new Response(JSON.stringify(result), {

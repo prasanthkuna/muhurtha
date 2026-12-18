@@ -13,6 +13,7 @@ import { useAppData } from "@/context/app-data-context";
 import { prefetchBondStatus } from "@/lib/bond";
 import { prefetchCalendar } from "@/lib/cal-cache";
 import { PendingInviteAccept } from "@/components/bond/pending-invite";
+import { NotificationInbox } from "@/components/engagement/notification-inbox";
 import { motion } from "motion/react";
 import {
   ChatCircleText,
@@ -96,13 +97,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
           <ProfileSwitcher />
         </div>
-        <Link
-          href="/settings"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-secondary ring-1 ring-line transition-colors hover:bg-paper hover:text-gold-text"
-          aria-label={t("common.settings")}
-        >
-          <GearSix size={20} weight="light" aria-hidden />
-        </Link>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <NotificationInbox />
+          <Link
+            href="/settings"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-secondary ring-1 ring-line transition-colors hover:bg-paper hover:text-gold-text"
+            aria-label={t("common.settings")}
+          >
+            <GearSix size={20} weight="light" aria-hidden />
+          </Link>
+        </div>
       </header>
       <main className="flex-1 px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-1">
         <PendingInviteAccept />

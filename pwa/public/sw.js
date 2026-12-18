@@ -1,13 +1,12 @@
-/* Muhūrta service worker.
+/* Muhūrta service worker (10x Notification Engine).
  * - App shell: HTML navigations are network-first and cached, so the app opens offline.
- *   Pages are client-rendered shells (no personal data in HTML); the last reading itself
- *   lives in localStorage and renders from there.
  * - Static build assets: cache-first (content-hashed).
  * - Never caches /api or /auth responses, and never answers with the manifest.
- * - Web Push: shows the server's notification (icon, monochrome badge, image, actions)
- *   and deep-links taps into the right screen, reusing an open app window.
+ * - Web Push: shows rich notifications (icon, 96x96 monochrome badge, image, actions),
+ *   updates App Badge API, handles "quiet_today" directly from the notification shade,
+ *   and deep-links taps into the exact screen while reusing an open app window.
  */
-const VERSION = "v5";
+const VERSION = "v6";
 const SHELL_CACHE = `muh-shell-${VERSION}`;
 const PAGE_CACHE = `muh-pages-${VERSION}`;
 const ASSET_CACHE = `muh-assets-${VERSION}`;
@@ -19,8 +18,9 @@ const PRECACHE = [
   "/icons/icon-512.png",
   "/icons/maskable-512.png",
   "/icons/badge-96.png",
+  "/icons/badge-mono-96.png",
 ];
-const APP_PAGES = ["/today", "/decode", "/life", "/timing", "/ask", "/settings", "/traditions", "/plans"];
+const APP_PAGES = ["/today", "/me", "/decode", "/life", "/timing", "/forecast", "/past", "/ask", "/bond", "/settings", "/traditions", "/plans"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -37,8 +37,6 @@ self.addEventListener("activate", (event) => {
       );
       await Promise.all(stale.map((k) => caches.delete(k)));
       await self.clients.claim();
-      // Upgrading from an older worker: open windows may still run that build's JS (which
-      // has no update check of its own), so reload them once onto the new build.
       if (stale.length === 0) return;
       const wins = await self.clients.matchAll({ type: "window" });
       await Promise.all(
@@ -47,7 +45,7 @@ self.addEventListener("activate", (event) => {
             if (new URL(client.url).origin !== self.location.origin) return;
             if ("navigate" in client) await client.navigate(client.url);
           } catch {
-            /* the page reloads itself on controllerchange / version check */
+            /* page reloads itself on controllerchange / version check */
           }
         }),
       );
@@ -56,14 +54,13 @@ self.addEventListener("activate", (event) => {
 });
 
 function isAppPage(pathname) {
-  return APP_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`)) || pathname === "/welcome";
+  return APP_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`) ) || pathname === "/welcome";
 }
 
 async function networkFirstPage(request) {
   const url = new URL(request.url);
   try {
     const response = await fetch(request);
-    // Cache only clean 200 app pages (not auth redirects / errors).
     if (response.ok && !response.redirected && isAppPage(url.pathname)) {
       const cache = await caches.open(PAGE_CACHE);
       cache.put(url.pathname, response.clone());
@@ -73,10 +70,9 @@ async function networkFirstPage(request) {
     const cache = await caches.open(PAGE_CACHE);
     const exact = await cache.match(url.pathname);
     if (exact) return exact;
-    // Any cached app shell can boot the client router and render the cached reading.
     if (isAppPage(url.pathname)) {
       const shell =
-        (await cache.match("/decode")) || (await cache.match("/today")) || (await cache.match("/life"));
+        (await cache.match("/me")) || (await cache.match("/decode")) || (await cache.match("/today"));
       if (shell) return shell;
     }
     return (await caches.match(OFFLINE_URL)) || Response.error();
@@ -109,7 +105,6 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(cacheFirstAsset(request));
     return;
   }
-  // RSC payloads and other GETs: network, then cache, never the manifest.
   event.respondWith(
     fetch(request).catch(async () => (await caches.match(request)) || Response.error()),
   );
@@ -144,8 +139,8 @@ self.addEventListener("push", (event) => {
   const options = {
     body: data.body || PUSH_FALLBACK.body,
     icon: data.icon || "/icons/icon-192.png",
-    badge: data.badge || "/icons/badge-96.png",
-    tag: data.tag || "muh",
+    badge: data.badge || "/icons/badge-mono-96.png",
+    tag: data.tag || "muh-daily",
     renotify: Boolean(data.renotify),
     lang: data.lang || "en",
     timestamp: data.timestamp || Date.now(),
@@ -159,36 +154,63 @@ self.addEventListener("push", (event) => {
     },
     actions: actions.map((a) => ({ action: a.action, title: a.title })),
   };
-  if (data.image) options.image = data.image;
-  event.waitUntil(self.registration.showNotification(title, options));
+  if (typeof data.image === "string" && data.image) options.image = data.image;
+
+  event.waitUntil(
+    (async () => {
+      if (self.navigator && typeof self.navigator.setAppBadge === "function") {
+        try {
+          await self.navigator.setAppBadge(1);
+        } catch {
+          /* ignore unsupported badge */
+        }
+      }
+      await self.registration.showNotification(title, options);
+    })(),
+  );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const d = event.notification.data || {};
+  const action = event.action || "open";
   const target = (event.action && d.actions && d.actions[event.action]) || d.url || "/today";
-  // Click / action tracking (best effort; no personal data, just which alert was tapped).
+
   const track = d.nid && d.sid
     ? fetch("/api/public/push-click", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sid: d.sid, nid: d.nid, action: event.action || "open" }),
+      body: JSON.stringify({ sid: d.sid, nid: d.nid, action }),
       keepalive: true,
     }).catch(() => {})
     : Promise.resolve();
+
+  const clearBadge = self.navigator && typeof self.navigator.clearAppBadge === "function"
+    ? self.navigator.clearAppBadge().catch(() => {})
+    : Promise.resolve();
+
+  // "Quiet today" snoozes the subscription server-side right from the shade — no need to open the app.
+  if (action === "quiet_today") {
+    event.waitUntil(Promise.all([track, clearBadge]));
+    return;
+  }
+
   event.waitUntil(
     (async () => {
-      await Promise.race([track, new Promise((r) => setTimeout(r, 1500))]);
+      await Promise.all([
+        clearBadge,
+        Promise.race([track, new Promise((r) => setTimeout(r, 1500))]),
+      ]);
       const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
       for (const client of all) {
         if (new URL(client.url).origin !== self.location.origin) continue;
         try {
           await client.focus();
-          if ("navigate" in client) return await client.navigate(target);
           client.postMessage({ type: "muh-navigate", url: target });
+          if ("navigate" in client) return await client.navigate(target);
           return;
         } catch {
-          /* fall through to a new window */
+          /* fall through to openWindow */
         }
       }
       await self.clients.openWindow(target);

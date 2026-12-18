@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAppData } from "@/context/app-data-context";
 import { useLocale } from "@/context/locale-context";
 import { clearScheduledNotifications, setNotificationsEnabled } from "@/lib/timing-notifications";
-import { resubscribed, syncPushSubscription } from "@/lib/web-push";
+import { clearAppBadgeSafe, pingTodayOpened, resubscribed, syncPushSubscription } from "@/lib/web-push";
 import { autoEnablePush } from "@/lib/push-default";
 import { logProduct } from "@/lib/product-events";
 import { claimAttribution } from "@/lib/share/attribution";
@@ -43,7 +43,11 @@ export function TimingNotificationsSync() {
 
   useEffect(() => {
     applyChartParam(window.location.search);
-  }, [pathname, applyChartParam]);
+    clearAppBadgeSafe();
+    if (userId && pathname?.startsWith("/today")) {
+      void pingTodayOpened();
+    }
+  }, [pathname, userId, applyChartParam]);
 
   useEffect(() => {
     if (userId) void claimAttribution();
