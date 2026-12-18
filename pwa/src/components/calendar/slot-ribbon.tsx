@@ -14,11 +14,11 @@ const COPY = {
 } as const;
 
 const FILL: Record<Kind, string> = {
-  auspicious: "bg-[#8fc2a1]",
-  mixed: "bg-[#e6cf9a]",
-  quiet: "bg-[#b9aee3]",
+  auspicious: "bg-cal-good-border",
+  mixed: "bg-cal-gold-border",
+  quiet: "bg-cal-sacred-border",
 };
-const DOT: Record<Kind, string> = { auspicious: "bg-[#8fc2a1]", mixed: "bg-[#e6cf9a]", quiet: "bg-[#b9aee3]" };
+const DOT: Record<Kind, string> = { auspicious: "bg-cal-good-border", mixed: "bg-cal-gold-border", quiet: "bg-cal-sacred-border" };
 
 const FROM = 6 * 60;
 const TO = 22 * 60;
@@ -80,7 +80,7 @@ export function SlotRibbon({ day, nowMin, compact, className }: { day: Pick<CalD
         {nowPct != null ? <span className="absolute inset-y-0 w-0.5 bg-ink" style={{ left: `${nowPct}%` }} data-testid="slot-now" /> : null}
       </div>
       {compact ? null : (
-        <div className="relative h-3.5 text-[10px] leading-none text-ink-tertiary" aria-hidden>
+        <div className="relative h-3.5 text-meta leading-none text-ink-tertiary" aria-hidden>
           {TICKS.map((h, i) => (
             <span key={h} className="absolute -translate-x-1/2 first:translate-x-0 last:-translate-x-full tabular-nums" style={{ left: `${((h * 60 - FROM) / span) * 100}%` }} data-i={i}>
               {clock(`${h}:00`)}

@@ -2,7 +2,7 @@ import { cn } from "@/components/ui/cn";
 import type { ReactNode, SelectHTMLAttributes, InputHTMLAttributes } from "react";
 
 export const fieldClass =
-  "w-full rounded-xl border border-line bg-paper px-4 py-3 text-sm text-ink shadow-sm outline-none transition-[box-shadow,border-color] focus:border-gold-accent/50 focus:ring-2 focus:ring-gold-text/20";
+  "w-full rounded-xl border border-line bg-paper px-4 py-3 text-base text-ink shadow-sm outline-none transition-[box-shadow,border-color] focus:border-gold-accent/50 focus:ring-2 focus:ring-gold-text/20";
 
 export function FieldLabel({ children, htmlFor }: { children: ReactNode; htmlFor?: string }) {
   return (
@@ -57,7 +57,7 @@ export function MuhSegment({
           type="button"
           onClick={() => onChange(o.id)}
           className={cn(
-            "min-h-10 rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
+            "min-h-11 rounded-full px-3.5 py-2 text-xs font-medium transition-colors",
             value === o.id
               ? "bg-gold-wash text-gold-text"
               : "border border-line bg-paper text-ink-secondary",

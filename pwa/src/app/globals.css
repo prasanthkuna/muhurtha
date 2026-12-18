@@ -26,6 +26,38 @@
   --warning-wash: #f8ecd6;
   --danger-ink: #9c4430;
   --danger-wash: #f6e3dc;
+  /* Semantic Calendar, Bond, Kundli & Share tokens — all verified WCAG AA on Temple Paper */
+  --cal-good-bg: #dceee2;
+  --cal-good-ink: #275839;
+  --cal-good-border: #8fc2a1;
+  --cal-good-dot: #4e9668;
+  --cal-gold-bg: #f4e6c8;
+  --cal-gold-ink: #724e14;
+  --cal-gold-border: #d9b874;
+  --cal-gold-dot: #c99b43;
+  --cal-caution-bg: #f5d8d0;
+  --cal-caution-ink: #843020;
+  --cal-caution-border: #d9907f;
+  --cal-caution-dot: #c65d48;
+  --cal-sacred-bg: #e5dff6;
+  --cal-sacred-ink: #47397a;
+  --cal-sacred-border: #a899d8;
+  --cal-sacred-dot: #8675c4;
+  --cal-bond-bg: #fae2d4;
+  --cal-bond-ink: #7e391b;
+  --cal-bond-border: #e09c7b;
+  --cal-bond-dot: #cf7249;
+  --cal-talk-bg: #e1ebfb;
+  --cal-talk-ink: #244a80;
+  --cal-talk-dot: #5b8fd9;
+  --kundli-strong-bg: #fbf1d6;
+  --kundli-strong-border: #d9cdb6;
+  --kundli-transit-ring: #b35d1e;
+  --wa-green: #1f7a4d;
+  --wa-green-hover: #18633e;
+  --radius-card: 1.25rem;
+  --radius-hero: 1.5rem;
+  --radius-pill: 9999px;
   --shadow-card: 0 1px 0 rgba(36, 32, 25, 0.03), 0 10px 28px -18px rgba(36, 32, 25, 0.22);
   --shadow-hero: 0 1px 0 rgba(36, 32, 25, 0.04), 0 18px 40px -22px rgba(138, 96, 28, 0.35);
   --shadow-float: 0 12px 32px -12px rgba(36, 32, 25, 0.28);
@@ -56,6 +88,36 @@
   --color-warning-wash: var(--warning-wash);
   --color-danger-ink: var(--danger-ink);
   --color-danger-wash: var(--danger-wash);
+  --color-cal-good-bg: var(--cal-good-bg);
+  --color-cal-good-ink: var(--cal-good-ink);
+  --color-cal-good-border: var(--cal-good-border);
+  --color-cal-good-dot: var(--cal-good-dot);
+  --color-cal-gold-bg: var(--cal-gold-bg);
+  --color-cal-gold-ink: var(--cal-gold-ink);
+  --color-cal-gold-border: var(--cal-gold-border);
+  --color-cal-gold-dot: var(--cal-gold-dot);
+  --color-cal-caution-bg: var(--cal-caution-bg);
+  --color-cal-caution-ink: var(--cal-caution-ink);
+  --color-cal-caution-border: var(--cal-caution-border);
+  --color-cal-caution-dot: var(--cal-caution-dot);
+  --color-cal-sacred-bg: var(--cal-sacred-bg);
+  --color-cal-sacred-ink: var(--cal-sacred-ink);
+  --color-cal-sacred-border: var(--cal-sacred-border);
+  --color-cal-sacred-dot: var(--cal-sacred-dot);
+  --color-cal-bond-bg: var(--cal-bond-bg);
+  --color-cal-bond-ink: var(--cal-bond-ink);
+  --color-cal-bond-border: var(--cal-bond-border);
+  --color-cal-bond-dot: var(--cal-bond-dot);
+  --color-cal-talk-bg: var(--cal-talk-bg);
+  --color-cal-talk-ink: var(--cal-talk-ink);
+  --color-cal-talk-dot: var(--cal-talk-dot);
+  --color-kundli-strong-bg: var(--kundli-strong-bg);
+  --color-kundli-strong-border: var(--kundli-strong-border);
+  --color-kundli-transit-ring: var(--kundli-transit-ring);
+  --color-wa-green: var(--wa-green);
+  --color-wa-green-hover: var(--wa-green-hover);
+  --radius-card: var(--radius-card);
+  --radius-hero: var(--radius-hero);
   --font-serif: var(--font-fraunces), var(--font-serif-telugu), var(--font-telugu), "Noto Sans Devanagari Variable", Georgia, serif;
   --font-sans: var(--font-instrument), var(--font-telugu), "Noto Sans Devanagari Variable", system-ui, sans-serif;
   --shadow-card: var(--shadow-card);
@@ -107,6 +169,39 @@
 :lang(te) :is(.uppercase, .t-eyebrow), :lang(hi) :is(.uppercase, .t-eyebrow) { text-transform: none; letter-spacing: normal; }
 :lang(te) [class*="tracking-"], :lang(hi) [class*="tracking-"] { letter-spacing: normal; }
 :lang(te) .t-eyebrow, :lang(hi) .t-eyebrow { font-size: var(--text-small); }
+:lang(te) .leading-none, :lang(hi) .leading-none { line-height: 1.25; }
+:lang(te) .leading-tight, :lang(hi) .leading-tight { line-height: 1.35; }
+
+/* Central Share & WhatsApp pill buttons (AA contrast, ≥44px tap target). */
+@utility btn-share {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line-strong);
+  background: var(--paper);
+  padding: 0.5rem 1rem;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink);
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 120ms ease;
+}
+@utility btn-wa {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--wa-green);
+  padding: 0.625rem 1.25rem;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: #ffffff;
+  transition: background-color 150ms ease, transform 120ms ease;
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -153,8 +248,8 @@ body {
 
 /* Small controls keep their look but get a 44px invisible hit area. :where() keeps specificity 0 so utilities like `absolute` still win. */
 @media (pointer: coarse) {
-  :where(main button, main [role="tab"], main [role="radio"], main a[class*="rounded-full"]) { position: relative; }
-  :where(main button, main [role="tab"], main [role="radio"], main a[class*="rounded-full"])::before {
+  :where(body button, body [role="tab"], body [role="radio"], body a[class*="rounded-full"]) { position: relative; }
+  :where(body button, body [role="tab"], body [role="radio"], body a[class*="rounded-full"])::before {
     content: "";
     position: absolute;
     left: 50%;

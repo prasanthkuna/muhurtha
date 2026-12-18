@@ -116,7 +116,7 @@ export function LifeV7({ v, header }: { v: V7View; header?: React.ReactNode }) {
         <Link href={v7ChapterHref(cur.chapter_id)} className="relative block overflow-hidden rounded-2xl border border-gold-accent/40 bg-gradient-to-br from-paper via-paper to-gold-wash/40 px-4 py-4" data-testid="v7-now">
           <div className="flex items-center gap-3">
             <IconMedallion kind="force" id={cur.ad || cur.md || ""} size="lg" active />
-            <div className="min-w-0 pr-8">
+            <div className="min-w-0">
               <p className={label}>{c("chapter")}</p>
               <p className="text-xs font-semibold text-ink-tertiary">{ages(cur) ? `${c("age")} ${ages(cur)} · ` : ""}{span(cur, locale)}</p>
             </div>
@@ -173,7 +173,7 @@ export function ChapterSheetV7({ v, id, backHref = "/life" }: { v: V7View; id: n
         <section className={cn("rounded-2xl border px-4 py-4", cur ? "border-gold-accent/50 bg-gradient-to-br from-paper via-paper to-gold-wash/40" : "border-line bg-paper")}>
           <div className="flex items-center gap-3">
             <IconMedallion kind="force" id={ch.ad || ch.md || ""} size="lg" active={cur} />
-            <div className="min-w-0 pr-8">
+            <div className="min-w-0">
               <p className={label}>{cur ? c("chapter") : past ? c("past") : c("future")}</p>
               <p className="text-xs font-semibold text-ink-tertiary">{ages(ch) ? `${c("age")} ${ages(ch)} · ` : ""}{span(ch, locale)}</p>
             </div>
@@ -191,7 +191,7 @@ export function ChapterSheetV7({ v, id, backHref = "/life" }: { v: V7View; id: n
         {sh ? (
           <ShareUnit source="life" title={ch.title || c("story")} line={paras[0] ?? ""} planet={ch.ad || ch.md}>
           <section className={v7Tile} data-testid="v7-sheet-story">
-            <div className="flex items-center justify-between gap-2 pr-9">
+            <div className="flex items-center justify-between gap-2">
               <p className={label}>{c("story")}</p>
             </div>
             <p className="mt-2 text-body leading-relaxed text-ink-secondary">{paras.slice(0, half).join(" ")}</p>

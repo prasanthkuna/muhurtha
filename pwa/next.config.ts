@@ -17,7 +17,11 @@ const nextConfig: NextConfig = {
   },
   // Type errors fail the build again (scripts/ are Bun-only and excluded in tsconfig).
   async redirects() {
-    return [{ source: "/decode", destination: "/you", permanent: true }];
+    return [
+      { source: "/decode", destination: "/you", permanent: true },
+      { source: "/me", destination: "/you", permanent: true },
+      { source: "/today", destination: "/calendar", permanent: true },
+    ];
   },
   async headers() {
     return [

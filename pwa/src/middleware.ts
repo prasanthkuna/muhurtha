@@ -79,7 +79,7 @@ export async function middleware(request: NextRequest) {
   if (request.nextUrl.pathname === "/" && request.nextUrl.searchParams.has("code")) {
     const url = request.nextUrl.clone();
     url.pathname = "/auth/callback";
-    if (!url.searchParams.has("next")) url.searchParams.set("next", "/you");
+    if (!url.searchParams.has("next")) url.searchParams.set("next", "/calendar");
     return NextResponse.redirect(url, 307);
   }
 

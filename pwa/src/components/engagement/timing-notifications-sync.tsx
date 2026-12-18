@@ -44,7 +44,7 @@ export function TimingNotificationsSync() {
   useEffect(() => {
     applyChartParam(window.location.search);
     clearAppBadgeSafe();
-    if (userId && pathname?.startsWith("/today")) {
+    if (userId && (pathname?.startsWith("/calendar") || pathname?.startsWith("/today"))) {
       void pingTodayOpened();
     }
   }, [pathname, userId, applyChartParam]);

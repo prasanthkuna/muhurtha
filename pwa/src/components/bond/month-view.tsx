@@ -86,7 +86,7 @@ export function MonthView({ facts, text, today }: { facts: MonthFactsView; text:
       {facts.notes.length ? (
         <section className="space-y-2">
           {facts.notes.map((n, i) => (
-            <p key={i} className={cn("rounded-xl px-3 py-2 text-sm", n.code === "romance_lift" ? "bg-[#fbe3d6]/60 text-[#7a3a1d]" : "bg-warning-wash/60 text-warning-ink")}>
+            <p key={i} className={cn("rounded-xl px-3 py-2 text-sm", n.code === "romance_lift" ? "bg-cal-bond-bg/70 text-cal-bond-ink" : "bg-warning-wash/60 text-warning-ink")}>
               {fill(t(`bond.note.${n.code}`), { name: n.who === "a" ? t("bond.love.you") : facts.b_name, from: shortDate(n.from, locale), to: shortDate(n.to, locale) })}
             </p>
           ))}

@@ -32,7 +32,7 @@ export function DecodeV7({ v, chapterTitle, footer, sign }: { v: V7View; chapter
           <OrbitBackdrop />
           <div className="relative flex items-start gap-4">
             <div className="min-w-0 flex-1 space-y-2">
-              <p className="pr-8 text-xs font-semibold text-ink-tertiary">{c("eyebrow")}</p>
+              <p className="text-xs font-semibold text-ink-tertiary">{c("eyebrow")}</p>
               <h1 className="font-serif text-display leading-tight text-ink">{d.title.text}</h1>
             </div>
             {sign?.moonSignKey || sign?.moonSymbol ? (
@@ -71,7 +71,7 @@ export function DecodeV7({ v, chapterTitle, footer, sign }: { v: V7View; chapter
         <ShareUnit source="decode" title={c("gift")} line={d.gift.text} planet="Sun" sheet={{ type: "decode", build: buildFull }}>
         <section className={`${tile} space-y-3`} data-testid="v7-gift-trap">
           <div>
-            <div className="flex items-center justify-between gap-2 pr-9">
+            <div className="flex items-center justify-between gap-2">
               <p className={label}>{c("gift")}</p>
             </div>
             <p className="mt-1 text-body leading-relaxed text-ink-secondary">{d.gift.text}</p>

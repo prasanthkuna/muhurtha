@@ -79,11 +79,11 @@ export async function bondPost<T = Record<string, unknown>>(action: string, extr
 export const PENDING_INVITE_KEY = "muhurta.pendingInvite";
 
 export const DAY_STYLE: Record<DayType, { dot: string; chip: string }> = {
-  warm: { dot: "bg-[#d9825b]", chip: "bg-[#fbe3d6] text-[#8a3f1f]" },
-  talk: { dot: "bg-[#5b8fd9]", chip: "bg-[#e1ebfb] text-[#244a80]" },
-  soft: { dot: "bg-[#9a8fc4]", chip: "bg-[#ece8f7] text-[#4b3f80]" },
-  support_a: { dot: "bg-[#c4a24f]", chip: "bg-gold-wash text-gold-text" },
-  support_b: { dot: "bg-[#c4a24f]", chip: "bg-gold-wash text-gold-text" },
+  warm: { dot: "bg-cal-bond-dot", chip: "bg-cal-bond-bg text-cal-bond-ink" },
+  talk: { dot: "bg-cal-talk-dot", chip: "bg-cal-talk-bg text-cal-talk-ink" },
+  soft: { dot: "bg-cal-sacred-dot", chip: "bg-cal-sacred-bg text-cal-sacred-ink" },
+  support_a: { dot: "bg-cal-gold-dot", chip: "bg-gold-wash text-gold-text" },
+  support_b: { dot: "bg-cal-gold-dot", chip: "bg-gold-wash text-gold-text" },
   ordinary: { dot: "bg-line", chip: "bg-canvas text-ink-tertiary" },
 };
 

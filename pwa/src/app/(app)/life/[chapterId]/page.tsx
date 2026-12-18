@@ -141,7 +141,7 @@ export default function LifeChapterPage() {
       <ShareUnit source="life" title={chapter.title} line={chapter.highlight || chapter.shareHook || chapter.title} planet={chapter.mahadashaLord} sheet={{ type: "chapter", build: buildFull }}>
       <header className="flex gap-4">
         <GrahaMedallion lord={chapter.mahadashaLord} size="lg" shimmer={chapter.tense === "current"} />
-        <div className="min-w-0 flex-1 pr-8">
+        <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-tertiary">
             {[stage, ages].filter(Boolean).join(" · ") || period}
             {chapter.tense === "current" ? (

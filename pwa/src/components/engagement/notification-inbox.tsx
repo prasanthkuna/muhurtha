@@ -3,7 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Bell, Check, GearSix, Sparkle, X } from "@phosphor-icons/react";
+import { Bell, Check, GearSix, X } from "@phosphor-icons/react";
+import { Sheet, SheetHeader } from "@/components/ui/sheet";
+import { EmptyState } from "@/components/ui/empty-state";
+import { cn } from "@/components/ui/cn";
 import { useLocale } from "@/context/locale-context";
 import { useAppData } from "@/context/app-data-context";
 import {
@@ -150,7 +153,7 @@ export function NotificationInbox() {
       setUnread((n) => Math.max(0, n - 1));
     }
     setOpen(false);
-    const target = item.url && item.url.startsWith("/") ? item.url : "/today";
+    const target = item.url && item.url.startsWith("/") ? item.url : "/calendar";
     router.push(target);
   };
 
@@ -160,122 +163,114 @@ export function NotificationInbox() {
         type="button"
         onClick={handleOpen}
         aria-label={copy.aria}
-        data-testid="inbox-bell"
-        className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-secondary ring-1 ring-line transition-colors hover:bg-paper hover:text-gold-text"
+        className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-secondary ring-1 ring-line transition-colors hover:bg-paper hover:text-gold-text"
       >
-        <Bell size={20} weight={unread > 0 ? "duotone" : "light"} aria-hidden />
+        <Bell size={20} weight={unread > 0 ? "fill" : "light"} className={unread > 0 ? "text-gold-text" : ""} aria-hidden />
         {unread > 0 ? (
           <span
-            className="absolute right-2 top-2 h-2 w-2 rounded-full bg-gold-accent ring-2 ring-canvas"
-            aria-label={`${unread} unread`}
+            aria-label={`${unread}`}
+            className="absolute right-2 top-2 flex h-2.5 w-2.5 items-center justify-center rounded-full bg-gold-accent ring-2 ring-canvas"
           />
         ) : null}
       </button>
 
-      {open ? (
-        <div
-          className="fixed inset-0 z-[70] flex items-end justify-center bg-ink/35 backdrop-blur-[2px] sm:items-center"
-          role="dialog"
-          aria-modal="true"
-          aria-label={copy.heading}
-          onClick={() => setOpen(false)}
-        >
-          <div
-            className="flex max-h-[82dvh] w-full max-w-lg flex-col rounded-t-[1.75rem] bg-canvas shadow-2xl ring-1 ring-line sm:rounded-[1.75rem]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b border-line px-5 py-4">
-              <div>
-                <h2 className="font-serif text-lg font-medium text-ink">{copy.heading}</h2>
-                <p className="text-xs text-ink-tertiary">{copy.sub}</p>
-              </div>
-              <div className="flex items-center gap-2">
-                {unread > 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => void handleMarkAllRead()}
-                    className="inline-flex items-center gap-1 rounded-full bg-gold-wash px-3 py-1.5 text-xs font-medium text-gold-text"
-                  >
-                    <Check size={14} weight="bold" aria-hidden />
-                    {copy.markAll}
-                  </button>
-                ) : null}
+      <Sheet
+        open={open}
+        onClose={() => setOpen(false)}
+        tone="canvas"
+        size="tall"
+        labelledBy="notif-inbox-title"
+        testId="notification-inbox-sheet"
+      >
+        <SheetHeader
+          id="notif-inbox-title"
+          eyebrow={copy.heading}
+          title={copy.sub}
+          action={
+            <div className="flex items-center gap-1.5">
+              {unread > 0 ? (
                 <button
                   type="button"
-                  onClick={() => setOpen(false)}
-                  aria-label="Close"
-                  className="flex h-8 w-8 items-center justify-center rounded-full text-ink-secondary hover:bg-paper"
+                  onClick={handleMarkAllRead}
+                  className="inline-flex min-h-11 items-center gap-1 rounded-full border border-line bg-paper px-3 text-xs font-medium text-ink-secondary transition hover:text-gold-text"
                 >
-                  <X size={18} aria-hidden />
+                  <Check size={14} weight="bold" aria-hidden />
+                  {copy.markAll}
                 </button>
-              </div>
-            </div>
-
-            <div className="flex-1 overflow-y-auto px-4 py-3">
-              {loading && items.length === 0 ? (
-                <div className="space-y-2.5 py-4">
-                  {[0, 1, 2].map((i) => (
-                    <div key={i} className="h-16 animate-pulse rounded-2xl bg-paper" />
-                  ))}
-                </div>
-              ) : items.length === 0 ? (
-                <div className="flex flex-col items-center justify-center px-6 py-10 text-center">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gold-wash text-gold-text">
-                    <Sparkle size={22} weight="duotone" aria-hidden />
-                  </div>
-                  <p className="mt-3 font-serif text-base font-medium text-ink">{copy.emptyTitle}</p>
-                  <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">{copy.emptyBody}</p>
-                </div>
-              ) : (
-                <ul className="space-y-2">
-                  {items.map((item) => {
-                    const isUnread = !item.read_at;
-                    const catLabel = copy.cats[item.category || "system"] || copy.cats.system;
-                    return (
-                      <li key={item.id}>
-                        <button
-                          type="button"
-                          onClick={() => void handleTapItem(item)}
-                          className={`w-full rounded-2xl border p-3.5 text-left transition-colors ${
-                            isUnread
-                              ? "border-gold-accent/40 bg-paper shadow-sm"
-                              : "border-line bg-paper/60 hover:bg-paper"
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2 text-[0.7rem]">
-                            <span className="inline-flex items-center gap-1.5 font-medium text-gold-text">
-                              {isUnread ? <span className="h-1.5 w-1.5 rounded-full bg-gold-accent" /> : null}
-                              {catLabel}
-                            </span>
-                            <span className="text-ink-tertiary">{relativeTime(item.sent_at, l)}</span>
-                          </div>
-                          <p className="mt-1 text-sm font-medium text-ink">
-                            {item.title || copy.fallbackTitle}
-                          </p>
-                          {item.body ? (
-                            <p className="mt-0.5 text-xs leading-relaxed text-ink-secondary">{item.body}</p>
-                          ) : null}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
-
-            <div className="border-t border-line px-5 py-3">
-              <Link
-                href="/settings"
+              ) : null}
+              <button
+                type="button"
                 onClick={() => setOpen(false)}
-                className="flex w-full items-center justify-center gap-2 rounded-full bg-paper py-2.5 text-xs font-medium text-ink-secondary ring-1 ring-line transition-colors hover:text-gold-text"
+                aria-label={l === "te" ? "మూసివేయండి" : l === "hi" ? "बंद करें" : "Close"}
+                className="flex h-11 w-11 items-center justify-center rounded-full text-ink-secondary ring-1 ring-line transition-colors hover:bg-paper hover:text-ink"
               >
-                <GearSix size={15} weight="light" aria-hidden />
-                {copy.manage}
-              </Link>
+                <X size={18} weight="bold" aria-hidden />
+              </button>
             </div>
+          }
+        />
+
+        {loading && items.length === 0 ? (
+          <div className="space-y-2.5 py-2">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="skeleton h-16 w-full rounded-2xl" />
+            ))}
           </div>
+        ) : items.length === 0 ? (
+          <EmptyState
+            icon={<Bell size={22} weight="light" aria-hidden />}
+            title={copy.emptyTitle}
+            body={copy.emptyBody}
+          />
+        ) : (
+          <ul className="space-y-2.5 pb-4">
+            {items.map((item) => {
+              const isUnread = !item.clicked_at;
+              const catLabel =
+                copy.cats[item.category ?? "general"] ?? copy.cats.general ?? item.category ?? "";
+              return (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    onClick={() => handleTapItem(item)}
+                    className={cn(
+                      "w-full rounded-2xl border p-3.5 text-left transition-colors",
+                      isUnread
+                        ? "border-gold-accent/40 bg-paper shadow-card"
+                        : "border-line bg-paper/70 hover:bg-paper",
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-meta">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-gold-text">
+                        {isUnread ? <span className="h-1.5 w-1.5 rounded-full bg-gold-accent" /> : null}
+                        {catLabel}
+                      </span>
+                      <span className="text-ink-tertiary">{relativeTime(item.sent_at, l)}</span>
+                    </div>
+                    <p className="mt-1 text-sm font-medium text-ink">
+                      {item.title || copy.fallbackTitle}
+                    </p>
+                    {item.body ? (
+                      <p className="mt-0.5 text-xs leading-relaxed text-ink-secondary">{item.body}</p>
+                    ) : null}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        <div className="sticky bottom-0 border-t border-line bg-canvas/95 pt-3 backdrop-blur-sm">
+          <Link
+            href="/settings"
+            onClick={() => setOpen(false)}
+            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-paper px-4 text-sm font-medium text-ink-secondary ring-1 ring-line transition-colors hover:text-gold-text"
+          >
+            <GearSix size={16} weight="light" aria-hidden />
+            {copy.manage}
+          </Link>
         </div>
-      ) : null}
+      </Sheet>
     </>
   );
 }

@@ -66,7 +66,7 @@ export function DecodeV6({ d6, luck, footer }: { d6: Decode6View; luck: NatalLuc
       >
         <OrbitBackdrop />
         <div className="relative space-y-2">
-          <p className="pr-10 text-xs font-semibold uppercase tracking-[0.14em] text-ink-tertiary">{t("d6.eyebrow")}</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-tertiary">{t("d6.eyebrow")}</p>
           <h1 className="font-serif text-display leading-tight text-ink">{p.title}</h1>
           <p className="text-lead leading-relaxed text-ink-secondary">{p.one_liner}</p>
           {p.why ? <p className="pt-1 text-sm leading-relaxed text-ink-tertiary" data-testid="decode6-why">{p.why}</p> : null}
@@ -112,7 +112,7 @@ export function DecodeV6({ d6, luck, footer }: { d6: Decode6View; luck: NatalLuc
       {/* Gift and shadow */}
       <ShareUnit source="decode" title={t("d6.superpower")} line={p.superpower} planet="Sun" sheet={{ type: "decode", build: buildFull }}>
       <section className={`${tile} space-y-3`} data-testid="decode6-trio">
-        <div className="pr-8"><Row title={t("d6.superpower")} body={p.superpower} /></div>
+        <div ><Row title={t("d6.superpower")} body={p.superpower} /></div>
         {p.hidden_strength ? <Row title={t("d6.hidden")} body={p.hidden_strength} /> : null}
         <div>
           <p className={label}>{t("d6.trap")}</p>

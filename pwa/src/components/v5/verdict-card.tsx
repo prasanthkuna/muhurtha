@@ -43,7 +43,7 @@ export function VerdictCard({
   return (
     <ShareUnit source="today" title={t(`verdict.${cal.tone}`)} line={line} planet="Sun" sheet={sheet ? { type: "today", build: sheet } : undefined}>
     <section className={cn("rounded-2xl border px-4 py-4", TONE_STYLE[cal.tone])} data-testid="verdict-card" data-tone={cal.tone}>
-      <div className="flex items-center gap-2 pr-9">
+      <div className="flex items-center gap-2">
         <span className={cn("h-2.5 w-2.5 rounded-full", DOT[cal.tone])} aria-hidden />
         <p className="text-sm font-semibold text-ink" data-testid="verdict-tone">{t(`verdict.${cal.tone}`)}</p>
       </div>

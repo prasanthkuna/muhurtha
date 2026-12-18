@@ -23,7 +23,7 @@ export function MatchView({ match, text }: { match: MatchFull; text: MatchText |
       {text ? (
         <ShareUnit source="bond" title={text.headline} fallbackTitle={t(`bond.band.${match.band}`)} names={names} line={withoutNames(text.summary, names) || withoutNames(text.headline, names)}>
         <section className="rounded-3xl border border-gold-accent/25 bg-paper px-5 py-5">
-          <h2 className="pr-9 font-serif text-title leading-snug text-ink">{text.headline}</h2>
+          <h2 className="font-serif text-title leading-snug text-ink">{text.headline}</h2>
           <p className="mt-2 text-body leading-relaxed text-ink-secondary">{text.summary}</p>
         </section>
         </ShareUnit>
@@ -59,7 +59,7 @@ export function MatchView({ match, text }: { match: MatchFull; text: MatchText |
           return (
             <ShareUnit key={k.id} source="bond" title={t(`bond.koota.${k.id}`)} fallbackTitle={t(`bond.band.${match.band}`)} names={names} line={withoutNames(plain.get(k.id), names) || t(`bond.kootaWhat.${k.id}`)}>
             <div className="rounded-[1.25rem] border border-line bg-paper shadow-card px-4 py-3" data-testid={`koota-${k.id}`}>
-              <div className="flex items-baseline justify-between gap-3 pr-9">
+              <div className="flex items-baseline justify-between gap-3">
                 <p className="text-sm font-semibold text-ink">{t(`bond.koota.${k.id}`)}</p>
                 <p className="tabular-nums text-sm text-ink-secondary">
                   <span className="font-semibold text-ink">{k.points}</span> / {k.max}
@@ -93,7 +93,7 @@ export function MatchView({ match, text }: { match: MatchFull; text: MatchText |
           </section>
           <ShareUnit source="bond" title={t("bond.practise")} fallbackTitle={t(`bond.band.${match.band}`)} names={names} line={withoutNames(text.practise, names)}>
           <section className="rounded-2xl bg-gold-wash/40 px-4 py-3">
-            <h3 className="pr-9 text-sm font-semibold text-gold-text">{t("bond.practise")}</h3>
+            <h3 className="text-sm font-semibold text-gold-text">{t("bond.practise")}</h3>
             <p className="mt-1 text-body leading-relaxed text-ink">{text.practise}</p>
           </section>
           </ShareUnit>

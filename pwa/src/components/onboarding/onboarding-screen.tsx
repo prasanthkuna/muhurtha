@@ -131,7 +131,7 @@ export function OnboardingScreen() {
       // Start the reading, then hand off to Decode right away: its Navagraha loader shows the
       // real job progress. Never hold the user here for more than a few seconds.
       await Promise.race([startChartGeneration(locale), new Promise((r) => setTimeout(r, 12_000))]);
-      router.replace("/you");
+      router.replace("/past?welcome=1");
     } catch (err) {
       setError(err instanceof Error ? err.message : t("onboarding.saveFailed"));
       setBusy(false);
@@ -189,6 +189,15 @@ export function OnboardingScreen() {
 
       <form onSubmit={(e) => void onSubmit(e)} className="mt-5 space-y-4" data-testid="onboarding-form">
         <BirthDetailsFields values={values} onChange={patch} />
+            {values.timeMode === "unknown" ? (
+              <div className="rounded-xl border border-gold-accent/25 bg-gold-wash/60 px-3.5 py-2.5 text-xs leading-relaxed text-ink-secondary">
+                {locale === "te"
+                  ? "పుట్టిన సమయం తెలియకపోయినా పర్వాలేదు — మీ చంద్ర రాశి, నక్షత్రం మరియు దశల ఆధారంగా కచ్చితమైన ఫలితాలను చూపిస్తాము. సమయం తెలిసినప్పుడు ఎప్పుడైనా సెట్టింగ్స్‌లో అప్‌డేట్ చేసుకోవచ్చు."
+                  : locale === "hi"
+                    ? "जन्म का समय न पता हो तो भी चिंता न करें — हम आपकी चंद्र राशि, नक्षत्र और दशा के आधार पर सटीक पठन तैयार करेंगे। बाद में समय पता चलने पर आप सेटिंग्स में अपडेट कर सकते हैं।"
+                    : "No exact birth time? We’ll build an honest Chandra (Moon) chart and Dasha timeline — and clearly flag anything that needs exact time. You can add it anytime in Settings."}
+              </div>
+            ) : null}
 
         {error ? (
           <p className="text-sm text-warning-ink" role="alert">

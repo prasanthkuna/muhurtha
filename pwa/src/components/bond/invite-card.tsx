@@ -36,7 +36,7 @@ export function InviteCard({ link, myName, onChanged }: { link: LinkView; myName
             href={`https://wa.me/?text=${encodeURIComponent(message)}`}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-[#25D366] text-sm font-semibold text-white"
+            className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-wa-green hover:bg-wa-green-hover text-sm font-semibold text-white"
             data-testid="invite-whatsapp"
           >
             {t("bond.invite.whatsapp")}

@@ -65,7 +65,7 @@ function MatchInner() {
           <p className="mx-auto mt-3 max-w-xs text-center text-sm leading-relaxed text-ink-secondary">{t(`bond.bandLine.${res.band}`)}</p>
           {res.approximate ? <p className="mt-2 text-center text-xs text-ink-tertiary">{t("bond.approx")}</p> : null}
           <div className="mt-4 grid grid-cols-2 gap-2">
-            <a href={`https://wa.me/?text=${encodeURIComponent(`${shareText} ${shareUrl}`)}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#25D366] text-sm font-semibold text-white" data-testid="public-share-wa">
+            <a href={`https://wa.me/?text=${encodeURIComponent(`${shareText} ${shareUrl}`)}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center justify-center rounded-full bg-wa-green hover:bg-wa-green-hover text-sm font-semibold text-white" data-testid="public-share-wa">
               {t("bond.invite.whatsapp")}
             </a>
             <button type="button" onClick={() => void shareLink(shareText, shareUrl)} className="inline-flex min-h-11 items-center justify-center rounded-full border border-line text-sm font-semibold text-ink">

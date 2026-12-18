@@ -21,9 +21,9 @@ type Member = {
 type FamilyResp = { outlook: Phase[]; members: Member[]; approximate: boolean };
 
 const TONE_CHIP: Record<string, string> = {
-  supportive: "bg-[#cfe7d7] text-success-ink",
-  mixed: "bg-[#f3e2bd] text-gold-text",
-  rest: "bg-[#ddd5f3] text-[#4b3f80]",
+  supportive: "bg-cal-good-bg text-cal-good-ink",
+  mixed: "bg-cal-gold-bg text-cal-gold-ink",
+  rest: "bg-cal-sacred-bg text-cal-sacred-ink",
 };
 
 export default function FamilyPage() {

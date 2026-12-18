@@ -291,7 +291,7 @@ function RichChainText({
 }) {
   const segs = useMemo(() => parseWhyTokens(text), [text]);
   return (
-    <p className="text-[13.5px] leading-relaxed text-ink">
+    <p className="text-sm leading-relaxed text-ink">
       {segs.map((s, idx) => {
         if (s.planet) {
           const g = s.planet;
@@ -516,7 +516,7 @@ export function ExplainableKundli({
         </div>
 
         <div className="flex items-center gap-1.5">
-          <div className="inline-flex rounded-full border border-line bg-sunken p-0.5 text-[11px] font-medium">
+          <div className="inline-flex rounded-full border border-line bg-sunken p-0.5 text-meta font-medium">
             <button
               type="button"
               onClick={() => setLayout("south")}
@@ -561,7 +561,7 @@ export function ExplainableKundli({
         <div className="rounded-2xl border border-gold-accent/60 bg-gold-wash/60 p-3.5 shadow-xs">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 space-y-1">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-gold-text">
+              <p className="text-meta font-semibold uppercase tracking-wider text-gold-text">
                 {ui.step} {tourStep} / {tourSteps.length}
               </p>
               <p className="text-sm font-bold text-ink">{tourSteps[tourStep - 1].title}</p>
@@ -597,7 +597,7 @@ export function ExplainableKundli({
 
       {/* Life-Lens filter pills */}
       <div className="space-y-1.5">
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Life lens filters">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label={lang === "te" ? "జీవిత అంశాల ఫిల్టర్లు" : lang === "hi" ? "जीवन क्षेत्र फ़िल्टर" : "Life lens filters"}>
           {(["all", "active", "career", "money", "love", "yogas"] as const).map((id) => {
             const active = lens === id && !selectedPlanet;
             return (
@@ -633,27 +633,27 @@ export function ExplainableKundli({
           role="img"
           aria-label={ui.chartAria}
           data-testid="rashi-chart"
-          className="block h-auto w-full select-none rounded-2xl border border-line bg-[#FFFCF6] shadow-card"
+          className="block h-auto w-full select-none rounded-2xl border border-line bg-paper shadow-card"
         >
           {layout === "south" ? (
             <>
               {/* Center court */}
-              <rect x={100} y={100} width={200} height={200} fill="#F1ECE1" stroke="#D9CDB6" strokeWidth={1.1} />
-              <text x={200} y={178} textAnchor="middle" fill="#8A601C" fontSize={11} fontWeight={700} letterSpacing="0.08em">
-                {model.lagna !== null ? ui.lagna.toUpperCase() : ui.moonAnchor.toUpperCase()}
+              <rect x={100} y={100} width={200} height={200} fill="var(--sunken)" stroke="var(--kundli-strong-border)" strokeWidth={1.1} />
+              <text x={200} y={178} textAnchor="middle" fill="var(--gold-text)" fontSize={11} fontWeight={700} letterSpacing="0.08em">
+                {model.lagna !== null ? (lang === "en" ? ui.lagna.toUpperCase() : ui.lagna) : (lang === "en" ? ui.moonAnchor.toUpperCase() : ui.moonAnchor)}
               </text>
-              <text x={200} y={200} textAnchor="middle" fill="#242019" fontSize={15} fontWeight={700}>
+              <text x={200} y={200} textAnchor="middle" fill="var(--ink)" fontSize={15} fontWeight={700}>
                 {anchorSignName}
               </text>
-              <text x={200} y={220} textAnchor="middle" fill="#5A5248" fontSize={11.5}>
+              <text x={200} y={220} textAnchor="middle" fill="var(--ink-secondary)" fontSize={11.5}>
                 {anchorSignName === moonSignName ? anchorSignName : `${anchorSignName} · ${moonSignName}`}
               </text>
               {selectedPlanet ? (
-                <text x={200} y={244} textAnchor="middle" fill="#8A601C" fontSize={11} fontWeight={700}>
+                <text x={200} y={244} textAnchor="middle" fill="var(--gold-text)" fontSize={11} fontWeight={700}>
                   {ui.influence} · {PNAME_L[lang][selectedPlanet]}
                 </text>
               ) : (
-                <text x={200} y={244} textAnchor="middle" fill="#6E655A" fontSize={10.5}>
+                <text x={200} y={244} textAnchor="middle" fill="var(--ink-secondary)" fontSize={10.5}>
                   {ui.tapHint}
                 </text>
               )}
@@ -672,9 +672,9 @@ export function ExplainableKundli({
                 const isDim = dimOthers && !isLit && !isOwn && !isAsp;
 
                 const fill =
-                  isLit ? "#F6EEDA" :
-                  isStrong ? "#FBF1D6" :
-                  "#FFFCF6";
+                  isLit ? "var(--gold-wash)" :
+                  isStrong ? "var(--kundli-strong-bg)" :
+                  "var(--paper)";
 
                 const pts = spots(occ.length, x + 50, y + 58, 1);
 
@@ -686,7 +686,7 @@ export function ExplainableKundli({
                     aria-label={`${ui.house} ${h} ${ROOMS_L[lang][h - 1]} ${SIGNS_L[lang][sign]}`}
                     onClick={() => pickRoom(h)}
                     onKeyDown={onCellKey(h)}
-                    style={{ cursor: "pointer", opacity: isDim ? 0.38 : 1, transition: "opacity 160ms ease" }}
+                    style={{ cursor: "pointer", opacity: isDim ? 0.58 : 1, transition: "opacity 160ms ease" }}
                   >
                     <rect
                       x={x}
@@ -694,7 +694,7 @@ export function ExplainableKundli({
                       width={100}
                       height={100}
                       fill={fill}
-                      stroke={isLit ? "#8A601C" : "#D9CDB6"}
+                      stroke={isLit ? "var(--gold-text)" : "var(--kundli-strong-border)"}
                       strokeWidth={isLit ? 2.2 : 1.1}
                     />
                     {isOwn && !isLit ? (
@@ -704,7 +704,7 @@ export function ExplainableKundli({
                         width={95}
                         height={95}
                         fill="none"
-                        stroke="#8A601C"
+                        stroke="var(--gold-text)"
                         strokeWidth={1.6}
                         strokeDasharray="4 3"
                       />
@@ -716,7 +716,7 @@ export function ExplainableKundli({
                         width={94}
                         height={94}
                         fill="none"
-                        stroke="#C8702A"
+                        stroke="var(--kundli-transit-ring)"
                         strokeWidth={1.8}
                       />
                     ) : null}
@@ -724,13 +724,13 @@ export function ExplainableKundli({
                     {/* Gold "You start here · Lagna" corner badge on House 1 */}
                     {h === 1 ? (
                       <g>
-                        <path d={`M${x} ${y} L${x + 24} ${y} L${x} ${y + 24} Z`} fill="#8A601C" />
-                        <text x={x + 4} y={y + 10} fill="#FFFCF6" fontSize={7.5} fontWeight={700}>
+                        <path d={`M${x} ${y} L${x + 24} ${y} L${x} ${y + 24} Z`} fill="var(--gold-text)" />
+                        <text x={x + 4} y={y + 10} fill="var(--paper)" fontSize={7.5} fontWeight={700}>
                           1
                         </text>
                       </g>
                     ) : (
-                      <text x={x + 6} y={y + 13} fill="#6E655A" fontSize={9.5} fontWeight={600}>
+                      <text x={x + 6} y={y + 13} fill="var(--ink-secondary)" fontSize={9.5} fontWeight={600}>
                         {h}
                       </text>
                     )}
@@ -739,7 +739,7 @@ export function ExplainableKundli({
                     <text
                       x={h === 1 ? x + 22 : x + 20}
                       y={y + 13}
-                      fill={h === 1 ? "#8A601C" : "#5A5248"}
+                      fill={h === 1 ? "var(--gold-text)" : "var(--ink-secondary)"}
                       fontSize={9.5}
                       fontWeight={h === 1 ? 700 : 600}
                     >
@@ -748,12 +748,12 @@ export function ExplainableKundli({
 
                     {/* Aspect dot badge in influence view */}
                     {isAsp ? (
-                      <circle cx={x + 90} cy={y + 11} r={4} fill="#8A601C" />
+                      <circle cx={x + 90} cy={y + 11} r={4} fill="var(--gold-text)" />
                     ) : null}
 
                     {/* Subtle secondary label */}
                     {mode === "plain" ? (
-                      <text x={x + 94} y={y + 94} textAnchor="end" fill="#9A8F7E" fontSize={8}>
+                      <text x={x + 94} y={y + 94} textAnchor="end" fill="var(--ink-tertiary)" fontSize={8}>
                         {SIGNS_L[lang][sign]}
                       </text>
                     ) : null}
@@ -771,16 +771,16 @@ export function ExplainableKundli({
                           style={{ cursor: "pointer" }}
                         >
                           {pSelected ? (
-                            <circle r={pt.s * 0.65} fill="none" stroke="#8A601C" strokeWidth={1.6} />
+                            <circle r={pt.s * 0.65} fill="none" stroke="var(--gold-text)" strokeWidth={1.6} />
                           ) : null}
                           <g transform={`scale(${orbScale})`}>
                             <GrahaOrbShape graha={p.graha} uid={`${uid}s_${p.graha}_`} />
                           </g>
                           {p.dignity === "exalted" ? (
-                            <StarMark x={pt.s * 0.44} y={-pt.s * 0.42} s={4.2} color="#8A601C" />
+                            <StarMark x={pt.s * 0.44} y={-pt.s * 0.42} s={4.2} color="var(--gold-text)" />
                           ) : null}
                           {p.retro ? (
-                            <text x={pt.s * 0.48} y={pt.s * 0.36} fill="#C8702A" fontSize={7.5} fontWeight={800}>
+                            <text x={pt.s * 0.48} y={pt.s * 0.36} fill="var(--kundli-transit-ring)" fontSize={7.5} fontWeight={800}>
                               R
                             </text>
                           ) : null}
@@ -788,7 +788,7 @@ export function ExplainableKundli({
                             x={0}
                             y={pt.s * 0.6 + 8}
                             textAnchor="middle"
-                            fill="#242019"
+                            fill="var(--ink)"
                             fontSize={9}
                             fontWeight={700}
                           >
@@ -817,7 +817,7 @@ export function ExplainableKundli({
                 const isAsp = asp.has(h);
                 const isStrong = strong.has(h);
                 const isDim = dimOthers && !isLit && !isOwn && !isAsp;
-                const fill = isLit ? "#F6EEDA" : isStrong ? "#FBF1D6" : "#FFFCF6";
+                const fill = isLit ? "var(--gold-wash)" : isStrong ? "var(--kundli-strong-bg)" : "var(--paper)";
                 const pts = spots(occ.length, cx, cy + 4, 0.78);
 
                 return (
@@ -828,12 +828,12 @@ export function ExplainableKundli({
                     aria-label={`${ui.house} ${h} ${ROOMS_L[lang][h - 1]} ${SIGNS_L[lang][sign]}`}
                     onClick={() => pickRoom(h)}
                     onKeyDown={onCellKey(h)}
-                    style={{ cursor: "pointer", opacity: isDim ? 0.38 : 1, transition: "opacity 160ms ease" }}
+                    style={{ cursor: "pointer", opacity: isDim ? 0.58 : 1, transition: "opacity 160ms ease" }}
                   >
                     <polygon
                       points={poly}
                       fill={fill}
-                      stroke={isLit ? "#8A601C" : "#D9CDB6"}
+                      stroke={isLit ? "var(--gold-text)" : "var(--kundli-strong-border)"}
                       strokeWidth={isLit ? 2.2 : 1.1}
                       strokeDasharray={isOwn && !isLit ? "4 3" : undefined}
                     />
@@ -841,13 +841,13 @@ export function ExplainableKundli({
                       x={cx}
                       y={cy - (occ.length ? 22 : 4)}
                       textAnchor="middle"
-                      fill={h === 1 ? "#8A601C" : "#6E655A"}
+                      fill={h === 1 ? "var(--gold-text)" : "var(--ink-secondary)"}
                       fontSize={9}
                       fontWeight={h === 1 ? 700 : 600}
                     >
                       {mode === "plain" ? `${h}·${SHORT_ROOMS_L[lang][h - 1]}` : `${sign + 1}`}
                     </text>
-                    {isAsp ? <circle cx={cx + 18} cy={cy - 22} r={3.5} fill="#8A601C" /> : null}
+                    {isAsp ? <circle cx={cx + 18} cy={cy - 22} r={3.5} fill="var(--gold-text)" /> : null}
                     {occ.map((p, i) => {
                       const pt = pts[i];
                       const orbScale = pt.s / 64;
@@ -861,7 +861,7 @@ export function ExplainableKundli({
                           <g transform={`scale(${orbScale})`}>
                             <GrahaOrbShape graha={p.graha} uid={`${uid}n_${p.graha}_`} />
                           </g>
-                          <text x={0} y={pt.s * 0.62 + 7} textAnchor="middle" fill="#242019" fontSize={8} fontWeight={700}>
+                          <text x={0} y={pt.s * 0.62 + 7} textAnchor="middle" fill="var(--ink)" fontSize={8} fontWeight={700}>
                             {GRAHA_ABBR[lang][p.graha]}
                           </text>
                         </g>
@@ -874,9 +874,9 @@ export function ExplainableKundli({
           )}
         </svg>
         {model.lagna !== null ? (
-          <div className="mt-1.5 flex items-center justify-between text-[11px] text-ink-tertiary">
+          <div className="mt-1.5 flex items-center justify-between text-meta text-ink-tertiary">
             <span className="inline-flex items-center gap-1.5 font-medium text-gold-text">
-              <span className="inline-block h-2 w-2 rounded-xs bg-[#8A601C]" aria-hidden />
+              <span className="inline-block h-2 w-2 rounded-xs bg-gold-accent" aria-hidden />
               {ui.startHere}
             </span>
             <label className="inline-flex cursor-pointer items-center gap-1.5 text-ink-secondary">
@@ -884,7 +884,7 @@ export function ExplainableKundli({
                 type="checkbox"
                 checked={tint}
                 onChange={(e) => setTint(e.target.checked)}
-                className="h-3.5 w-3.5 accent-[#8A601C]"
+                className="h-3.5 w-3.5 accent-gold-accent"
               />
               <span>{ui.strength}</span>
             </label>
@@ -894,14 +894,14 @@ export function ExplainableKundli({
 
       {/* Compact legend when tint or planet influence view is active */}
       {selectedPlanet ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-sunken/70 px-3 py-2 text-[11px] text-ink-secondary">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-sunken/70 px-3 py-2 text-meta text-ink-secondary">
           <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-3 w-3 rounded-xs border border-dashed border-[#8A601C]" />
+              <span className="inline-block h-3 w-3 rounded-xs border border-dashed border-gold-accent" />
               {ui.legendOwns}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-2 w-2 rounded-full bg-[#8A601C]" />
+              <span className="inline-block h-2 w-2 rounded-full bg-gold-accent" />
               {ui.legendAspect}
             </span>
           </div>
@@ -910,13 +910,13 @@ export function ExplainableKundli({
           </button>
         </div>
       ) : tint ? (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-sunken/70 px-3 py-2 text-[11px] text-ink-secondary">
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-sunken/70 px-3 py-2 text-meta text-ink-secondary">
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-3 w-3 rounded-xs border border-[#D9CDB6] bg-[#FBF1D6]" />
+            <span className="inline-block h-3 w-3 rounded-xs border border-kundli-strong-border bg-kundli-strong-bg" />
             {ui.legendTint}
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-3 w-3 rounded-xs border-2 border-[#C8702A] bg-paper" />
+            <span className="inline-block h-3 w-3 rounded-xs border-2 border-kundli-transit-ring bg-paper" />
             {ui.legendTransit}
           </span>
         </div>
@@ -931,7 +931,7 @@ export function ExplainableKundli({
         >
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-[11px] font-medium text-ink-tertiary">
+              <p className="text-meta font-medium text-ink-tertiary">
                 {ui.house} {room} · {ROOMS_L[lang][room - 1]} · {SIGNS_L[lang][signOfHouse(model.anchor, room)]}
                 {roomStory.occupants.length === 0 ? ` · ${ui.empty}` : ""}
               </p>
@@ -948,7 +948,7 @@ export function ExplainableKundli({
           </div>
 
           <div className="space-y-1">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-gold-text">{ui.why}</p>
+            <p className="text-meta font-semibold uppercase tracking-wider text-gold-text">{ui.why}</p>
             <RichChainText text={roomStory.why} lang={lang} onPlanet={pickPlanet} onRoom={pickRoom} />
           </div>
 
@@ -987,7 +987,7 @@ export function ExplainableKundli({
               >
                 <GrahaIcon graha={g} size={18} decorative />
                 <span>{PNAME_L[lang][g]}</span>
-                <span className="text-[10px] text-gold-text" aria-hidden>
+                <span className="text-meta text-gold-text" aria-hidden>
                   ◉
                 </span>
               </button>
@@ -997,11 +997,11 @@ export function ExplainableKundli({
           {/* Side-by-side Watch-out and Work with it */}
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div className="rounded-xl border border-line bg-sunken/70 p-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">{ui.shadow}</p>
+              <p className="text-meta font-semibold uppercase tracking-wider text-ink-secondary">{ui.shadow}</p>
               <p className="mt-1 text-xs leading-relaxed text-ink">{roomStory.shadow}</p>
             </div>
             <div className="rounded-xl border border-gold-accent/35 bg-gold-wash/55 p-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-gold-text">{ui.lever}</p>
+              <p className="text-meta font-semibold uppercase tracking-wider text-gold-text">{ui.lever}</p>
               <p className="mt-1 text-xs leading-relaxed text-ink">{roomStory.lever}</p>
             </div>
           </div>
@@ -1035,7 +1035,7 @@ export function ExplainableKundli({
                     {badges.map((b) => (
                       <span
                         key={b}
-                        className="rounded-full bg-gold-wash px-2 py-0.5 text-[10px] font-semibold text-gold-text"
+                        className="rounded-full bg-gold-wash px-2 py-0.5 text-meta font-semibold text-gold-text"
                       >
                         {b}
                       </span>
@@ -1060,17 +1060,17 @@ export function ExplainableKundli({
             <p className="text-sm font-semibold text-ink">{planetStory.job}</p>
 
             <div className="space-y-1">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-gold-text">{ui.doingLbl}</p>
+              <p className="text-meta font-semibold uppercase tracking-wider text-gold-text">{ui.doingLbl}</p>
               <RichChainText text={planetStory.doing} lang={lang} onPlanet={pickPlanet} onRoom={pickRoom} />
             </div>
 
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <div className="rounded-xl border border-gold-accent/35 bg-gold-wash/55 p-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-gold-text">{ui.bestLbl}</p>
+                <p className="text-meta font-semibold uppercase tracking-wider text-gold-text">{ui.bestLbl}</p>
                 <p className="mt-1 text-xs leading-relaxed text-ink">{planetStory.best}</p>
               </div>
               <div className="rounded-xl border border-line bg-sunken/70 p-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">{ui.watchLbl}</p>
+                <p className="text-meta font-semibold uppercase tracking-wider text-ink-secondary">{ui.watchLbl}</p>
                 <p className="mt-1 text-xs leading-relaxed text-ink">{planetStory.watch}</p>
               </div>
             </div>
@@ -1079,7 +1079,7 @@ export function ExplainableKundli({
             <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-xs">
               {p.rules.length > 0 ? (
                 <>
-                  <span className="text-[11px] font-semibold text-ink-tertiary">{ui.owns}:</span>
+                  <span className="text-meta font-semibold text-ink-tertiary">{ui.owns}:</span>
                   {p.rules.map((rh) => (
                     <button
                       key={"own-" + rh}
@@ -1094,7 +1094,7 @@ export function ExplainableKundli({
               ) : null}
               {p.aspects.length > 0 ? (
                 <>
-                  <span className="ml-1 text-[11px] font-semibold text-ink-tertiary">{ui.looksAt}:</span>
+                  <span className="ml-1 text-meta font-semibold text-ink-tertiary">{ui.looksAt}:</span>
                   {p.aspects.map((ah) => (
                     <button
                       key={"asp-" + ah}
@@ -1114,7 +1114,7 @@ export function ExplainableKundli({
 
       {/* 9-Graha tappable strip */}
       <div className="space-y-1.5">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-tertiary">{ui.allGrahas}</p>
+        <p className="text-meta font-semibold uppercase tracking-wider text-ink-tertiary">{ui.allGrahas}</p>
         <div className="grid grid-cols-9 gap-1">
           {ALL_GRAHAS.map((g) => {
             const p = model.planets.find((x) => x.graha === g);
@@ -1134,8 +1134,8 @@ export function ExplainableKundli({
                 )}
               >
                 <GrahaIcon graha={g} size={24} decorative />
-                <span className="text-[10px] font-semibold leading-none text-ink">{GRAHA_ABBR[lang][g]}</span>
-                <span className="text-[9px] leading-none text-ink-tertiary">{p ? p.house : ""}</span>
+                <span className="text-meta font-semibold leading-none text-ink">{GRAHA_ABBR[lang][g]}</span>
+                <span className="text-meta leading-none text-ink-tertiary">{p ? p.house : ""}</span>
               </button>
             );
           })}

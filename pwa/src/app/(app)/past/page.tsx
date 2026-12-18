@@ -14,6 +14,7 @@ import { cn } from "@/components/ui/cn";
 import { EmptyState } from "@/components/ui/empty-state";
 import { toast } from "@/components/ui/providers";
 import { Surface } from "@/components/ui/surface";
+import { ShareCardButton } from "@/components/share/share-button";
 
 const KEY = "muh_past_marks_v1";
 type Mark = "yes" | "partly" | "no";
@@ -113,7 +114,7 @@ export default function PastPage() {
                       aria-checked={mark === m}
                       onClick={() => set(line.why, m)}
                       className={cn(
-                        "min-h-10 rounded-full text-sm font-medium transition",
+                        "min-h-11 rounded-full text-sm font-medium transition",
                         mark === m ? "bg-paper text-gold-text shadow-card" : "text-ink-secondary",
                       )}
                     >
@@ -121,6 +122,24 @@ export default function PastPage() {
                     </button>
                   ))}
                 </div>
+                {mark && mark !== "no" ? (
+                  <div className="mt-3 flex justify-end border-t border-line pt-2.5">
+                    <ShareCardButton
+                      type="quote"
+                      build={() => ({
+                        title: line.why,
+                        value: (line as { when?: string }).when || t("fc.pastTitle"),
+                        subtitle:
+                          locale === "te"
+                            ? "నా గతంతో సరిచూసుకున్నాను · కచ్చితంగా సరిపోయింది"
+                            : locale === "hi"
+                              ? "अपने अतीत से क्रॉस-चेक किया · बिल्कुल सटीक"
+                              : "Cross-checked against my past · Spot on",
+                        glyph: "decode",
+                      })}
+                    />
+                  </div>
+                ) : null}
               </Surface>
             </li>
           );
@@ -155,9 +174,14 @@ export default function PastPage() {
         </section>
       ) : null}
 
-      <Link href="/forecast" className="inline-flex min-h-11 items-center text-sm font-semibold text-gold-text">
-        {t("nav.forecast")} →
-      </Link>
+      <div className="flex flex-wrap items-center gap-3 pt-2">
+        <Link href="/you" className="inline-flex min-h-11 items-center rounded-full border border-gold-accent/40 bg-paper px-4 text-sm font-semibold text-gold-text transition hover:bg-gold-wash/50">
+          {locale === "te" ? "మీ జాతకం చూడండి →" : locale === "hi" ? "अपनी कुंडली जानिए →" : "Explore your chart →"}
+        </Link>
+        <Link href="/calendar" className="inline-flex min-h-11 items-center rounded-full bg-gold-button px-4 text-sm font-semibold text-white shadow-card transition hover:brightness-105">
+          {locale === "te" ? "మీ క్యాలెండర్ →" : locale === "hi" ? "आपका कैलेंडर →" : "Open your calendar →"}
+        </Link>
+      </div>
     </div>
   );
 }

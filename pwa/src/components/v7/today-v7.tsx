@@ -13,7 +13,7 @@ export function TodayV7({ v, date, isToday, onTomorrow }: {
   return (
     <ShareUnit source="today" title={entry.title} line={entry.text}>
       <article className="reading-day" lang={v.locale} data-testid="v7-today">
-        <h1 className="pr-9">{entry.title}</h1>
+        <h1 >{entry.title}</h1>
         <p>{entry.text}</p>
         {entry.tip && entry.tip !== entry.text ? (
           <p className="border-l-2 border-gold-accent pl-3 text-ink-secondary">{entry.tip}</p>

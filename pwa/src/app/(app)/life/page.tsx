@@ -265,7 +265,7 @@ function StoryCard({ text, t }: { text: string; t: (key: string) => string }) {
   return (
     <ShareUnit source="life" title={t("life5.storyTitle")} line={text}>
     <section className="rounded-[1.25rem] border border-line bg-paper shadow-card px-5 py-4" data-testid="life-story">
-      <p className="pr-9 text-xs font-semibold uppercase tracking-[0.12em] text-gold-text">{t("life5.storyTitle")}</p>
+      <p className="text-xs font-semibold uppercase tracking-[0.12em] text-gold-text">{t("life5.storyTitle")}</p>
       <p className="mt-2 font-serif text-lead leading-relaxed text-ink">{text}</p>
     </section>
     </ShareUnit>
@@ -308,7 +308,7 @@ function NowCard({ c, locale, t, plain }: { c: ChapterView; locale: AppLocale; t
     >
       <div className="flex items-start gap-4">
         <GrahaMedallion lord={c.mahadashaLord} size="lg" shimmer />
-        <div className="min-w-0 flex-1 pr-8">
+        <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-tertiary">
             {t("life5.nowTitle")}
             {c.lifeStage ? ` · ${t(`stage.${c.lifeStage}`)}` : ages ? ` · ${ages}` : ""}

@@ -147,7 +147,7 @@ export function AskAnswerCard({
         sheet={{ type: "ask", build: buildFull }}
       >
       <ProseBlock>
-        <p className="pr-10 text-xs font-semibold uppercase tracking-wide text-gold-text">
+        <p className="text-xs font-semibold uppercase tracking-wide text-gold-text">
           {t("ask.answerLabel")}
         </p>
         {ai ? <AiAnswer ai={ai} locale={locale} /> : (

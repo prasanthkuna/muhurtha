@@ -1,10 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { OAuthButtons } from "@/components/auth/oauth-buttons";
 import { cn } from "@/components/ui/cn";
-import { Glyph } from "@/components/ui/glyph";
+import { ShieldCheck } from "@phosphor-icons/react";
 import { useLocale } from "@/context/locale-context";
 import { signInWithGoogle } from "@/lib/auth/google";
 import { resolveInitialAppPath } from "@/lib/auth/routing";
@@ -12,16 +13,101 @@ import { clock } from "@/lib/bond";
 import { tithiLabel } from "@/lib/cal-text";
 import { APP_LOCALES, LOCALE_STORAGE_KEY, localeLabel, type AppLocale } from "@/lib/locale";
 import { fill, nakLabel } from "@/lib/messages-bond";
-import type { GlyphName } from "@/lib/glyphs";
 import type { PublicPanchang } from "@/lib/panchang-public";
 import { logProduct } from "@/lib/product-events";
 import { createClient } from "@/lib/supabase/client";
+
+type Lang = "en" | "te" | "hi";
+
+const HERO_COPY: Record<
+  Lang,
+  {
+    eyebrow: string;
+    headline: string;
+    sub: string;
+    privacy: string;
+    pillars: { num: string; title: string; body: string }[];
+    emailLink: string;
+  }
+> = {
+  en: {
+    eyebrow: "Vedic astrology, verified first",
+    headline: "Cross-check your past. Know your pattern.",
+    sub: "Don’t take predictions on faith. Start by cross-checking real turning points from your past, then see how your chart and daily windows actually work.",
+    privacy: "Private to you · your birth details are never shared on any card.",
+    pillars: [
+      {
+        num: "01",
+        title: "Cross-check your past first",
+        body: "See specific turning points from your own life chapters and mark what was spot on before reading a single forecast.",
+      },
+      {
+        num: "02",
+        title: "Get to know your chart in plain language",
+        body: "Tap any house or planet to see what it rules, why it acts the way it does, and the practical lever for you.",
+      },
+      {
+        num: "03",
+        title: "Move with your best daily windows",
+        body: "Your personal timing calendar highlights golden hours, Rahu Kalam, and the top 3 days each month for signing, money, travel, or talks.",
+      },
+    ],
+    emailLink: "Sign in with email instead",
+  },
+  te: {
+    eyebrow: "ముందు సరిచూసుకోండి, తర్వాతే నమ్మండి",
+    headline: "మీ గతాన్ని సరిచూసుకోండి. మీ స్వభావాన్ని తెలుసుకోండి.",
+    sub: "భవిష్యత్తు మాటలను గుడ్డిగా నమ్మాల్సిన పని లేదు. ముందు మీ గతంలోని కీలక మలుపులను సరిచూసుకోండి — ఆ తర్వాత మీ జాతకం, రోజువారీ శుభ సమయాలు ఎలా పనిచేస్తాయో స్పష్టంగా చూడండి.",
+    privacy: "పూర్తిగా మీ వ్యక్తిగతం · మీ పుట్టిన వివరాలు ఏ కార్డుపైనా కనిపించవు.",
+    pillars: [
+      {
+        num: "01",
+        title: "ముందు మీ గతాన్ని సరిచూసుకోండి",
+        body: "మీ జీవితంలోని ముఖ్య దశలను, మలుపులను చూసి అవి ఎంత నిజమో మార్క్ చేయండి — ఆ తర్వాతే రాబోయే కాలం చూడండి.",
+      },
+      {
+        num: "02",
+        title: "మీ జాతకాన్ని సరళమైన మాటల్లో తెలుసుకోండి",
+        body: "ఏ భావాన్నైనా లేదా గ్రహాన్నైనా తాకి అది మీ జీవితంలో ఎలా పనిచేస్తుందో స్పష్టంగా అర్థం చేసుకోండి.",
+      },
+      {
+        num: "03",
+        title: "మీ వ్యక్తిగత శుభ సమయాలతో ముందుకు సాగండి",
+        body: "మీ వ్యక్తిగత క్యాలెండర్‌లో ప్రతి రోజు శుభ సమయాలు, రాహు కాలం, అలాగే సంతకాలు, డబ్బు, ప్రయాణాలకు టాప్ 3 రోజులు కనిపిస్తాయి.",
+      },
+    ],
+    emailLink: "ఇమెయిల్‌తో సైన్ ఇన్ చేయండి",
+  },
+  hi: {
+    eyebrow: "पहले जाँचिए, फिर भरोसा कीजिए",
+    headline: "अपने अतीत को जाँचिए। अपने पैटर्न को समझिए।",
+    sub: "भविष्यवाणियों पर आँख मूँदकर भरोसा मत कीजिए। पहले अपने अतीत के अहम मोड़ों को क्रॉस-चेक कीजिए, फिर जानिए आपकी कुंडली और रोज़ के शुभ समय कैसे काम करते हैं।",
+    privacy: "पूरी तरह निजी · आपका जन्म विवरण कभी किसी कार्ड पर नहीं दिखता।",
+    pillars: [
+      {
+        num: "01",
+        title: "पहले अपने अतीत को क्रॉस-चेक कीजिए",
+        body: "अपने जीवन के वास्तविक मोड़ों को देखिए और निशान लगाइए कि क्या सटीक रहा — किसी भी भविष्यफल से पहले।",
+      },
+      {
+        num: "02",
+        title: "अपनी कुंडली को सरल भाषा में जानिए",
+        body: "किसी भी भाव या ग्रह पर टैप कीजिए और जानिए वह आपके जीवन में क्या असर डालता है और क्या करना बेहतर है।",
+      },
+      {
+        num: "03",
+        title: "अपने सर्वश्रेष्ठ समय के साथ आगे बढ़िए",
+        body: "आपका व्यक्तिगत कैलेंडर रोज़ के शुभ समय, राहु काल और हर महीने के शीर्ष 3 शुभ दिन साफ दिखाता है।",
+      },
+    ],
+    emailLink: "ईमेल से साइन इन करें",
+  },
+};
 
 function localeTag(l: AppLocale) {
   return l === "te" ? "te-IN" : l === "hi" ? "hi-IN" : "en-IN";
 }
 
-/** Device language → app locale, used only when nothing is saved yet. */
 function guessLocale(): AppLocale {
   const langs = typeof navigator !== "undefined" ? navigator.languages ?? [navigator.language] : [];
   for (const l of langs) {
@@ -35,7 +121,12 @@ function guessLocale(): AppLocale {
 function LocaleToggle() {
   const { locale, previewLocale } = useLocale();
   return (
-    <div className="flex rounded-full border border-line bg-paper p-0.5 text-xs" role="radiogroup" aria-label="Language" data-testid="welcome-locale">
+    <div
+      className="inline-flex rounded-full border border-line bg-paper p-0.5 text-xs shadow-card"
+      role="radiogroup"
+      aria-label="Language"
+      data-testid="welcome-locale"
+    >
       {APP_LOCALES.map((l) => (
         <button
           key={l}
@@ -44,14 +135,13 @@ function LocaleToggle() {
           aria-checked={locale === l}
           onClick={() => {
             if (l === locale) return;
-            // Before sign-in the device choice is the language; onboarding reads it.
             localStorage.setItem(LOCALE_STORAGE_KEY, l);
             previewLocale(l);
             logProduct("welcome_locale", { locale: l, how: "toggle" });
           }}
           className={cn(
-            "rounded-full px-2.5 py-1 font-semibold transition-colors",
-            locale === l ? "bg-ink text-paper" : "text-ink-secondary",
+            "min-h-11 rounded-full px-3.5 text-xs font-semibold transition-colors",
+            locale === l ? "bg-gold-button text-white" : "text-ink-secondary hover:text-ink",
           )}
         >
           {l === "en" ? "EN" : localeLabel(l)}
@@ -71,83 +161,52 @@ function SampleCard({ p }: { p: PublicPanchang | null }) {
       .then((j) => (j && typeof j.date === "string" ? setData(j as PublicPanchang) : null))
       .catch(() => {});
   }, [p]);
-  if (!data) return <div className="h-[168px] animate-pulse rounded-[1.5rem] bg-sunken" aria-hidden />;
+  if (!data) return <div className="skeleton h-36 rounded-hero" aria-hidden />;
   const d = new Date(`${data.date}T12:00:00+05:30`);
   const dateLabel = d.toLocaleDateString(localeTag(locale), { weekday: "short", day: "numeric", month: "short" });
   return (
     <section
       aria-label={fill(t("welcome.sampleEyebrow"), { date: dateLabel })}
-      className="surface-hero overflow-hidden rounded-[1.5rem] shadow-hero ring-1 ring-gold-accent/20"
+      className="rounded-hero border border-line bg-paper p-4 shadow-card"
       data-testid="welcome-sample"
     >
-      <div className="border-b border-line/70 px-5 py-3.5">
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-tertiary">
-          {fill(t("welcome.sampleEyebrow"), { date: dateLabel })}
-        </p>
-        <p className="t-h2 mt-1 text-gold-text">
-          {fill(t("welcome.sampleStar"), { star: nakLabel(data.nakshatra, locale) })}
-        </p>
-        <p className="mt-0.5 text-sm text-ink-secondary">{tithiLabel(data.tithi, locale)}</p>
+      <p className="t-eyebrow">{fill(t("welcome.sampleEyebrow"), { date: dateLabel })}</p>
+      <div className="mt-2.5 grid grid-cols-2 gap-2.5 text-sm">
+        <div className="rounded-xl bg-sunken/70 px-3 py-2">
+          <p className="text-meta text-ink-tertiary">{t("cal.tithi")}</p>
+          <p className="mt-0.5 font-medium text-ink">{tithiLabel(data.tithi, locale)}</p>
+        </div>
+        <div className="rounded-xl bg-sunken/70 px-3 py-2">
+          <p className="text-meta text-ink-tertiary">{t("cal.nakshatra")}</p>
+          <p className="mt-0.5 font-medium text-ink">{nakLabel(data.nakshatra, locale)}</p>
+        </div>
+        {data.good ? (
+          <div className="rounded-xl bg-cal-good-bg/70 px-3 py-2">
+            <p className="text-meta font-semibold text-cal-good-ink">{t("cal.bestWindow")}</p>
+            <p className="mt-0.5 font-semibold tabular-nums text-ink">
+              {clock(data.good.start)}–{clock(data.good.end)}
+            </p>
+          </div>
+        ) : null}
+        {data.rahu ? (
+          <div className="rounded-xl bg-cal-caution-bg/70 px-3 py-2">
+            <p className="text-meta font-semibold text-cal-caution-ink">{t("cal.rahu")}</p>
+            <p className="mt-0.5 font-semibold tabular-nums text-ink">
+              {clock(data.rahu.start)}–{clock(data.rahu.end)}
+            </p>
+          </div>
+        ) : null}
       </div>
-      <dl className="grid grid-cols-2 gap-px bg-line/60 text-sm">
-        <div className="bg-paper px-4 py-2.5">
-          <dt className="text-xs font-semibold uppercase text-success-ink">{t("welcome.sampleGood")}</dt>
-          <dd className="mt-0.5 whitespace-nowrap text-small font-medium text-ink">{data.good ? `${clock(data.good.start)} – ${clock(data.good.end)}` : "—"}</dd>
-        </div>
-        <div className="bg-paper px-4 py-2.5">
-          <dt className="text-xs font-semibold uppercase text-warning-ink">{t("welcome.sampleEasy")}</dt>
-          <dd className="mt-0.5 whitespace-nowrap text-small font-medium text-ink">{data.rahu ? `${clock(data.rahu.start)} – ${clock(data.rahu.end)}` : "—"}</dd>
-        </div>
-      </dl>
-      <p className="px-5 py-2 text-xs text-ink-tertiary">{t("welcome.sampleCity")}</p>
     </section>
   );
 }
 
-const FEATURES: { key: string; glyph: GlyphName }[] = [
-  { key: "decode", glyph: "decode" },
-  { key: "life", glyph: "chapter" },
-  { key: "today", glyph: "sunrise" },
-  { key: "calendar", glyph: "findDate" },
-  { key: "bond", glyph: "bond" },
-  { key: "ask", glyph: "ask" },
-  { key: "family", glyph: "friend" },
-  { key: "lang", glyph: "lotus" },
-];
-
-/** What you get inside: compact rows that fit a 360px screen. */
-function InsideApp() {
-  const { t } = useLocale();
-  return (
-    <section aria-labelledby="welcome-inside" data-testid="welcome-features">
-      <h2 id="welcome-inside" className="t-h2">{t("welcome.inside")}</h2>
-      <p className="mt-1 text-small text-ink-secondary">{t("welcome.insideSub")}</p>
-      <ul className="mt-3 divide-y divide-line/70 overflow-hidden rounded-[1.25rem] bg-paper shadow-card ring-1 ring-line">
-        {FEATURES.map((f) => (
-          <li key={f.key} className="flex gap-3 px-3.5 py-3" data-testid={`welcome-feature-${f.key}`}>
-            <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gold-wash/70 text-gold-text ring-1 ring-gold-accent/15">
-              <Glyph name={f.glyph} size={19} />
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-body font-semibold text-ink">{t(`welcome.f.${f.key}`)}</p>
-              </div>
-              <p className="mt-0.5 text-small leading-snug text-ink-secondary">{t(`welcome.fs.${f.key}`)}</p>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-/** Welcome = the one sign-in page: language toggle, Google above the fold, what you get inside, today's real panchang. */
 export function WelcomeScreen({ panchang }: { panchang: PublicPanchang | null }) {
   const { t, locale, previewLocale } = useLocale();
+  const lang: Lang = locale === "te" || locale === "hi" ? locale : "en";
+  const copy = HERO_COPY[lang];
   const router = useRouter();
-  // Read the query in an effect (not useSearchParams) so the whole screen is prerendered as
-  // static HTML: real copy and the Google button paint before any JS runs.
-  const [next, setNext] = useState("/you");
+  const [next, setNext] = useState("/calendar");
   useEffect(() => {
     const n = new URLSearchParams(window.location.search).get("next");
     if (n && n.startsWith("/") && !n.startsWith("//")) setNext(n);
@@ -157,12 +216,10 @@ export function WelcomeScreen({ panchang }: { panchang: PublicPanchang | null })
   const viewed = useRef(false);
 
   useEffect(() => {
-    // First visit: pick the language from the phone and save it before sign-in.
     const saved = localStorage.getItem(LOCALE_STORAGE_KEY);
     let how = "saved";
     const fromLink = new URLSearchParams(window.location.search).get("lang");
     if (!saved && (fromLink === "en" || fromLink === "te" || fromLink === "hi")) {
-      // Arriving from the old address's "new home" sheet: keep the language they used there.
       localStorage.setItem(LOCALE_STORAGE_KEY, fromLink);
       previewLocale(fromLink);
       how = "link";
@@ -187,7 +244,7 @@ export function WelcomeScreen({ panchang }: { panchang: PublicPanchang | null })
       const { data } = await supabase.auth.getSession();
       if (!data.session) return;
       const n = new URLSearchParams(window.location.search).get("next");
-      const dest = n && n.startsWith("/") && !n.startsWith("//") ? n : "/you";
+      const dest = n && n.startsWith("/") && !n.startsWith("//") ? n : "/calendar";
       router.replace(await resolveInitialAppPath(supabase, dest));
     })();
   }, [router]);
@@ -204,64 +261,68 @@ export function WelcomeScreen({ panchang }: { panchang: PublicPanchang | null })
   }
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col overflow-x-clip bg-canvas px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))]">
-      <header className="flex items-center justify-between">
-        <p className="t-eyebrow">Muhūrta</p>
+    <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col bg-canvas px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] text-ink">
+      <header className="flex items-center justify-between gap-2">
+        <span className="font-serif text-xl font-medium tracking-tight text-ink">
+          Muhūrta<span className="text-gold-accent">.</span>
+        </span>
         <LocaleToggle />
       </header>
 
-      {/* CSS-only entrance (tw-animate-css): the prerendered HTML is fully visible before any JS runs. */}
-      <div className="relative mt-6 animate-in fade-in slide-in-from-bottom-2 duration-500 fill-mode-both">
-        <span aria-hidden className="pointer-events-none absolute -left-6 -top-6 size-40 rounded-full bg-gold-wash/70 blur-3xl" />
-        <h1 className="t-hero relative" data-testid="welcome-h1">{t("welcome.h1")}</h1>
-        <p className="t-body relative mt-3 text-ink-secondary">{t("welcome.sub")}</p>
-      </div>
+      <main className="mt-6 flex-1 space-y-6">
+        {/* Hero Card: Cross-check your past. Know your pattern. */}
+        <section className="surface-hero rounded-hero border border-gold-accent/20 p-5 shadow-hero" data-testid="welcome-hero">
+          <p className="t-eyebrow">{copy.eyebrow}</p>
+          <h1 className="t-hero mt-2">{copy.headline}</h1>
+          <p className="t-body mt-3 text-ink-secondary">{copy.sub}</p>
 
-      <div className="mt-5 animate-in fade-in slide-in-from-bottom-2 duration-500 delay-100 fill-mode-both">
-        <OAuthButtons onGoogle={() => void google("hero")} busy={busy} label={t("welcome.google")} />
-        <p className="mt-2 text-center text-xs text-ink-tertiary">{t("welcome.reassure")}</p>
-        {error ? <p className="mt-2 text-center text-xs text-warning-ink" role="alert">{error}</p> : null}
-      </div>
+          <div className="mt-5 space-y-2.5">
+            <OAuthButtons busy={busy} onGoogle={() => void google("hero")} />
+            {error ? (
+              <p className="rounded-xl bg-danger-wash px-3 py-2 text-xs font-medium text-danger-ink" role="alert">
+                {error}
+              </p>
+            ) : null}
+            <p className="flex items-center justify-center gap-1.5 text-center text-meta text-ink-tertiary">
+              <ShieldCheck size={15} weight="duotone" className="text-gold-text" aria-hidden />
+              <span>{copy.privacy}</span>
+            </p>
+          </div>
+        </section>
 
-      <div className="mt-7">
-        <InsideApp />
-      </div>
-
-      <div className="mt-6">
-        <SampleCard p={panchang} />
-      </div>
-
-      <section className="mt-6">
-        <p className="t-eyebrow">{t("welcome.how")}</p>
-        <ol className="mt-2 grid grid-cols-3 gap-2 text-center">
-          {["how1", "how2", "how3"].map((k, i) => (
-            <li key={k} className="rounded-[1.1rem] bg-paper px-2 py-3 shadow-card ring-1 ring-line">
-              <span className="mx-auto flex h-7 w-7 items-center justify-center rounded-full bg-gold-wash text-xs font-bold text-gold-text ring-1 ring-gold-accent/20">{i + 1}</span>
-              <span className="mt-1.5 block text-xs leading-snug text-ink-secondary">{t(`welcome.${k}`)}</span>
-            </li>
+        {/* 3 Crisp Proof Pillars */}
+        <section className="space-y-2.5" aria-label={copy.eyebrow} data-testid="welcome-pillars">
+          {copy.pillars.map((p) => (
+            <article key={p.num} className="flex gap-3.5 rounded-card border border-line bg-paper p-4 shadow-card">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold-wash font-serif text-sm font-semibold text-gold-text">
+                {p.num}
+              </span>
+              <div className="min-w-0">
+                <h2 className="t-h3">{p.title}</h2>
+                <p className="mt-1 text-sm leading-relaxed text-ink-secondary">{p.body}</p>
+              </div>
+            </article>
           ))}
-        </ol>
-      </section>
+        </section>
 
-      <div className="mt-6 space-y-1 text-center text-xs text-ink-secondary">
-        <p>{t("welcome.trust")}</p>
-      </div>
+        {/* Live Today's Panchang Preview */}
+        <SampleCard p={panchang} />
 
-      <div className="mt-5">
-        <OAuthButtons onGoogle={() => void google("features_end")} busy={busy} label={t("welcome.ctaEnd")} testId="auth-google-end" />
-      </div>
-
-      <div className="mt-auto pt-8">
-        <p className="text-center text-xs text-ink-tertiary">{t("welcome.disclaimer")}</p>
-        <nav className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-ink-tertiary">
-          <a href="/pricing" className="hover:text-gold-text">Pricing</a>
-          <a href="/refund" className="hover:text-gold-text">Refunds</a>
-          <a href="/contact" className="hover:text-gold-text">Contact</a>
-          <a href="/terms" className="hover:text-gold-text">Terms</a>
-          <a href="/privacy" className="hover:text-gold-text">Privacy</a>
-          <a href={`/auth?method=email&next=${encodeURIComponent(next)}`} className="hover:text-gold-text">Email sign-in</a>
-        </nav>
-      </div>
+        {/* Secondary links */}
+        <footer className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 pt-2 text-meta text-ink-tertiary">
+          <Link href={`/auth?method=email&next=${encodeURIComponent(next)}`} className="inline-flex min-h-11 items-center font-medium text-gold-text underline-offset-4 hover:underline">
+            {copy.emailLink}
+          </Link>
+          <span>·</span>
+          <Link href="/privacy" className="inline-flex min-h-11 items-center hover:text-ink">
+            {t("common.privacy")}
+          </Link>
+          <span>·</span>
+          <Link href="/terms" className="inline-flex min-h-11 items-center hover:text-ink">
+            {t("common.terms")}
+          </Link>
+        </footer>
+      </main>
     </div>
   );
 }

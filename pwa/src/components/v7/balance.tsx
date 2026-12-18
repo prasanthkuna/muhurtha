@@ -21,7 +21,7 @@ const useC = () => { const { locale } = useLocale(); const l = (["en", "te", "hi
 function Item({ x, title }: { x: V7RemedyItem; title: string }) {
   return (
     <ShareUnit source="decode" title={title} line={x.text} planet={x.planet}>
-      <li className="flex gap-3 pr-9" data-testid={"remedy-" + x.kind + "-" + x.planet}>
+      <li className="flex gap-3" data-testid={"remedy-" + x.kind + "-" + x.planet}>
         <IconMedallion kind="force" id={x.planet} size="sm" className="mt-0.5" />
         <div className="min-w-0">
           <p className="text-body leading-relaxed text-ink">{x.text}</p>
@@ -81,7 +81,7 @@ export function PhaseSwitcher({ g }: { g: V7Guide4 }) {
         ))}
       </div>
       <ShareUnit source="life" title={ad?.title || c(p.key)} line={ad?.story || ad?.title || ""} planet={p.ad} className="mt-4">
-        <div className="pr-9" data-testid={"phase-card-" + p.key}>
+        <div  data-testid={"phase-card-" + p.key}>
           <div className="flex items-center gap-3">
             <span className="flex -space-x-2"><IconMedallion kind="force" id={p.md} size="sm" className="bg-paper" /><IconMedallion kind="force" id={p.ad} size="md" active /></span>
             <p className="text-small font-semibold text-ink-secondary">{fmt(p.start_iso, locale)} – {fmt(p.end_iso, locale)}</p>
@@ -98,12 +98,12 @@ export function PhaseSwitcher({ g }: { g: V7Guide4 }) {
         <div className="mt-3 grid gap-2" data-testid="phase-windows">
           {p.open ? (
             <ShareUnit source="life" title={c("open")} line={p.open.label} planet={p.ad}>
-              <div className="rounded-xl border border-line bg-paper px-3 py-2 pr-10"><p className="text-xs font-semibold uppercase tracking-wide text-gold-text">{c("open")}</p><p className="text-body font-semibold text-ink">{p.open.label}</p></div>
+              <div className="rounded-xl border border-line bg-paper px-3 py-2"><p className="text-xs font-semibold uppercase tracking-wide text-gold-text">{c("open")}</p><p className="text-body font-semibold text-ink">{p.open.label}</p></div>
             </ShareUnit>
           ) : null}
           {p.heavy ? (
             <ShareUnit source="life" title={c("heavy")} line={p.heavy.label} planet={p.ad}>
-              <div className="rounded-xl border border-line bg-paper px-3 py-2 pr-10"><p className="text-xs font-semibold uppercase tracking-wide text-ink-tertiary">{c("heavy")}</p><p className="text-body font-semibold text-ink">{p.heavy.label}</p></div>
+              <div className="rounded-xl border border-line bg-paper px-3 py-2"><p className="text-xs font-semibold uppercase tracking-wide text-ink-tertiary">{c("heavy")}</p><p className="text-body font-semibold text-ink">{p.heavy.label}</p></div>
             </ShareUnit>
           ) : null}
         </div>

@@ -204,7 +204,7 @@ export function ShareSheet({
           target="_blank"
           rel="noopener noreferrer"
           aria-disabled={!share}
-          className={`mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#1F7A4D] text-sm font-semibold text-white ${
+          className={`mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-wa-green hover:bg-wa-green-hover text-sm font-semibold text-white ${
             share ? "" : "pointer-events-none opacity-50"
           }`}
           data-testid="share-whatsapp"

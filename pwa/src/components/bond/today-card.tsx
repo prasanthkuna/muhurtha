@@ -64,7 +64,7 @@ export function TodayCard({ status, partnerName }: { status: BondStatus; partner
           </div>
           <div className="flex gap-1" aria-hidden>
             {streak.last7.map((d) => (
-              <span key={d.date} className={cn("h-6 w-3 rounded-full", d.me && d.them ? "bg-[#d9825b]" : d.me ? "bg-gold-accent" : "bg-line")} />
+              <span key={d.date} className={cn("h-6 w-3 rounded-full", d.me && d.them ? "bg-cal-bond-dot" : d.me ? "bg-gold-accent" : "bg-line")} />
             ))}
           </div>
         </div>

@@ -10,6 +10,7 @@ import { LifeAreas } from "@/components/forecast/life-areas";
 import { RitualCard } from "@/components/forecast/ritual-card";
 import { useForecast } from "@/components/forecast/use-forecast";
 import { ExplainableKundli } from "@/components/reading/explainable-kundli";
+import { ShareCardButton } from "@/components/share/share-button";
 import { useAppData } from "@/context/app-data-context";
 import { useLocale } from "@/context/locale-context";
 import { edition } from "@/lib/consultation";
@@ -138,6 +139,22 @@ export default function MePage() {
             ) : null}
           </div>
           <ExplainableKundli model={chartModel} locale={locale} />
+          <div className="mt-3 flex justify-end">
+            <ShareCardButton
+              type="quote"
+              build={() => ({
+                title:
+                  locale === "te"
+                    ? "నా జన్మ జాతకంలో ప్రతి భావం, గ్రహం ఎలా పనిచేస్తుందో చూశాను."
+                    : locale === "hi"
+                      ? "अपनी जन्म कुंडली में हर भाव और ग्रह का पैटर्न समझा।"
+                      : "Explored how every house and planet actually works in my chart.",
+                value: "Muhūrta · Kundli",
+                subtitle: t("shareCard.privacyNote"),
+                glyph: "decode",
+              })}
+            />
+          </div>
         </Surface>
       ) : null}
 

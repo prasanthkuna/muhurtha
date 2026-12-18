@@ -1,7 +1,8 @@
-import Link from "next/link";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 
+/** Primary CTA — delegates to the single central `Button` primitive. */
 export function PrimaryButton({
   href,
   onClick,
@@ -16,20 +17,16 @@ export function PrimaryButton({
   className?: string;
   type?: "button" | "submit";
 } & ButtonHTMLAttributes<HTMLButtonElement>) {
-  const classes = cn(
-    "inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-gold-button px-6 text-sm font-semibold text-white shadow-card transition active:scale-[0.98] hover:brightness-105 disabled:opacity-50",
-    className,
-  );
-  if (href) {
-    return (
-      <Link href={href} className={classes}>
-        {children}
-      </Link>
-    );
-  }
   return (
-    <button type={type} onClick={onClick} className={classes} {...rest}>
+    <Button
+      variant="primary"
+      href={href}
+      type={type}
+      onClick={onClick}
+      className={cn("min-h-12 px-6", className)}
+      {...rest}
+    >
       {children}
-    </button>
+    </Button>
   );
 }

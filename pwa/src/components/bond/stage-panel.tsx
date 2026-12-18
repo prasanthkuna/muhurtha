@@ -88,7 +88,7 @@ export function StageInsightCard({ stage, source }: { stage: Stage | null; sourc
   return (
     <ShareUnit source="bond" title={t(`bstage.head.${ins.stage}`)} line={t(`bstage.emo.${ins.emotional}`)}>
     <section className="space-y-3 rounded-3xl border border-gold-accent/25 bg-paper px-5 py-5" data-testid="stage-insight">
-      <h2 className="pr-9 font-serif text-xl leading-snug text-ink">{t(`bstage.head.${ins.stage}`)}</h2>
+      <h2 className="font-serif text-xl leading-snug text-ink">{t(`bstage.head.${ins.stage}`)}</h2>
       <div>
         <p className="text-xs font-semibold uppercase tracking-wide text-gold-text">{t("bstage.sec.emotional")}</p>
         <p className="mt-0.5 text-sm leading-relaxed text-ink-secondary">{t(`bstage.emo.${ins.emotional}`)}</p>

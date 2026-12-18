@@ -160,7 +160,7 @@ function Planets({ g }: { g: V7Guide4 }) {
       {p ? (
         <ShareUnit source="life" title={pn(p.planet)} line={p.gist || p.one_line} planet={p.planet} className="mt-3 border-t border-line/70 pt-2">
         <div data-testid="guide-planet-open">
-          <p className="pr-9 flex items-center gap-1.5 font-serif text-lead text-ink"><GrahaIcon graha={p.planet} size={20} decorative /><span>{pn(p.planet)}</span></p>
+          <p className="flex items-center gap-1.5 font-serif text-lead text-ink"><GrahaIcon graha={p.planet} size={20} decorative /><span>{pn(p.planet)}</span></p>
           <p className="mt-1 text-body leading-relaxed text-ink">{p.gist || p.one_line}</p>
           {p.sign && p.house ? <Fact label={g.locale === "te" ? "మీ జాతకంలో స్థానం" : g.locale === "hi" ? "कुंडली में स्थान" : "In your chart"}>{g.locale === "te" ? `${SIGN_TE[p.sign] ?? p.sign} · ${p.house}వ ఇల్లు` : `${p.sign} · ${g.locale === "hi" ? "भाव" : "House"} ${p.house}`}</Fact> : null}
           <Fact label={c("job")}>{p.job}</Fact>
@@ -294,7 +294,7 @@ function AdRow({ a, g }: { a: V7GAd; g: V7Guide4 }) {
         <ShareUnit source="life" title={a.title || pn(a.planet)} line={a.story ?? ""} planet={a.planet} className="border-t border-line/70">
         <div className="space-y-1 px-4 pb-4 pt-2">
           {shownAbove ? <a href="#now" className="reading-link">{c("nowCard")} ↑</a>
-            : a.story ? <p className="pt-1 pr-9 text-body leading-relaxed text-ink">{a.story}</p> : null}
+            : a.story ? <p className="pt-1 text-body leading-relaxed text-ink">{a.story}</p> : null}
           {cur && !shownAbove && a.suggestion ? (
             <div className="mt-2 rounded-xl border border-gold-accent/40 bg-paper px-3 py-2">
               <p className="text-xs font-semibold text-gold-text">{c("suggest")}</p>
@@ -353,7 +353,7 @@ function MdCard({ m, g }: { m: V7GMd; g: V7Guide4 }) {
       {open ? (
         <ShareUnit source="life" title={m.title || pn(m.planet)} line={m.gist ?? ""} planet={m.planet} className="border-t border-line/70">
         <div className="px-4 pb-4 pt-2">
-          {m.gist && !(cur && g.phases?.some(x => liveTense(x) === "current")) ? <p className="pt-1 pr-9 text-body leading-relaxed text-ink">{m.gist}</p> : null}
+          {m.gist && !(cur && g.phases?.some(x => liveTense(x) === "current")) ? <p className="pt-1 text-body leading-relaxed text-ink">{m.gist}</p> : null}
           {m.best_heavy ? <p className="mt-1.5 text-small leading-relaxed text-ink-secondary" data-testid="guide-best-heavy">{m.best_heavy}</p> : null}
           <ol className="mt-2 space-y-1">
             {m.beats.filter((b) => b.text).map((b) => (
@@ -406,7 +406,7 @@ export function LifeGuide({ g }: { g: V7Guide4 }) {
               <p className="text-small font-semibold text-ink-secondary">{pn(curMd.planet)} {c("md")} › {pn(curAd.planet)} {c("ad")}</p>
             </div>
           </div>
-          {curAd.title ? <h2 className="mt-3 pr-8 font-serif text-2xl leading-tight text-ink">{curAd.title}</h2> : null}
+          {curAd.title ? <h2 className="mt-3 font-serif text-2xl leading-tight text-ink">{curAd.title}</h2> : null}
           <div className="mt-4">
             <div className="h-1.5 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-gold-accent" style={{ width: `${progress(curAd.start_iso, curAd.end_iso, nowIso())}%` }} /></div>
             <p className="mt-1.5 text-xs font-semibold text-ink-secondary">{mon(curAd.start_iso)} – {mon(curAd.end_iso)} · {c("left", { n: monthsLeft(curAd.end_iso, nowIso()) })}</p>
