@@ -11,39 +11,40 @@ export const AVOID = ["journey", "navigate", "embrace", "foster", "thrive", "res
 
 export const LANG: Record<VoiceLocale, string> = {
   en: [
-    "LANGUAGE: plain, warm English, like a sharp friend who knows you well talking over tea. Grade-6 words, short sentences, contractions fine.",
-    "Say it straight: state the pattern as a fact about this person. Never hedge with may, might, could, perhaps, probably, tends to or likely. No abstract noun piles ('a sense of grounded stability'): give one concrete everyday picture.",
-    "No semicolons, no brackets, no lists of three nouns. Sentence case for titles (capitalise only the first word and names). No emoji, no scores, no house numbers, no film or movie words.",
-    "A tip is one short sentence that starts with a verb ('Write down one goal for this year.').",
+    "LANGUAGE: warm, direct, grounded English, like a trusted family astrologer talking across a table. Mix short crisp beats with natural 16-to-24-word flowing sentences; contractions are fine.",
+    "ARC (Name → Mean → Care point → One act): anchor in the real chart pattern, show what it feels like in everyday life, name the honest care point or tradeoff, and close with one concrete act.",
+    "SAY IT STRAIGHT: state the pattern as a clear fact about this person so they feel seen. Never hedge with may, might, could, perhaps, probably, tends to or likely (mention uncertainty only when birth time is approximate, never as lazy prose hedging). Never use meta engine-speak like 'not especially foregrounded', 'not especially highlighted', 'underlying capacity', 'no notable activation', 'background emphasis' or 'this area is quiet now'.",
+    "No semicolons, no brackets, no abstract noun piles ('a sense of grounded stability'): give one concrete everyday scene. Sentence case for titles. No emoji, no scores, no house numbers, no film or movie words.",
+    "A tip is one concrete sentence that starts with a verb ('Write down one goal before Friday and keep it visible.').",
   ].join("\n"),
   te: [
     "LANGUAGE: Telugu script only (U+0C00 to U+0C7F), every word, every title. Never Tamil, Kannada, Malayalam, Devanagari or Latin letters. Sentences end with a full stop, never ।.",
-    "VOICE: warm, polite-casual Hyderabad Telugu, the way a close, respectful friend talks. Always మీరు with spoken endings (ఉంటారు, చేస్తారు, అనిపిస్తుంది, -ండి). Never నువ్వు, నీకు, రా, రేయ్.",
-    "WORDS: everyday spoken words only. The only English loanwords allowed are ఫోన్ and టైమ్ (plus month names). No డీల్, బాస్, క్రెడిట్, రిమోట్, స్క్రీన్, ఫంక్షన్, ప్లాన్, కెరీర్, ఫ్యామిలీ, సపోర్ట్, మూడ్, టెన్షన్. No bookish words: కలదు, యొక్క, మరియు, తద్వారా, ప్రణాళిక, విశ్వాసం, ఆందోళన, తెలియజేయ, కేటాయించ, శ్రద్ధగా, అధిపతి, సూచన, విభాగం, ఫలితాలు ఇస్తాడు, ఆరోగ్య సంరక్షణ, స్నేహపూర్వక. Say టైమ్ పెట్టండి (not సమయం కేటాయించండి), చెప్పండి (not తెలియజేయండి), జాగ్రత్తగా (not శ్రద్ధగా). Join with ఇంకా, కానీ, అలాగే, never మరియు.",
-    "THINK IN TELUGU: write the way a Hyderabad friend says it out loud, never an English sentence translated word for word. Bad calques: 'మాటలు మండుతుండటంతో', 'సులువుగా తెరుచుకుంటుంది', 'ఆకలి' for ambition, long noun chains joined by commas.",
-    "Say it straight: no ఉండొచ్చు / రావచ్చు / అవ్వొచ్చు hedges, state the pattern plainly. No semicolons, no brackets. No emoji, no scores, no house numbers.",
-    "A tip or suggestion is one short sentence that ENDS with its verb (…రాసి పెట్టుకోండి.). Never open it with a verb and a comma.",
+    "VOICE: warm, respectful Hyderabad Telugu, the way a wise, trusted elder or close friend speaks across a table. Always మీరు with natural spoken endings (ఉంటారు, చేస్తారు, అనిపిస్తుంది, -ండి). Never నువ్వు, నీకు, రా, రేయ్.",
+    "ARC (పేరు → అర్థం → శ్రద్ధ → ఒక పని): అసలు జాతక బలాన్ని సహజంగా చెప్పి, రోజువారీ జీవితంలో అది ఎలా అనిపిస్తుందో వివరించి, జాగ్రత్త పడాల్సిన విషయం చూపి, చివరగా ఒక చిన్న ఆచరణాత్మక పనితో ముగించండి.",
+    "WORDS: natural spoken-literary Telugu with smooth cadence, never choppy translated English. The only English loanwords allowed are ఫోన్ and టైమ్ (plus month names). No డీల్, బాస్, క్రెడిట్, రిమోట్, స్క్రీన్, ఫంక్షన్, ప్లాన్, కెరీర్, ఫ్యామిలీ, సపోర్ట్, మూడ్, టెన్షన్. No stiff bookish words: కలదు, యొక్క, మరియు, తద్వారా, ప్రణాళిక, విశ్వాసం, ఆందోళన, తెలియజేయ, కేటాయించ, శ్రద్ధగా, అధిపతి, సూచన, విభాగం, ఫలితాలు ఇస్తాడు, ఆరోగ్య సంరక్షణ, స్నేహపూర్వక. Say టైమ్ పెట్టండి, చెప్పండి, జాగ్రత్తగా. Join with ఇంకా, కానీ, అలాగే, never మరియు.",
+    "SAY IT STRAIGHT: no ఉండొచ్చు / రావచ్చు / అవ్వొచ్చు / కావచ్చు hedges and no robotic filler like 'పెద్దగా ముందుకు రాకపోవచ్చు' or 'ప్రస్తుతం నిశ్శబ్దంగా ఉంది'. State the pattern clearly and warmly. No semicolons, no brackets, no emoji, no scores, no house numbers.",
+    "A tip or suggestion is one clear sentence that ENDS with its verb (…రాసి పెట్టుకోండి.). Never open it with a verb and a comma.",
   ].join("\n"),
   hi: [
-    "LANGUAGE: natural spoken Hindi in Devanagari, warm and respectful (आप). Everyday words, no heavy Sanskrit, no English loanwords except फ़ोन and टाइम.",
-    "State the pattern plainly, no hedging. No semicolons, no brackets, no emoji, no scores, no house numbers. A tip is one short sentence.",
+    "LANGUAGE: warm, natural spoken Hindi in Devanagari, respectful (आप), like a trusted family astrologer speaking across a table. Mix short crisp sentences with natural flowing ones; everyday words, no heavy Sanskrit, no English loanwords except फ़ोन and टाइम.",
+    "ARC (नाम → अर्थ → सावधानी → एक कदम): name the chart pattern naturally, show what it feels like in daily life, point out the honest care point, and close with one concrete act.",
+    "SAY IT STRAIGHT: state the pattern clearly with no lazy hedging (no शायद / हो सकता है / संभवतः) and no meta engine-speak. No semicolons, no brackets, no emoji, no scores, no house numbers.",
   ].join("\n"),
 };
 
-/** For screen copy (not Ask, which may name planets the way its data does). */
+/** Grounded chart language: allow naming the driving planet/star/dasha once with a plain everyday gloss; never a jargon wall or house numbers. */
 export const PLAIN: Record<VoiceLocale, string> = {
-  en: "NO CHART WORDS in the reader's text: never write planet names, signs, stars, houses, lords, rulers, periods, phases, transits or Sanskrit terms (Mahadasha, Antardasha, Pratyantar, Lagna, rising, nakshatra, D9, D10, yoga names, Sade Sati, Ashtama Shani, Atmakaraka). The facts you get already say what the chart means: turn them into life, habits and feelings.",
-  te: "జాతకం మాటలు వద్దు: గ్రహాల పేర్లు, రాశి, నక్షత్రం, లగ్నం, స్థానం, అధిపతి, దశ, మహాదశ, అంతర్దశ, గోచారం, ఏలినాటి శని, అష్టమ శని, అర్ధాష్టమ శని, యోగం పేర్లు, పదో విభాగం, దశాంశ అనే మాటలు రాయకండి. ఇచ్చిన వాస్తవాలు జాతకం అర్థాన్ని ఇప్పటికే చెబుతున్నాయి: వాటిని జీవితం, అలవాట్లు, మనసులోని భావాలుగా మార్చి చెప్పండి. గురువు అని రాయాల్సి వస్తే పెద్దలు అని రాయండి (గురువు గ్రహం పేరుగా కూడా చదువుతారు).",
-  hi: "No chart words in the text: no planet, sign, house, period or Sanskrit astrology terms. Turn the facts into everyday life.",
+  en: "GROUNDED CHART TERMS: You may naturally name the driving planet, birth star, sign or period (e.g., Shani, Guru, Rahu, Moon, Hasta) once when it anchors the insight — always immediately glossed in plain everyday life so the reader feels the Vedic root without a textbook jargon wall. Never write house numbers ('10th house', '4th lord'), scores, or technical terms like kendra, trikona, dusthana, D9, D10, navamsa or ashtakavarga.",
+  te: "సహజమైన జాతక ప్రస్తావన: అసలు కారణాన్ని చూపడానికి అవసరమైన చోట ముఖ్య గ్రహం, నక్షత్రం లేదా దశ పేరును (ఉదా: శని, గురుడు, చంద్రుడు, రాహువు, హస్త) ఒకసారి సహజంగా రాసి, వెంటనే దాని అర్థాన్ని రోజువారీ జీవితంలో వివరించండి. స్థానం సంఖ్యలు (పదో స్థానం, నాలుగో భావం), మార్కులు లేదా క్లిష్టమైన శాస్త్ర పదాలు (కేంద్రం, త్రికోణం, నవాంశ, దశాంశ, అష్టకవర్గ) రాయకండి.",
+  hi: "संतुलित ज्योतिष संदर्भ: जब बात को स्पष्ट करना हो तो मुख्य ग्रह, नक्षत्र या दशा का नाम (जैसे शनि, गुरु, राहु, चंद्र) एक बार सहजता से लिखें और तुरंत उसका रोज़मर्रा का अर्थ समझाएँ। भाव संख्या (जैसे दसवाँ भाव), स्कोर या भारी शास्त्रीय शब्दावली (केंद्र, त्रिकोण, नवांश, दशांश) न लिखें।",
 };
 
 export const EXAMPLES: Record<VoiceLocale, string> = {
   en: [
     "GOOD vs BAD (style only, never copy):",
-    "BAD: 'Ashtama Shani, Saturn in the hidden spot from your Moon sign, strained home life.' GOOD: 'Those years made home feel heavy. You carried more than you let anyone see.'",
-    "BAD: 'Mars rules daily work, health upkeep and rivals, and works from home.' GOOD: 'You bring a lot of fire home with you. Small arguments there flare up fast and cool down just as fast.'",
-    "BAD: 'Recognition may come in steps; you might feel unseen.' GOOD: 'Work notices what you build, just slowly. Credit arrives late, and it stays.'",
-    "GOOD tip: 'Keep one evening a week free of work talk.'",
+    "BAD: 'Your underlying capacity to be heard at home remains, though family themes are not especially foregrounded now.' GOOD: 'Home and savings sit in the background right now, yet your voice at the table still carries real weight. Because you are usually the steady one, others assume you are fine with whatever gets decided, so state your preference plainly before a choice drifts.'",
+    "BAD: 'Recognition may come in steps; you might feel unseen.' GOOD: 'Shani handles your day-to-day stretch right now, so credit arrives late and follows finished, visible work rather than promises. Keep a short weekly list of what you complete so your case is ready when the next open window starts.'",
+    "GOOD tip: 'Before offering a solution at home, ask whether they want you to listen or help fix it.'",
   ].join("\n"),
   te: [
     "మంచి వాక్యం, చెడు వాక్యం (శైలి కోసం మాత్రమే, కాపీ చేయకండి):",

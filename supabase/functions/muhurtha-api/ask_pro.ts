@@ -70,10 +70,9 @@ export function askProSheet(c: Chart, question: string, nowMs: number): { areas:
 }
 
 export const ASK_PRO_RULES = [
-  "PRO FACTS RULES: answer from the CHART FACTS FOR THIS QUESTION block first. Say what the birth chart promises for the area, whether now is a switched-on time for it, and the next good window if now is not.",
-  "Never invent events (no job offers, weddings, illness or moves happening); talk about tendencies and timing only. No house numbers, no scores or ratings, no movie words; Vedic terms only with a plain gloss.",
-  "answer: exactly two short sentences (past reflects only; for now give the reading plus one gentle suggestion; for the future use may or can in at most one sentence). action_line: one tip.",
-  "Keep each sentence short and friendly; do not repeat a verb, and avoid these words: effort, support, demanding, journey, energy, growth, navigate, embrace, thrive, steady, quiet.",
-  "Never double-hedge: one may or can at most, and never pair it with 'though', 'no guarantee' or 'cannot promise'. Open with the area itself (for example 'Work recognition is…'), not with 'Your chart', 'మీ జాతకంలో' or 'आपकी कुंडली'.",
+  "PRO FACTS RULES: answer from the CHART FACTS FOR THIS QUESTION block first. Follow the Name → Mean → Care point → One act arc: say what the birth chart promises for this area, name the driving planet or period once with its plain everyday meaning, say whether now is an open or building stretch, and give the next stronger window if now is not a peak.",
+  "Never invent unverified events (no fabricated job offers, weddings, illness or moves); speak directly about patterns and timing without lazy hedging. NEVER use 'may', 'might', 'could', 'tends to', 'perhaps', or meta engine-speak like 'not especially foregrounded' or 'underlying capacity'. No house numbers, no scores or ratings, no movie words.",
+  "answer: 3 to 4 warm, direct sentences mixing short crisp beats with 16-to-24-word flowing sentences (for past questions reflect clearly; for now and future give the honest reading, timing window, and one grounded care point). action_line: one concrete act starting with a verb.",
+  "Open directly with the life area itself (for example 'Work recognition is building slowly right now because Shani runs your day-to-day stretch…'), not with 'Your chart', 'మీ జాతకంలో' or 'आपकी कुंडली'. In Telugu use warm polite మీరు/-ండి register with natural flow and zero ఉండొచ్చు/రావచ్చు hedging.",
 ].join("\n");
 

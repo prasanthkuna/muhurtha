@@ -150,10 +150,12 @@ const scriptDetail = (c: Card) => [c.title, c.gist, c.strong, c.watch, c.action,
   .flatMap(t => !(nativeText(t, "te") as boolean) ? [t.match(/[^\u0c00-\u0c7f\s.,;:!?()'"“”’–—-]/gu)?.join("").slice(0, 20) ?? "other:" + t.slice(0, 40)] : []).join(" | ");
 
 /** Tamil words written in Telugu script slip past a script check. ఱ and ఴ are not used in modern Telugu prose. */
+/** Tamil words written in Telugu script slip past a script check. ఱ and ఴ are not used in modern Telugu prose. */
 export const TAMIL_IN_TELUGU = /[ఱఴ]/u;
+// Allow natural planet/star/sign/dasha names when grounded in everyday life; still block raw house numbers and textbook jargon walls.
 const JARGON: Record<Language, RegExp> = {
-  en: /\b(sun|moon|mars|mercury|jupiter|venus|saturn|rahu|ketu|lagna|ascendant|nakshatra|dasha|mahadasha|antardasha|yoga|jyotisha|kendra|trikona|aries|taurus|gemini|cancer|leo|virgo|libra|scorpio|sagittarius|capricorn|aquarius|pisces|\d+(st|nd|rd|th) house|house of|houses)\b/i,
-  te: /(?<![\u0c00-\u0c7f])(శని(?!వార)|సూర్యుడు|సూర్యుని|చంద్రుడు|చంద్రుని|కుజుడు|కుజుని|బుధుడు|బుధుని|శుక్రుడు|శుక్రుని|గురుడు|రాహువు|కేతువు|లగ్నం|మేషం|వృషభం|మిథునం|కర్కాటకం|వృశ్చికం|ధనుస్సు|మకరం|కుంభం|మీనం)/u,
+  en: /\b(jyotisha|kendra|trikona|dusthana|navamsa|ashtakavarga|d9|d10|\d+(st|nd|rd|th)\s+house|house of|houses)\b/i,
+  te: /(?<![\u0c00-\u0c7f])(భావం|భావంలో|స్థానం|స్థానంలో|కేంద్రం|త్రికోణం|నవాంశ|దశాంశ|అష్టకవర్గ|[0-9౦-౯]+వ\s*(ఇంట|భావ|స్థాన))/u,
 };
 const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
 const limits = (lang: Language) => lang === "te"
@@ -207,19 +209,20 @@ export const checkChapter = checkCard;
 type Generate = (name: string, system: string, data: string, schema: Record<string, unknown>, budget: number) =>
   Promise<Record<string, unknown> | null>;
 
-const writer = `You write one private reading from a person's computed birth chart, the way a warm, experienced family astrologer would say it across a table. Address the reader as "you".
-Write verdict cards. Each card has these fields:
-- title: a headline that states the card's central point, at most 9 words. Never a topic label such as "Career" or "Relationships".
-- gist: one plain sentence that says the point, at most 28 words.
-- strong: one sentence on what this tends to make you good at.
-- watch: one sentence on where it can trip you up. A real cost, never a compliment in disguise.
-- action: one sentence with one concrete thing to try. An action, not advice to "be mindful".
-- paragraphs: 2 to 4 short paragraphs of 2 to 4 sentences. Explain the reasoning in everyday language: show how two of the supplied facts interact, and when the opposite could also be true.
+const writer = `You write one private reading from a person's computed birth chart, the way a warm, experienced family astrologer speaks across a table so the reader feels deeply seen. Address the reader as "you".
+Write verdict cards with the natural Name → Mean → Care point → One act rhythm. Each card has these fields:
+- title: a sharp, memorable headline that states the card's central point, at most 9 words. Never a generic topic label such as "Career" or "Relationships".
+- gist: one vivid, direct sentence that states the core truth, at most 32 words.
+- strong: one direct sentence on the real strength this builds in daily life.
+- watch: one honest sentence on the real friction or cost when this pattern runs too far — never a compliment in disguise.
+- action: one concrete sentence starting with a verb — a real thing to try this week, never vague advice to "be mindful".
+- paragraphs: 2 to 4 rich, natural paragraphs of 2 to 4 sentences each, mixing short crisp beats with 16-to-24-word flowing sentences. Show how two supplied chart facts interact in recognizable daily life, and when the balance tilts the other way.
 Hard rules:
-- In every field use plain words only. Never write planet names, house numbers, zodiac sign names, Sanskrit terms, yoga names or other astrological jargon. The reader sees those separately as evidence chips.
+- Say it straight: state each pattern directly and warmly. NEVER hedge with "may", "might", "could", "tends to", "perhaps", "probably" or "likely", and NEVER use meta engine-speak ("not especially foregrounded", "underlying capacity", "background emphasis").
+- Grounded Vedic voice: you may naturally name the driving planet, birth star or sign once when it anchors the insight, immediately translated into lived life. Never write house numbers ("10th house", "4th lord") or textbook jargon walls (kendra, trikona, dusthana, D9, D10, navamsa, ashtakavarga).
 - No dates, years or ages. No predictions of events, health, legal, investment or fertility outcomes.
-- Never invent the reader's history, job, gender, partner or children. Use "may" and "tends to" for symbolism.
-- Each card makes a different point with a different example. Never repeat a sentence or an idea across cards.
+- Never invent the reader's unverified history, job, gender, partner or children. Describe recognizable inner patterns and everyday choices directly without fabricating biographical facts.
+- Each card makes a different point with a different lived-life example. Never repeat a sentence or an idea across cards.
 - No generic praise, motivational endings, filler or forced questions. No markup.
 - A shared sign does not establish closeness. A cancelled weakness keeps its underlying placement. A disputed yoga is never the only reason for a conclusion.
 - Use only the supplied facts, and cite in basis the fact IDs you actually used.
@@ -231,8 +234,8 @@ export async function composeBook(c: Chart, lang: Language, generate: Generate):
   const plan = planBook(c, facts);
   if (!validPlan(plan, ids)) return null;
   const system = writer + (lang === "te"
-    ? "\nనేరుగా తెలుగులో రాయండి. పాఠకుడిని ‘మీరు’ అని సంబోధించండి. ఎదురుగా కూర్చున్న వ్యక్తికి సొంత మాటల్లో చెప్పినట్లు సహజంగా, సరళంగా రాయండి. అనువాదం లాగా అనిపించే వాక్యాలు వద్దు. తమిళ పదాలు, ఆంగ్ల పదాలు, ఆంగ్ల లిపి వాడవద్దు. శీర్షికలు, ప్రతి వాక్యం తెలుగులోనే ఉండాలి. గ్రహాల పేర్లు, భావాల సంఖ్యలు, రాశుల పేర్లు, యోగాల పేర్లు రాయవద్దు."
-    : "\nWrite idiomatic, thoughtful English in Latin script.");
+    ? "\nనేరుగా సహజమైన, గౌరవప్రదమైన హైదరాబాద్ తెలుగులో రాయండి. ఎప్పుడూ ‘మీరు’ అని సంబోధించండి (నువ్వు, నీకు, రా వద్దు). ఎదురుగా కూర్చున్న అనుభవజ్ఞుడైన జ్యోతిష్కుడు ఆత్మీయంగా మాట్లాడినట్లు ప్రవాహంగా రాయండి; అనువాదం లాగా అనిపించే చిన్నచిన్న ముక్కల వాక్యాలు వద్దు. ఉండొచ్చు / రావచ్చు / అవ్వొచ్చు అనే సందేహ పదాలు వాడకుండా స్పష్టంగా చెప్పండి. ముఖ్య గ్రహం లేదా నక్షత్రం పేరును అవసరమైన చోట ఒకసారి సహజంగా రాసి వెంటనే జీవిత అర్థాన్ని వివరించండి. స్థానం సంఖ్యలు (పదో స్థానం, నాలుగో భావం), తమిళ పదాలు, ఆంగ్ల లిపి వాడవద్దు. శీర్షికలు, ప్రతి వాక్యం తెలుగులోనే ఉండాలి."
+    : "\nWrite warm, idiomatic, confident English in Latin script with varied sentence rhythm.");
   async function draft(group: Brief[], avoid: string[] = []) {
     const allowed = [...new Set(group.flatMap(b => b.basis))];
     const schema = object({ cards: array(object({

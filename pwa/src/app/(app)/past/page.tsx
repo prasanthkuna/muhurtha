@@ -9,6 +9,7 @@ import { useForecast } from "@/components/forecast/use-forecast";
 import { useAppData } from "@/context/app-data-context";
 import { useLocale } from "@/context/locale-context";
 import { usePaywall } from "@/context/paywall-context";
+import { v7MonthYear } from "@/lib/v7";
 import { cn } from "@/components/ui/cn";
 import { EmptyState } from "@/components/ui/empty-state";
 import { toast } from "@/components/ui/providers";
@@ -27,8 +28,8 @@ function readMarks(): Record<string, Mark> {
 }
 
 export default function PastPage() {
-  const { t } = useLocale();
-  const { isPro } = useAppData();
+  const { t, locale } = useLocale();
+  const { isPro, views } = useAppData();
   const { openPaywall } = usePaywall();
   const { forecast, error, loading } = useForecast();
   const [marks, setMarks] = useState<Record<string, Mark>>({});
@@ -46,6 +47,18 @@ export default function PastPage() {
     try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* ignore */ }
     toast.success(t("ui.noted"), { duration: 1400 });
   };
+
+  const rawGuide = views?.v7?.life?.guide;
+  const guide = rawGuide && "mds" in rawGuide ? rawGuide : null;
+  const pastChapters = (guide?.mds ?? [])
+    .filter((m) => (m.section === "recent" || m.section === "early" || m.tense === "past") && (m.gist || m.ads.some((a) => a.story)))
+    .slice(-3)
+    .reverse();
+  const recentPastStories = (guide?.mds ?? [])
+    .flatMap((m) => m.ads.filter((a) => a.tense === "past" && a.story).map((a) => ({ md: m.planet, ...a })))
+    .slice(-4)
+    .reverse();
+
   return (
     <div className="space-y-4 pb-2" data-testid="past-loaded">
       <header className="space-y-1.5 pt-1">
@@ -113,6 +126,35 @@ export default function PastPage() {
           );
         })}
       </ol>
+
+      {pastChapters.length > 0 || recentPastStories.length > 0 ? (
+        <section className="space-y-3 pt-2" aria-label={t("nav.past")}>
+          {pastChapters.map((md) => (
+            <Surface key={md.id} className="space-y-2">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="t-h2">{md.title}</h2>
+                <span className="t-meta">{md.ages}</span>
+              </div>
+              {md.gist ? <p className="t-body text-ink-secondary">{md.gist}</p> : null}
+              {md.beats.filter((b) => b.text).slice(0, 2).map((b) => (
+                <p key={b.k} className="t-body text-ink">{b.text}</p>
+              ))}
+            </Surface>
+          ))}
+          {recentPastStories.map((ad) => (
+            <Surface key={ad.id} variant="outline" className="space-y-1.5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h3 className="font-serif text-base font-medium text-ink">{ad.title}</h3>
+                <span className="t-meta">
+                  {v7MonthYear(ad.start_iso, locale)} – {v7MonthYear(ad.end_iso, locale)}
+                </span>
+              </div>
+              <p className="t-body text-ink-secondary">{ad.story}</p>
+            </Surface>
+          ))}
+        </section>
+      ) : null}
+
       <Link href="/forecast" className="inline-flex min-h-11 items-center text-sm font-semibold text-gold-text">
         {t("nav.forecast")} →
       </Link>

@@ -293,12 +293,16 @@ export const TE_RULES = LANG.te;
 export const TE_TAIL = TAIL;
 function sys(L: ReadingLocale) {
   return [
-    "Write the Vimshottari portion of a private Jyotisha consultation. Return JSON matching the schema.",
-    "Use only the supplied factors. Explain how the subperiod modifies the main period in recognizable daily life. Name the lords naturally when useful. Explain their relevance.",
-    "Dates belong to the app. No calendar years or ranges in prose. Each story should add a new angle. Let sentence length vary. Titles should be short and specific.",
-    "Describe possibilities. Never claim past events happened, promise an outcome, or assume gender, occupation, wealth or relationship status. No medical, legal, fertility or investment predictions.",
+    "Write the Vimshottari portion of a private Jyotisha consultation, like a warm, experienced family astrologer speaking across a table so the reader feels deeply seen. Return JSON matching the schema.",
+    "Use only the supplied factors. Follow the Name → Mean → Care point → One act rhythm naturally: name the main and subperiod lords once when helpful, explain how the subperiod shifts the feel of daily life, highlight the honest care point or tradeoff, and close future/current guidance with one concrete act.",
+    "Dates belong to the app. No calendar years or ranges in prose. Each story should add a fresh angle with 2 to 4 vivid sentences mixing crisp short beats and 16-to-24-word flowing sentences. Titles should be short and specific.",
+    "SAY IT STRAIGHT: state the lived pattern directly and warmly. NEVER hedge with 'may', 'might', 'could', 'tends to', 'perhaps', 'probably' or 'likely' (and in Telugu NEVER use ఉండొచ్చు / రావచ్చు / అవ్వొచ్చు / కావచ్చు). NEVER use meta engine-speak like 'not especially foregrounded', 'underlying capacity' or 'no notable activation'. Never fabricate unverified past events, promise outcomes, or assume gender, occupation, wealth or relationship status. No medical, legal, fertility or investment predictions.",
     "Under five, discuss home and care. At five to fourteen discuss home, friends, school and play. Never discuss careers, money or romance before eighteen.",
-    L === "te" ? "పాఠకుడిని ‘మీరు’ అని సంబోధించండి. సహజమైన తెలుగులో రాయండి. మహాదశలోని అంతర్దశ వల్ల ఏ విషయం ఎలా మారవచ్చో ఒక ఉదాహరణతో వివరించండి. సంకేత పదాలు తప్ప మిగతా వాక్యాలన్నీ తెలుగు లిపిలో ఉండాలి." : L === "hi" ? "Write in natural Hindi in Devanagari." : "Use idiomatic English and Latin script.",
+    L === "te"
+      ? "పాఠకుడిని ఎప్పుడూ ‘మీరు’ అని గౌరవంగా సంబోధించండి (నువ్వు, నీకు, రా వద్దు). సహజమైన, ప్రవాహంగా ఉండే హైదరాబాద్ తెలుగులో రాయండి. మహాదశలోని అంతర్దశ రోజువారీ జీవితాన్ని ఎలా మారుస్తుందో ఒక స్పష్టమైన ఉదాహరణతో వివరించండి. ఉండొచ్చు / రావచ్చు / అవ్వొచ్చు అనే సందేహ పదాలు వాడకుండా నేరుగా చెప్పండి. సంకేత పదాలు తప్ప మిగతా వాక్యాలన్నీ తెలుగు లిపిలో ఉండాలి."
+      : L === "hi"
+      ? "Write in warm, natural spoken Hindi in Devanagari (आप), direct and grounded with zero lazy hedging."
+      : "Write warm, idiomatic, direct English in Latin script with varied editorial sentence rhythm.",
   ].join("\n");
 }
 const Sx = { type: "string" };
@@ -367,7 +371,7 @@ export function buildRequests(g: Guide, L: ReadingLocale) {
   if (ca?.pds.length) {
     reqs.push({
       name: "slices", system: S,
-      user: `${head(g)}\n\nCURRENT STRETCH: ${ca.when}.\nQUESTION: for each slice (a few weeks inside the current stretch), what does its one area look like in daily life during those weeks? title + line (two short sentences from that area's meaning and how it goes). Past and current slices give no advice. A future slice says plainly what those weeks bring. Mention a sky event only if key is given.\n\nSLICES:\n${ca.pds.map((x) => JSON.stringify({ id: x.id, when: x.when, tense: x.tense, how: HOW[x.tone], areas: x.areas.map((y) => ({ id: y.id, title: y.title, outcome: y.outcome, meaning: y.meaning, timing: y.timing })), key: x.key })).join("\n")}`,
+      user: `${head(g)}\n\nCURRENT STRETCH: ${ca.when}.\nQUESTION: for each slice (a few weeks inside the current stretch), what does its one area look like in daily life during those weeks? title + line (2 to 3 natural, direct sentences from that area's meaning and how it feels in daily life; zero hedging). Past and current slices give no advice. A future slice says plainly what those weeks bring. Mention a sky event only if key is given.\n\nSLICES:\n${ca.pds.map((x) => JSON.stringify({ id: x.id, when: x.when, tense: x.tense, how: HOW[x.tone], areas: x.areas.map((y) => ({ id: y.id, title: y.title, outcome: y.outcome, meaning: y.meaning, timing: y.timing })), key: x.key })).join("\n")}`,
       schema: O({ slices: A(O({ id: Sx, title: Sx, line: Sx })) }),
     });
   }

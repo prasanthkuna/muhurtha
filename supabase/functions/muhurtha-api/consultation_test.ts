@@ -67,14 +67,16 @@ Deno.test("rejects mixed scripts, dates, Tamil written in Telugu script and repe
   assertEquals(cardIssue({ ...ok, id: "mind" }, brief, "en", new Set()), "id");
 });
 
-Deno.test("card prose never carries planet, house, sign or yoga names", () => {
+Deno.test("card prose allows grounded planet/sign names while blocking house numbers and textbook jargon", () => {
   const brief = plan[0], base = card(brief.id, brief.basis, "en");
-  for (const bad of ["Saturn is strong here.", "Your 10th house gives structure.", "A Capricorn rising sign shapes this.", "The yoga holds."]) {
+  assertEquals(cardIssue({ ...base, gist: "Saturn builds patience here. " + base.gist }, brief, "en", new Set()), null);
+  for (const bad of ["Your 10th house gives structure.", "This kendra placement drives it.", "In your navamsa chart this holds."]) {
     assertEquals(cardIssue({ ...base, gist: bad + " " + base.gist }, brief, "en", new Set()), "jargon", bad);
   }
   const te = card(brief.id, brief.basis, "te");
   assertEquals(cardIssue(te, brief, "te", new Set()), null);
-  assertEquals(cardIssue({ ...te, gist: "శని మీకు తోడుగా నిలుస్తుంది. " + te.gist }, brief, "te", new Set()), "jargon");
+  assertEquals(cardIssue({ ...te, gist: "శని మీకు సహనాన్ని ఇస్తాడు. " + te.gist }, brief, "te", new Set()), null);
+  assertEquals(cardIssue({ ...te, gist: "పదో స్థానంలో ఈ బలం కనిపిస్తుంది. " + te.gist }, brief, "te", new Set()), "jargon");
 });
 
 Deno.test("publication is atomic and an uncertain chart never calls the writer", async () => {

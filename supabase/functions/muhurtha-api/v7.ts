@@ -53,8 +53,13 @@ const PLANET_TE = /(సూర్యుడు|సూర్యుని|చంద�
 const PLANET_HI = /(सूर्य|चंद्र|मंगल(?!वार)|बुध(?!वार)|बृहस्पति|शुक्र(?!वार)|शनि(?!वार)|राहु|केतु|लग्न|राशि|नक्षत्र|ग्रह|कुंडली|दशा)/;
 const TE_EXTRA_BOOKISH = /(అసంపూర్ణత|బహిరంగంగా|ప్రణాళిక|సంప్రదించ|తెలియజేయ|కేటాయించ|శ్రద్ధగా|వ్యక్తి(?!గత)|సన్నిహిత|విశ్వాసం|సహనశీల|ఆందోళన|వలయం)/;
 
-// Readability (t143u): two short easy sentences per line, grade-6 English, no semicolons.
-const SENT_MAX: Record<ReadingLocale, number> = { en: 14, te: 12, hi: 14 };
+// Editorial rhythm (10x voice): natural mix of crisp beats and 16-24 word flowing sentences, no semicolons.
+const SENT_MAX: Record<ReadingLocale, number> = { en: 28, te: 24, hi: 28 };
+const V7_TECH_JARGON: Record<ReadingLocale, RegExp> = {
+  en: /\b(kendra|trikona|dusthana|navamsa|ashtakavarga|d9|d10|\d+(st|nd|rd|th)\s+house|house of|houses)\b/i,
+  te: /(?<![\u0c00-\u0c7f])(భావం|భావంలో|స్థానం|స్థానంలో|కేంద్రం|త్రికోణం|నవాంశ|దశాంశ|అష్టకవర్గ|[0-9౦-౯]+వ\s*(ఇంట|భావ|స్థాన))/u,
+  hi: /(केंद्र|त्रिकोण|नवांश|दशांश|अष्टकवर्ग|[0-9]+वें\s*भाव)/u,
+};
 const syll = (w: string) => {
   const x = w.toLowerCase().replace(/[^a-z]/g, "");
   if (!x) return 0;
@@ -75,28 +80,25 @@ type Kind = "two" | "one" | "head" | "para";
 export function checkLine(out: Flag[], at: string, text: string | undefined, L: ReadingLocale, maxW: number, kind: Kind = "two") {
   const t = String(text ?? "").trim();
   if (!t) { out.push({ at, reason: "missing" }); return; }
-  const j = decodeJargon(t, L);
-  if (j.length) out.push({ at, reason: "jargon", hit: j.join(",") });
-  const pj = (L === "en" ? PLANET_EN : L === "te" ? PLANET_TE : PLANET_HI).exec(t) ?? (L !== "en" ? PLANET_EN.exec(t) : null);
-  if (pj) out.push({ at, reason: "jargon", hit: pj[0] });
+  const tj = V7_TECH_JARGON[L].exec(t);
+  if (tj) out.push({ at, reason: "jargon", hit: tj[0] });
   if (NUMBER_RE.test(t)) out.push({ at, reason: "number", hit: (t.match(NUMBER_RE) ?? [""])[0] });
   if (L !== "en" && (wrongScript(t, L) || hasAlien(t, L) || /[\u0B80-\u0BFF]/.test(t))) out.push({ at, reason: "wrong_script" });
   if (L === "te" && /[A-Za-z]/.test(t)) out.push({ at, reason: "english_in_telugu", hit: (t.match(/[A-Za-z]+/) ?? [""])[0] });
   const tl = L === "te" ? t.replace(TE_OK_LOANS, "") : t;
   if (L === "te" && TE_LOANS.test(tl)) out.push({ at, reason: "english_in_telugu", hit: (tl.match(TE_LOANS) ?? [""])[0] });
-  if (L === "te" && /గురువు|గురుడు|గురు /.test(t)) out.push({ at, reason: "jargon", hit: "గురువు" });
   if (L === "te" && (TE_BOOKISH.test(t) || TE_EXTRA_BOOKISH.test(t))) out.push({ at, reason: "bookish", hit: (t.match(TE_BOOKISH) ?? t.match(TE_EXTRA_BOOKISH) ?? [""])[0] });
   if (L === "te" && (/నువ్వు|నీకు|నీవు|నిన్ను|రేయ్|బేయ్/.test(t) || /(^|\s)రా([\s,.!?]|$)/.test(t))) out.push({ at, reason: "register", hit: "నువ్వు/రా" });
   if (/;/.test(t)) out.push({ at, reason: "semicolon" });
-  if (words(t) > Math.ceil(maxW * 1.3)) out.push({ at, reason: "too_long", hit: String(words(t)) });
+  if (words(t) > Math.ceil(maxW * 2.5)) out.push({ at, reason: "too_long", hit: String(words(t)) });
   if (kind === "head") return;
   if (looksTruncated(t)) out.push({ at, reason: "not_full_sentence" });
   const ss = sentences(t);
-  const want = kind === "two" ? [2, 2] : kind === "one" ? [1, 1] : [4, 4];
+  const want = kind === "two" ? [2, 4] : kind === "one" ? [1, 2] : [2, 5];
   if (ss.length < want[0] || ss.length > want[1]) out.push({ at, reason: "sentence_count", hit: String(ss.length) });
-  const long = ss.find((x) => words(x) > SENT_MAX[L] + 2);
+  const long = ss.find((x) => words(x) > SENT_MAX[L] + 4);
   if (long) out.push({ at, reason: "long_sentence", hit: String(words(long)) });
-  if (L === "en" && words(t) >= 8 && fkGrade(t) > 8) out.push({ at, reason: "hard_words", hit: fkGrade(t).toFixed(1) });
+  if (L === "en" && words(t) >= 8 && fkGrade(t) > 12) out.push({ at, reason: "hard_words", hit: fkGrade(t).toFixed(1) });
 }
 
 // ---------------------------------------------------------------- basis rules
@@ -123,7 +125,7 @@ function system(L: ReadingLocale, screen: string): string {
     "RULES:",
     "1. Grounded: every line comes from the chart facts given. `basis` lists one to three fact ids the line is truly based on. Never invent facts or write lines that fit anyone.",
     "2. Real life, no inventions: what THIS person does or feels day to day. Never invent an event, purchase, job, person or past incident.",
-    "3. Two full sentences: every text field is exactly two complete sentences, six to fourteen words each, never a fragment. Only titles, headlines, labels, do and avoid items are short phrases. No digits, numbers, ratings or scores.",
+    "3. Natural editorial rhythm: every text field is 2 to 4 complete sentences mixing crisp short beats with 16-to-24-word flowing sentences, following Name → Mean → Care point → One act. Only titles, headlines, labels, do and avoid items are short phrases. No digits, numbers, ratings or scores.",
     "4. Each line adds a new idea. Do not reuse a key word or image from another line.",
     "5. Kind and practical. No fear, no guarantees, never assume gender, job, marital status or past events.",
     V7_LANG[L],
@@ -180,7 +182,7 @@ function withIdEnum(schema: unknown, ids: string[]): unknown {
 }
 /** One model call: structured output, code cleanup, and (Telugu) the script guard. A second attempt only when the
  * provider errors or cuts the answer off, never for quality. Checks are not run here (they run once at the end). */
-export async function call(ctx: Ctx, sys: string, user: string, name: string, schema: Record<string, unknown>, maxOut: number, effort: "low" | "medium" = "low", opts: { guard?: boolean } = {}): Promise<{ out: Record<string, unknown> | null }> {
+export async function call(ctx: Ctx, sys: string, user: string, name: string, schema: Record<string, unknown>, maxOut: number, effort: "low" | "medium" = "medium", opts: { guard?: boolean } = {}): Promise<{ out: Record<string, unknown> | null }> {
   const sch = withIdEnum(schema, ctx.ids) as Record<string, unknown>;
   for (let attempt = 0; attempt < 2; attempt++) {
     const t0 = Date.now();
@@ -458,8 +460,8 @@ type Sheet = { story: string; helps: string[]; pinches: string[]; try: string; b
 function todayUser(c: Cards, said: string) {
   return [
     "TASK: a Today library as JSON. For EACH of the twelve life areas (house 1-12) write TWO cards (variant 0 and variant 1): what a day feels like when today's mood falls on that area for THIS person, shaped by that area's facts (who sits there, its ruler). Variant 1 is shown when the same area comes again the next day, so it must take a different angle with different actions and words.",
-    "Fields: title (2-4 words), text (exactly two short, easy sentences: the feel of the day, then a practical nudge), do (exactly two short verb-first phrases, 2-8 words each), avoid (a short phrase, 6 words max). basis must include tm:hN for that house (plus the area's facts).",
-    "Then weeks: exactly four lines for the current life stretch, one per week of the month, each two short, easy sentences with a different small focus for that week. basis must include the current period ids.",
+    "Fields: title (2-5 words), text (2 to 4 vivid, direct sentences following Name → Mean → Care point → One act with zero hedging and zero meta filler), do (exactly two concrete verb-first actions, 3-12 words each), avoid (a clear phrase, up to 10 words). basis must include tm:hN for that house (plus the area's facts).",
+    "Then weeks: exactly four lines for the current life stretch, one per week of the month, each 2 to 3 natural, direct sentences with a distinct practical focus for that week. basis must include the current period ids.",
     ...Array.from({ length: 12 }, (_, i) => `- house ${i + 1} (${TOPICS[i].en}) [ids: tm:h${i + 1}, ${houseBasis(c, i + 1).join(", ")}]: ${houseFacts(c, i + 1)}`),
     `CURRENT PERIOD ids: ${[c.time.md_id, c.time.ad_id].filter(Boolean).join(", ")}; main ${c.time.md}, sub ${c.time.ad}. Sub-force facts: ${c.time.ad ? c.planets[c.time.ad]?.hint ?? "" : ""}`,
     "", "ALREADY SAID ON OTHER SCREENS (do not repeat):", said,
@@ -593,7 +595,7 @@ export async function writeV7(admin: SupabaseClient | null, readingId: string, o
   if (screens.has("decode") && vc?.exact && vc.resolution?.state !== "conflict" &&
       (L === "en" || L === "te") && (f.age ?? 0) >= 18) {
     const book = await composeBook(vc, L, async (name, system, payload, schema, limit) =>
-      (await call({ ...ctx, ids: [] }, system, payload, name, schema, limit, "low", { guard: false })).out
+      (await call({ ...ctx, ids: [] }, system, payload, name, schema, limit, "medium", { guard: false })).out
     );
     if (!book) return { ok: false, error: "consultation_validation", cost_usd: ctx.tot.cost, calls: ctx.tot.calls };
     v.book = book;
@@ -659,8 +661,10 @@ export async function writeV7(admin: SupabaseClient | null, readingId: string, o
   }); };
   const runBond = async () => { if (screens.has("bond")) await timed("bond", async () => {
     const bondVoice = [
-      "Return a grounded Jyotisha relationship reading as JSON. Use one to three supplied fact IDs per basis. Connect the symbolism to a recognizable moment. No predictions, diagnoses or stereotypes.",
-      L === "te" ? "సహజమైన తెలుగులో, మీరు అని సంబోధిస్తూ రాయండి. సంభాషణ రోజువారీ మాటల్లా ఉండాలి. తెలుగు లిపినే వాడండి." : L === "hi" ? V7_LANG.hi : "Write natural English in Latin script.",
+      "Return a grounded, warm Jyotisha relationship reading as JSON, following the Name → Mean → Care point → One act rhythm. Use one to three supplied fact IDs per basis. Connect the chart pattern to a recognizable everyday moment with 2 to 4 natural sentences.",
+      "SAY IT STRAIGHT: no 'may/might/could/tends to' hedging (and in Telugu no ఉండొచ్చు/రావచ్చు/అవ్వొచ్చు), and never write 'this area is quiet now' or meta filler. No predictions, diagnoses or stereotypes.",
+      V7_LANG[L],
+      PLAIN[L],
     ].join("\n");
     const p = await call({ ...ctx, ids: BOND_IDS(c) }, bondVoice, bondUser(c, prior) + spineText(spine), "v7_bond", BOND_SCHEMA, 5000);
     if (p.out) {

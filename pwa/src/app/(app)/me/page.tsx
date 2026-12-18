@@ -10,13 +10,15 @@ import { RitualCard } from "@/components/forecast/ritual-card";
 import { useForecast } from "@/components/forecast/use-forecast";
 import { useAppData } from "@/context/app-data-context";
 import { useLocale } from "@/context/locale-context";
+import { edition } from "@/lib/consultation";
+import { currentPeriod } from "@/lib/v7";
 import { CertaintyPill } from "@/components/ui/pill";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Surface } from "@/components/ui/surface";
 
 export default function MePage() {
-  const { t } = useLocale();
-  const { isPro } = useAppData();
+  const { t, locale } = useLocale();
+  const { isPro, views } = useAppData();
   const { forecast, error, loading } = useForecast();
   if (loading && !forecast) return <LoadingState message={t("fc.loading")} />;
   if (error || !forecast) {
@@ -32,6 +34,14 @@ export default function MePage() {
   }
   const id = forecast.identity;
   const months = isPro ? forecast.months : forecast.months.slice(0, 1);
+  const v7 = views?.v7;
+  const book = edition(v7?.book, locale);
+  const portrait = book?.chapters.find((c) => c.id === "portrait");
+  const period = currentPeriod(v7);
+  const rawGuide = v7?.life?.guide;
+  const guide = rawGuide && "mds" in rawGuide ? rawGuide : null;
+  const nextMd = guide?.mds.find((m) => m.section === "next");
+
   return (
     <div className="space-y-4 pb-2" data-testid="me-loaded">
       <Surface variant="hero" className="space-y-3">
@@ -39,11 +49,50 @@ export default function MePage() {
           <p className="t-eyebrow">{t("fc.you")}</p>
           <CertaintyPill level={id.lagna ? "exact" : "approx"}>{id.lagna ? t("ui.certExact") : t("ui.certMoon")}</CertaintyPill>
         </div>
-        <h1 className="t-hero"><L tri={id.line} /></h1>
-        <p className="t-body text-ink-secondary"><L tri={id.essence} /></p>
-        <div className="flex items-baseline gap-2 border-t border-line pt-3">
-          <span className="font-serif text-2xl text-gold-text"><L tri={id.star} /></span>
-          <span className="t-meta">{t("fc.pada")} {id.pada} · {id.syllable}</span>
+        {portrait ? (
+          <>
+            <h1 className="t-hero">{portrait.title}</h1>
+            {portrait.gist ? <p className="t-body font-medium text-ink">{portrait.gist}</p> : null}
+            {portrait.paragraphs[0] ? <p className="t-body text-ink-secondary">{portrait.paragraphs[0]}</p> : null}
+            {portrait.strong || portrait.watch || portrait.action ? (
+              <dl className="grid gap-2 rounded-2xl bg-paper/75 p-3.5 text-sm ring-1 ring-line/60">
+                {portrait.strong ? (
+                  <div>
+                    <dt className="t-meta font-medium text-gold-text">{t("fc.strong")}</dt>
+                    <dd className="mt-0.5 text-ink">{portrait.strong}</dd>
+                  </div>
+                ) : null}
+                {portrait.watch ? (
+                  <div>
+                    <dt className="t-meta font-medium text-ink-secondary">{t("fc.watch")}</dt>
+                    <dd className="mt-0.5 text-ink">{portrait.watch}</dd>
+                  </div>
+                ) : null}
+                {portrait.action ? (
+                  <div>
+                    <dt className="t-meta font-medium text-gold-text">{t("fc.do")}</dt>
+                    <dd className="mt-0.5 text-ink">{portrait.action}</dd>
+                  </div>
+                ) : null}
+              </dl>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <h1 className="t-hero"><L tri={id.line} /></h1>
+            <p className="t-body text-ink-secondary"><L tri={id.essence} /></p>
+          </>
+        )}
+        <div className="flex flex-wrap items-baseline justify-between gap-2 border-t border-line pt-3">
+          <div className="flex items-baseline gap-2">
+            <span className="font-serif text-2xl text-gold-text"><L tri={id.star} /></span>
+            <span className="t-meta">{t("fc.pada")} {id.pada} · {id.syllable}</span>
+          </div>
+          {book ? (
+            <Link href="/you" className="text-xs font-semibold text-gold-text hover:underline">
+              {t("fc.openDecode")} →
+            </Link>
+          ) : null}
         </div>
       </Surface>
 
@@ -54,15 +103,25 @@ export default function MePage() {
         <Fact k={t("fc.gana")} v={<L tri={id.gana} />} />
       </dl>
 
-      <Surface className="space-y-2">
+      <Surface className="space-y-2.5">
         <p className="t-eyebrow">{t("fc.running")}</p>
-        <p className="t-h2"><L tri={forecast.running.planet} /> · <L tri={forecast.running.sub} /></p>
-        <p className="t-body"><L tri={forecast.running.line} /></p>
+        <p className="t-h2">
+          {period?.ad.title ? period.ad.title : <><L tri={forecast.running.planet} /> · <L tri={forecast.running.sub} /></>}
+        </p>
+        {period?.ad.title ? (
+          <p className="t-meta"><L tri={forecast.running.planet} /> · <L tri={forecast.running.sub} /></p>
+        ) : null}
+        <p className="t-body">{period?.ad.story ? period.ad.story : <L tri={forecast.running.line} />}</p>
+        {period?.ad.suggestion ? (
+          <p className="rounded-2xl bg-sunken/70 px-3.5 py-2.5 text-sm text-ink">{period.ad.suggestion}</p>
+        ) : null}
         {isPro ? <p className="text-xs"><When from={forecast.running.from} to={forecast.running.to} /></p> : null}
-        {forecast.next ? (
+        {forecast.next || nextMd ? (
           <div className="mt-2 rounded-2xl bg-sunken/70 p-3">
-            <p className="t-meta font-medium">{t("ui.nextChapter")} · <L tri={forecast.next.planet} /></p>
-            <p className="t-muted mt-1"><L tri={forecast.next.line} /></p>
+            <p className="t-meta font-medium">
+              {t("ui.nextChapter")} · {forecast.next ? <L tri={forecast.next.planet} /> : nextMd?.planet}
+            </p>
+            <p className="t-muted mt-1">{nextMd?.gist ? nextMd.gist : forecast.next ? <L tri={forecast.next.line} /> : null}</p>
           </div>
         ) : null}
       </Surface>

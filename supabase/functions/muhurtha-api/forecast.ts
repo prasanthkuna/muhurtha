@@ -145,11 +145,88 @@ function areaLines(c: Chart, id: AreaId, now: number, best: { from: number; to: 
   const who = PLANET[ad.lord];
   const hard = futureHard(c, now);
   const earn = id === "money" ? earningStretch(c, now) : null;
-  const head = nowScore >= 1.2
-    ? t(`${who.en} supports this right now.`, `ఇప్పుడు ${who.te} దీనికి తోడుగా ఉన్నాడు.`, `अभी ${who.hi} इसमें साथ दे रहे हैं।`)
-    : nowScore < 0
-    ? t("Go slow here until the next good window.", "తర్వాతి మంచి సమయం వరకు ఇక్కడ నెమ్మదిగా వెళ్లండి.", "अगली अच्छी अवधि तक यहाँ धीरे चलें।")
-    : t("Steady, not a peak. Finish what is already open.", "నిలకడగా ఉంది, శిఖరం కాదు. తెరిచిన పని ముగించండి.", "स्थिर है, शिखर नहीं। जो खुला है उसे पूरा करें।");
+  const HEAD_STRONG: Record<AreaId, Tri> = {
+    money: t(
+      `${who.en} opens your earning lane right now, so clear asks and finished deliverables convert into real income.`,
+      `ఇప్పుడు ${who.te} మీ ఆదాయ మార్గాన్ని బలంగా నిలబెడుతున్నాడు; పూర్తి చేసిన పనికి తగిన ప్రతిఫలం స్పష్టంగా కనిపిస్తుంది.`,
+      `अभी ${who.hi} आपकी कमाई के रास्ते को मज़बूत कर रहे हैं; पूरा किया गया काम सीधे आय में बदलता है।`,
+    ),
+    career: t(
+      `${who.en} backs your standing at work right now — put your clearest work in front of decision-makers.`,
+      `ఇప్పుడు ${who.te} మీ ఉద్యోగ ప్రతిష్ఠకు అండగా ఉన్నాడు; మీరు చేసిన ముఖ్యమైన పనిని పైఅధికారుల ముందు స్పష్టంగా ఉంచండి.`,
+      `अभी ${who.hi} काम में आपकी साख का साथ दे रहे हैं; अपना सबसे ठोस काम निर्णय लेने वालों के सामने रखें।`,
+    ),
+    relationship: t(
+      `${who.en} warms closeness and mutual trust right now, making honest talks land gently and clearly.`,
+      `ఇప్పుడు ${who.te} బంధంలో నమ్మకాన్ని, ఆత్మీయతను పెంచుతున్నాడు; మనసు విప్పి మాట్లాడుకోవడానికి ఇది అనుకూలమైన సమయం.`,
+      `अभी ${who.hi} रिश्तों में भरोसा और अपनापन बढ़ा रहे हैं; दिल की बात साफ़ और शांत तरीके से रखें।`,
+    ),
+    children: t(
+      `${who.en} brings warmth and clear progress around children, learning, and family joy right now.`,
+      `ఇప్పుడు ${who.te} పిల్లలు, చదువు, ఇంటి సంతోషాల విషయంలో మంచి పురోగతిని ఇస్తున్నాడు.`,
+      `अभी ${who.hi} संतान, सीखने और पारिवारिक खुशी के क्षेत्र में साफ़ प्रगति दे रहे हैं।`,
+    ),
+    health: t(
+      `${who.en} supports recovery and stamina right now — lock in the sleep and movement habits that keep you strong.`,
+      `ఇప్పుడు ${who.te} మీ శక్తిని, ఆరోగ్య నిలకడను బలపరుస్తున్నాడు; నిద్ర, నడక అలవాట్లను క్రమంగా నిలబెట్టుకోండి.`,
+      `अभी ${who.hi} आपकी ऊर्जा और सेहत की स्थिरता का साथ दे रहे हैं; नींद और सैर की नियमित आदत पक्की करें।`,
+    ),
+  };
+  const HEAD_STEADY: Record<AreaId, Tri> = {
+    money: t(
+      `Income holds steady under ${who.en}, rewarding disciplined follow-through and clean tracking over bold new bets.`,
+      `${who.te} ప్రభావంలో ఆదాయం నిలకడగా ఉంటుంది; కొత్త ప్రయోగాల కంటే పెండింగ్ లెక్కలు, పొదుపుపై దృష్టి పెట్టడం మేలు.`,
+      `${who.hi} के दौर में आय स्थिर रहती है; नए जोखिम से ज़्यादा बकाया वसूली और हिसाब-किताब पर ध्यान फल देता है।`,
+    ),
+    career: t(
+      `${who.en} makes this a builder's stretch at work: credit arrives late, yet finished visible work builds lasting authority.`,
+      `${who.te} కాలంలో పనిలో గుర్తింపు కొంచెం ఆలస్యంగా వచ్చినా, పూర్తి చేసిన పని మీకు దీర్ఘకాలిక గౌరవాన్ని తెస్తుంది.`,
+      `${who.hi} का यह दौर काम में नींव मज़बूत करने का है; श्रेय थोड़ा देर से आता है, पर ठोस काम स्थायी साख बनाता है।`,
+    ),
+    relationship: t(
+      `Closeness grows through kept small promises rather than grand gestures right now — listen first before rushing to fix.`,
+      `ఈ సమయంలో పెద్ద మాటల కంటే చిన్నచిన్న నమ్మకాలు నిలబెట్టుకోవడం ద్వారా బంధం బలపడుతుంది; పరిష్కారం చెప్పే ముందు ప్రశాంతంగా వినండి.`,
+      `अभी बड़े वादों से ज़्यादा छोटे-छोटे निभाए गए वचन रिश्ता मज़बूत करते हैं; हल बताने से पहले शांत मन से सुनें।`,
+    ),
+    children: t(
+      `Family and children thrive on unhurried presence right now; steady routines matter more than big plans.`,
+      `పిల్లలు, కుటుంబ విషయాల్లో పెద్ద ప్రణాళికల కంటే మీరు ఇచ్చే ప్రశాంతమైన సమయం, రోజూ నిలకడగా ఉండే అలవాట్లే ఎక్కువ ఆనందాన్నిస్తాయి.`,
+      `संतान और परिवार के लिए बड़ी योजनाओं से ज़्यादा आपका शांत समय और नियमित दिनचर्या असर दिखाती है।`,
+    ),
+    health: t(
+      `Your body asks for steady pacing under ${who.en}: protect sleep, keep meals simple, and avoid pushing through fatigue.`,
+      `${who.te} నడుస్తున్న ఈ కాలంలో శరీరం క్రమశిక్షణ కోరుకుంటుంది; నిద్రకు, సరళమైన ఆహారానికి ప్రాధాన్యం ఇవ్వండి.`,
+      `${who.hi} के इस दौर में शरीर नियमित लय माँगता है; नींद बचाएँ, सादा भोजन रखें और थकान को नज़रअंदाज़ न करें।`,
+    ),
+  };
+  const HEAD_SLOW: Record<AreaId, Tri> = {
+    money: t(
+      `Protect cash flow and avoid new debt under ${who.en}; tighten leaks now so you enter the next open window strong.`,
+      `${who.te} ప్రభావంలో కొత్త అప్పులు, తొందరపాటు ఖర్చులు ఆపండి; ఇప్పుడు పొదుపు నిలబెట్టుకుంటే తర్వాతి మంచి సమయంలో బలంగా అడుగు వేస్తారు.`,
+      `${who.hi} के दौर में नए कर्ज़ और जल्दबाज़ी के खर्च से बचें; अभी खर्च संभालना अगली अच्छी अवधि में बड़ा फायदा देगा।`,
+    ),
+    career: t(
+      `Work feels heavier than usual under ${who.en}; stay patient, document your results, and hold big moves for the next open window.`,
+      `${who.te} కాలంలో పని భారం కొంచెం ఎక్కువగా అనిపిస్తుంది; కోపంతో నిర్ణయాలు తీసుకోకుండా మీ ఫలితాలను నమోదు చేసుకుంటూ సరైన సమయం కోసం వేచి ఉండండి.`,
+      `${who.hi} के इस दौर में काम का बोझ भारी लगता है; धैर्य रखें, अपने नतीजे लिखकर रखें और बड़ा बदलाव अगली खुली अवधि में करें।`,
+    ),
+    relationship: t(
+      `Small misunderstandings flare faster right now; slow the pace, speak plainly, and leave sensitive talks for a calmer evening.`,
+      `ఈ సమయంలో చిన్న అపార్థాలు త్వరగా పెరుగుతాయి; తొందరపడకుండా ప్రశాంతంగా మాట్లాడి, సున్నితమైన విషయాలను నింపాదిగా చర్చించండి.`,
+      `अभी छोटी गलतफ़हमियाँ जल्दी बढ़ सकती हैं; गति धीमी रखें, साफ़ बोलें और संवेदनशील बातें शांत समय पर करें।`,
+    ),
+    children: t(
+      `Give extra patience and gentle structure around children and family duties right now without forcing quick outcomes.`,
+      `పిల్లలు, ఇంటి బాధ్యతల విషయంలో తొందరపడకుండా ఓపికతో, ప్రేమతో తోడుగా ఉండటం ఈ సమయంలో ఎంతో అవసరం.`,
+      `संतान और पारिवारिक ज़िम्मेदारियों में अभी जल्दबाज़ी न करें; धैर्य और शांत साथ सबसे ज़्यादा काम आता है।`,
+    ),
+    health: t(
+      `Do not ignore low energy or nagging stress right now — schedule a routine check-up and guard your rest hours.`,
+      `అలసటను, చిన్న శారీరక ఇబ్బందులను నిర్లక్ష్యం చేయకండి; సాధారణ ఆరోగ్య పరీక్ష చేయించుకుని విశ్రాంతికి సమయం కేటాయించండి.`,
+      `थकान या लगातार तनाव को अनदेखा न करें; नियमित जाँच कराएँ और आराम के घंटे सुरक्षित रखें।`,
+    ),
+  };
+  const head = nowScore >= 1.2 ? HEAD_STRONG[id] : nowScore < 0 ? HEAD_SLOW[id] : HEAD_STEADY[id];
   const lines: Line[] = [{ strength: nowScore >= 1.2 ? "strong" : nowScore < 0 ? "watch" : "likely", text: head, why: `${PLANET[ad.lord].en} is handling the day to day` }];
   const span = (from: number, to: number) => ({ from: iso(from), to: iso(to) });
   if (best) {
@@ -240,7 +317,18 @@ function pastLines(c: Chart, now: number): Line[] {
   const md = c.mds.find((m) => m.s <= now && now < m.e);
   const prev = c.mds.filter((m) => m.e <= now).slice(-1)[0];
   if (prev && md && now - prev.e < 8 * Y) {
-    out.push({ strength: "likely", from: iso(prev.e), to: iso(prev.e), why: `${PLANET[prev.lord].en} handed the years to ${PLANET[md.lord].en}`, text: t("Life turned steadier and more meaningful around then.", "ఆ సమయంలో జీవితం నిలకడగా, అర్థవంతంగా మారింది.", "उस समय ज़िंदगी स्थिर और सार्थक हुई।") });
+    const pOld = PLANET[prev.lord], pNew = PLANET[md.lord];
+    out.push({
+      strength: "likely",
+      from: iso(prev.e),
+      to: iso(prev.e),
+      why: `${pOld.en} handed the years to ${pNew.en}`,
+      text: t(
+        `${pOld.en} handed your years to ${pNew.en}, shifting the tone of daily life. What felt restless before gave way to steadier priorities, and the base you built in that turn still supports you today.`,
+        `${pOld.te} కాలం ముగిసి ${pNew.te} ఏళ్లు మొదలైన ఆ మలుపు మీ జీవిత దిశను స్పష్టంగా మార్చింది. అప్పటి గందరగోళం తగ్గి నిలకడైన ప్రాధాన్యతలు ఏర్పడ్డాయి; ఆ సమయంలో మీరు వేసుకున్న పునాదే ఇప్పటికీ మిమ్మల్ని నిలబెడుతోంది.`,
+        `${pOld.hi} का दौर पूरा होकर ${pNew.hi} के साल शुरू हुए और रोज़मर्रा की दिशा बदल गई। पहले की बेचैनी घटकर स्थिर प्राथमिकताओं में बदली, और उस मोड़ पर बनाई नींव आज भी आपका सहारा है।`,
+      ),
+    });
   }
   return out.sort((a, b) => (a.from ?? "").localeCompare(b.from ?? "")).slice(-5);
 }
