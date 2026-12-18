@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { CalendarBlank, ChatCircleText, LockSimple, SunHorizon } from "@phosphor-icons/react";
+import { GrahaIcon } from "@/components/celestial/graha-icon";
 import { LoadingState } from "@/components/editorial/loading-state";
 import { CELL, L, Statement, When } from "@/components/forecast/bits";
 import { LifeAreas } from "@/components/forecast/life-areas";
@@ -60,12 +61,20 @@ export default function ForecastPage() {
     <div className="space-y-4 pb-2" data-testid="forecast-loaded">
       <Surface variant="hero" className="space-y-3">
         <p className="t-eyebrow">{t("fc.running")}</p>
-        <h1 className="t-h1">
-          {period?.ad.title ? period.ad.title : <><L tri={forecast.running.planet} /> · <L tri={forecast.running.sub} /></>}
-        </h1>
-        {period?.ad.title ? (
-          <p className="t-meta"><L tri={forecast.running.planet} /> · <L tri={forecast.running.sub} /></p>
-        ) : null}
+        <div className="flex items-center gap-3">
+          <div className="flex items-center -space-x-1.5 shrink-0">
+            <GrahaIcon graha={period?.md.planet ?? forecast.running.planet.en} size={30} decorative />
+            <GrahaIcon graha={period?.ad.planet ?? forecast.running.sub.en} size={22} decorative className="ring-2 ring-paper rounded-full" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="t-h1">
+              {period?.ad.title ? period.ad.title : <><L tri={forecast.running.planet} /> · <L tri={forecast.running.sub} /></>}
+            </h1>
+            {period?.ad.title ? (
+              <p className="t-meta"><L tri={forecast.running.planet} /> · <L tri={forecast.running.sub} /></p>
+            ) : null}
+          </div>
+        </div>
         <p className="t-body">{period?.ad.story ? period.ad.story : <L tri={forecast.running.line} />}</p>
         {period?.ad.suggestion ? (
           <p className="rounded-2xl bg-paper/75 px-3.5 py-2.5 text-sm text-ink ring-1 ring-line/60">{period.ad.suggestion}</p>
@@ -74,7 +83,7 @@ export default function ForecastPage() {
         {nextAd ? (
           <div className="rounded-2xl bg-sunken/70 p-3.5 space-y-1">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <p className="t-meta font-medium text-gold-text">{t("ui.nextChapter")} · {nextAd.title}</p>
+              <p className="t-meta flex items-center gap-1.5 font-medium text-gold-text"><GrahaIcon graha={nextAd.planet} size={18} decorative /><span>{t("ui.nextChapter")} · {nextAd.title}</span></p>
               <span className="t-meta">{v7MonthYear(nextAd.start_iso, locale)} – {v7MonthYear(nextAd.end_iso, locale)}</span>
             </div>
             <p className="t-body text-ink-secondary">{nextAd.story}</p>

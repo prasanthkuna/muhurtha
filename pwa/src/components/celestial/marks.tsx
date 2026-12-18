@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 import { cn } from "@/components/ui/cn";
-import { grahaSymbol } from "@/design-system/graha";
+import { GrahaIcon } from "@/components/celestial/graha-icon";
 
 /**
  * MUH-16 symbol family. One look, taken from the planet and Moon-sign glyphs:
  * thin strokes, circles and arcs, one line weight (1.5 on a 24 grid), gold ink (currentColor).
- * Lucide stays only for controls (back, close, menu, share, lock...). No emoji anywhere.
+ * Planets use the Pro Hybrid <GrahaIcon> orbs throughout the app.
  */
 export const MARK_STROKE = 1.5;
 
@@ -30,19 +30,19 @@ export const TOPIC_HOUSE: Record<string, number> = {
   marriage_partners: 7, sudden_shared: 8, luck_mentors: 9, career: 10, gains_friends: 11, spending_letting_go: 12,
 };
 
-/** A planet's real glyph (text presentation so Android never swaps in a color emoji). */
-export function PlanetMark({ planet, className }: { planet: string; className?: string }) {
+/** Pro Hybrid planet orb rendered inline beside planet names and dashas. */
+export function PlanetMark({ planet, size = 18, className }: { planet: string; size?: number; className?: string }) {
   return (
-    <span aria-hidden className={cn("sign-medallion-glyph inline-block font-bold leading-none", className)} style={{ animation: "none" }}>
-      {grahaSymbol(planet)}&#xFE0E;
+    <span aria-hidden className={cn("inline-flex shrink-0 items-center justify-center align-middle", className)}>
+      <GrahaIcon graha={planet} size={size} decorative />
     </span>
   );
 }
 
-/** Option A: a life area shows its significator planet glyph, small, in the label ink. */
-export function AreaMark({ house, className }: { house: number; className?: string }) {
+/** A life area shows its significator planet orb, crisp and small. */
+export function AreaMark({ house, size = 18, className }: { house: number; size?: number; className?: string }) {
   const p = HOUSE_PLANET[(house - 1 + 12) % 12] ?? "Sun";
-  return <PlanetMark planet={p} className={cn("w-[1.15em] text-center text-gold-text", className)} />;
+  return <PlanetMark planet={p} size={size} className={className} />;
 }
 
 /** Good / weak / neutral as a small dot beside a word. Colour is never the only signal: the word always follows. */
@@ -79,10 +79,6 @@ export const TabAsk = ({ className }: { className?: string }) => <Svg className=
 /** Clock-face for timing (Rahu kaal etc.): a ring with a hand, same weight. */
 export const TabTiming = ({ className }: { className?: string }) => <Svg className={className}><circle cx={12} cy={12} r={8.2} /><path d="M12 7.5 V12 L15 14" /></Svg>;
 
-/**
- * WhatsApp's own shape (round speech bubble with the tail at bottom left and the handset inside), drawn as a thin outline
- * in the current ink. Not the green filled brand tile: the app's gold line family.
- */
 export const WhatsAppMark = ({ size = 18, className }: { size?: number; className?: string }) => (
   <Svg size={size} className={className}>
     <path d="M12.04 3.2a8.8 8.8 0 0 0-7.5 13.38L3.2 20.8l4.3-1.13A8.8 8.8 0 1 0 12.04 3.2Z" />

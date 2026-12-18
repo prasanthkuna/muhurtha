@@ -6,6 +6,7 @@ import { useAppData, type PackPreparing } from "@/context/app-data-context";
 import { MYTH_COUNT } from "@/lib/messages-reading";
 import { currentSubscription, enablePush, permissionState, pushSupported } from "@/lib/web-push";
 import { autoEnablePush, pushWantedByDefault, setPushChoice } from "@/lib/push-default";
+import { GrahaOrbShape, type GrahaId } from "@/components/celestial/graha-icon";
 import { ChartFactsCard } from "@/components/v5/states";
 
 /**
@@ -15,7 +16,7 @@ import { ChartFactsCard } from "@/components/v5/states";
  * motion is disabled under prefers-reduced-motion.
  */
 
-type Graha = { key: string; glyph: string; sign: number; aspects: number[] };
+type Graha = { key: GrahaId; glyph: string; sign: number; aspects: number[] };
 
 // Sign index (0 = Mesha) is illustrative only; aspects are house counts from the graha.
 const GRAHAS: Graha[] = [
@@ -130,15 +131,9 @@ export function NavagrahaWheel({ active }: { active: number }) {
               strokeWidth={on ? 1.8 : 1}
               className={on ? "ngl-pulse" : undefined}
             />
-            <text
-              y={5.5}
-              textAnchor="middle"
-              className="graha-glyph"
-              fontSize={on ? 16 : 14}
-              fill={on ? "var(--gold-text)" : "var(--ink-secondary)"}
-            >
-              {g.glyph}
-            </text>
+            <g transform={`scale(${on ? 0.36 : 0.3})`}>
+              <GrahaOrbShape graha={g.key} uid={`ngl_${g.key}_`} />
+            </g>
           </g>
         );
       })}

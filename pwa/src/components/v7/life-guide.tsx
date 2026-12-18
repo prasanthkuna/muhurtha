@@ -6,7 +6,8 @@ import { ChevronRight } from "@/components/celestial/muh-icon";
 import { PageHeader } from "@/components/editorial/page-header";
 import { cn } from "@/components/ui/cn";
 import { useLocale } from "@/context/locale-context";
-import { grahaName, grahaSymbol } from "@/design-system/graha";
+import { GrahaIcon } from "@/components/celestial/graha-icon";
+import { grahaName } from "@/design-system/graha";
 import type { V7GAd, V7GArea, V7GMd, V7GSky, V7Guide4, V7ProTone } from "@/lib/v7";
 import { ShareUnit } from "@/components/share/share-unit";
 import { PhaseSwitcher } from "./balance";
@@ -79,7 +80,6 @@ function useG(g: V7Guide4) {
   const at = (h: number) => AREA_T[lang][h - 1] ?? "";
   return { c, pn, mon, yr, at };
 }
-const sym = (p: string) => `${grahaSymbol(p)}\uFE0E`;
 function Tone({ t, c }: { t: V7ProTone; c: C }) {
   return <span className={cn("shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold", TONE_CLS[t])}>{c(t)}</span>;
 }
@@ -128,7 +128,7 @@ function Timeline({ g }: { g: V7Guide4 }) {
           {t.map((x) => (
             <div key={x.start_iso} title={pn(x.planet)} style={{ width: `${((Date.parse(x.end_iso) - Date.parse(x.start_iso)) / span) * 100}%` }}
               className={cn("flex items-center justify-center border-r border-paper/70 text-small font-semibold text-paper", BAR_CLS[x.tone], liveTense(x) === "current" ? "ring-2 ring-inset ring-ink/60" : "")}>
-              <span aria-hidden>{sym(x.planet)}</span>
+              <GrahaIcon graha={x.planet} size={18} decorative />
             </div>
           ))}
         </div>
@@ -160,7 +160,7 @@ function Planets({ g }: { g: V7Guide4 }) {
       {p ? (
         <ShareUnit source="life" title={pn(p.planet)} line={p.gist || p.one_line} planet={p.planet} className="mt-3 border-t border-line/70 pt-2">
         <div data-testid="guide-planet-open">
-          <p className="pr-9 font-serif text-lead text-ink"><span aria-hidden className="mr-1">{sym(p.planet)}</span>{pn(p.planet)}</p>
+          <p className="pr-9 flex items-center gap-1.5 font-serif text-lead text-ink"><GrahaIcon graha={p.planet} size={20} decorative /><span>{pn(p.planet)}</span></p>
           <p className="mt-1 text-body leading-relaxed text-ink">{p.gist || p.one_line}</p>
           {p.sign && p.house ? <Fact label={g.locale === "te" ? "మీ జాతకంలో స్థానం" : g.locale === "hi" ? "कुंडली में स्थान" : "In your chart"}>{g.locale === "te" ? `${SIGN_TE[p.sign] ?? p.sign} · ${p.house}వ ఇల్లు` : `${p.sign} · ${g.locale === "hi" ? "भाव" : "House"} ${p.house}`}</Fact> : null}
           <Fact label={c("job")}>{p.job}</Fact>
@@ -183,7 +183,7 @@ function Yogas({ g }: { g: V7Guide4 }) {
       <ul className="mt-2 space-y-2">
         {g.yogas.map((y) => (
           <li key={y.key} className="rounded-xl border border-line/70 px-3 py-2">
-            <p className="text-sm font-semibold text-ink"><span aria-hidden className="mr-1">{y.planets.map(sym).join(" ")}</span>{y.name}</p>
+            <p className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-ink"><span aria-hidden className="inline-flex items-center gap-0.5">{y.planets.map((pl) => <GrahaIcon key={pl} graha={pl} size={16} decorative />)}</span><span>{y.name}</span></p>
             {y.gloss ? <p className="mt-1 text-sm leading-relaxed text-ink">{y.gloss}</p> : null}
             {y.cond ? <p className="mt-1 text-sm leading-relaxed text-ink-secondary">{y.cond}</p> : null}
             {y.weak && !/half strength|సగం బలం/i.test(y.weak) ? <p className="mt-1 text-sm leading-relaxed text-ink-secondary">{y.weak}</p> : null}
@@ -340,7 +340,7 @@ function MdCard({ m, g }: { m: V7GMd; g: V7Guide4 }) {
         <IconMedallion kind="force" id={m.planet} size="lg" active={cur} />
         <span className="min-w-0 flex-1">
           <span className="block text-xs font-semibold text-ink-secondary">{c("ages", { a: m.ages })} · {mon(m.start_iso)} – {mon(m.end_iso)}</span>
-          <span className="mt-0.5 block text-sm font-semibold text-gold-text"><span aria-hidden className="mr-1">{sym(m.planet)}</span>{pn(m.planet)} {c("md")}</span>
+          <span className="mt-0.5 inline-flex items-center gap-1.5 text-sm font-semibold text-gold-text"><GrahaIcon graha={m.planet} size={18} decorative /><span>{pn(m.planet)} {c("md")}</span></span>
           {m.title ? <span className="block font-serif text-xl leading-tight text-ink">{m.title}</span> : null}
           {!cur && !open && m.gist ? <span className="mt-1 line-clamp-2 block text-sm leading-relaxed text-ink-secondary">{m.gist}</span> : null}
           <AreaChips xs={m.areas} g={g} />
