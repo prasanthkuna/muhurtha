@@ -31,15 +31,15 @@ const HERO_COPY: Record<
   }
 > = {
   en: {
-    eyebrow: "Vedic astrology, verified first",
-    headline: "Cross-check your past. Know your pattern.",
-    sub: "Don’t take predictions on faith. Start by cross-checking real turning points from your past, then see how your chart and daily windows actually work.",
+    eyebrow: "Personal Vedic timing, zero jargon",
+    headline: "Know your story. Time your next move.",
+    sub: "See the real chapters behind your life so far, exact upcoming windows with pro ways to set things right, and daily timing built strictly for your birth chart.",
     privacy: "Private to you · your birth details are never shared on any card.",
     pillars: [
       {
         num: "01",
-        title: "Cross-check your past first",
-        body: "See specific turning points from your own life chapters and mark what was spot on before reading a single forecast.",
+        title: "Understand your life chapters",
+        body: "See the major turning points of your past and the exact stretch ahead — with practical ways to overcome friction in every area.",
       },
       {
         num: "02",
@@ -55,15 +55,15 @@ const HERO_COPY: Record<
     emailLink: "Sign in with email instead",
   },
   te: {
-    eyebrow: "ముందు సరిచూసుకోండి, తర్వాతే నమ్మండి",
-    headline: "మీ గతాన్ని సరిచూసుకోండి. మీ స్వభావాన్ని తెలుసుకోండి.",
-    sub: "భవిష్యత్తు మాటలను గుడ్డిగా నమ్మాల్సిన పని లేదు. ముందు మీ గతంలోని కీలక మలుపులను సరిచూసుకోండి — ఆ తర్వాత మీ జాతకం, రోజువారీ శుభ సమయాలు ఎలా పనిచేస్తాయో స్పష్టంగా చూడండి.",
+    eyebrow: "మీ జాతకానికి తగిన స్పష్టమైన సమయం",
+    headline: "మీ కథను తెలుసుకోండి. తర్వాతి అడుగును సరిగా వేయండి.",
+    sub: "ఇప్పటివరకు జరిగిన ముఖ్య జీవిత మలుపులు, రాబోయే బలమైన నెలలు, ఇబ్బందులను సరిదిద్దుకునే ఆచరణాత్మక మార్గాలు — అన్నీ మీ జాతకం ప్రకారం సరళంగా.",
     privacy: "పూర్తిగా మీ వ్యక్తిగతం · మీ పుట్టిన వివరాలు ఏ కార్డుపైనా కనిపించవు.",
     pillars: [
       {
         num: "01",
-        title: "ముందు మీ గతాన్ని సరిచూసుకోండి",
-        body: "మీ జీవితంలోని ముఖ్య దశలను, మలుపులను చూసి అవి ఎంత నిజమో మార్క్ చేయండి — ఆ తర్వాతే రాబోయే కాలం చూడండి.",
+        title: "మీ జీవిత దశలను స్పష్టంగా చూడండి",
+        body: "మీ గతంలోని కీలక మలుపులు ఇంకా రాబోయే నెలల్లో ప్రతి విభాగంలో ముందుకు వెళ్లే స్పష్టమైన మార్గాలను తెలుసుకోండి.",
       },
       {
         num: "02",
@@ -79,15 +79,15 @@ const HERO_COPY: Record<
     emailLink: "ఇమెయిల్‌తో సైన్ ఇన్ చేయండి",
   },
   hi: {
-    eyebrow: "पहले जाँचिए, फिर भरोसा कीजिए",
-    headline: "अपने अतीत को जाँचिए। अपने पैटर्न को समझिए।",
-    sub: "भविष्यवाणियों पर आँख मूँदकर भरोसा मत कीजिए। पहले अपने अतीत के अहम मोड़ों को क्रॉस-चेक कीजिए, फिर जानिए आपकी कुंडली और रोज़ के शुभ समय कैसे काम करते हैं।",
+    eyebrow: "आपकी कुंडली के अनुसार सटीक समय",
+    headline: "अपनी कहानी समझिए। अगला कदम सही समय पर उठाइए।",
+    sub: "अब तक के जीवन मोड़ों को साफ़ देखिए, आगे के मज़बूत महीनों के साथ हर क्षेत्र को संभालने के व्यावहारिक तरीके और अपने व्यक्तिगत दैनिक समय पाइए।",
     privacy: "पूरी तरह निजी · आपका जन्म विवरण कभी किसी कार्ड पर नहीं दिखता।",
     pillars: [
       {
         num: "01",
-        title: "पहले अपने अतीत को क्रॉस-चेक कीजिए",
-        body: "अपने जीवन के वास्तविक मोड़ों को देखिए और निशान लगाइए कि क्या सटीक रहा — किसी भी भविष्यफल से पहले।",
+        title: "अपने जीवन के दौर साफ़ समझिए",
+        body: "अतीत के निर्णायक मोड़ और आगे के हर क्षेत्र के लिए सटीक समय व मुश्किलें दूर करने के व्यावहारिक तरीके देखिए।",
       },
       {
         num: "02",

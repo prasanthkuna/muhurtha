@@ -24,8 +24,8 @@ type Res = { ok?: boolean; error?: string; cost_usd?: number; per_locale?: { cos
 export const costOf = (r: Res) => Number(r.cost_usd ?? (r.per_locale ?? []).reduce((a, x) => a + Number(x.cost ?? 0), 0)) || 0;
 
 export async function runStep(admin: SupabaseClient, readingId: string, step: string): Promise<Res> {
-  if (step === "editorial_te_decode") return await writeV7(admin, readingId, { dryRun: false, screens: ["decode"], pairedEnglish: true }) as Res;
-  if (step === "editorial_te_guide") return await writeLifeGuide(admin, [readingId], { dryRun: false, pairedEnglish: true }) as Res;
+  if (step === "editorial_te_decode") return await writeV7(admin, readingId, { dryRun: false, screens: ["decode"], pairedEnglish: false }) as Res;
+  if (step === "editorial_te_guide") return await writeLifeGuide(admin, [readingId], { dryRun: false, pairedEnglish: false }) as Res;
   if (step === "decode") return await writeV7(admin, readingId, { dryRun: false, screens: ["decode"] }) as Res;
   // Jobs queued before MUH-25 may still list the retired steps: skip them.
   if (step === "life" || step.startsWith("sheet:")) return { ok: true, cost_usd: 0 };

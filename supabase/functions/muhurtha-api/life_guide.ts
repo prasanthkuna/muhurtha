@@ -504,24 +504,8 @@ export async function writeLifeGuide(admin: SupabaseClient, readingIds: string[]
     const tot = { cost: 0, calls: 0 }, t1 = Date.now();
     const ctx: Ctx = { admin, profileId: r.profile_id, readingId: r.id, L: r.locale, tot, ids: [] };
     let x: Awaited<ReturnType<typeof generateGuide>>;
-    if (opts.pairedEnglish && r.locale === "te") {
-      const src = (await editorialEnglish(admin, r.profile_id, r.birth_input_id!))?.life?.guide as LifeGuide | undefined;
-      if (src?.content_revision !== GUIDE_CONTENT_REVISION) return { ok: false, error: "editorial_english_guide_pending" };
-      // Localize the English prose only, then reassemble the Telugu chart and dates in code.
-      const blocks = [
-        { __name: "planets", planets: src.planets.map(({ planet, gist }) => ({ planet, gist })) },
-        { __name: "slices", slices: src.mds.flatMap((m) => m.ads.flatMap((a) => a.slices.map(({ id, title, line }) => ({ id, title, line })))) },
-        ...src.mds.map((m) => ({ __name: `md_${m.planet.toLowerCase()}`, title: m.title, gist: m.gist,
-          opening: m.beats.find((b) => b.k === "opening")?.text ?? "", turning: m.beats.find((b) => b.k === "turning")?.text ?? "",
-          ending: m.beats.find((b) => b.k === "ending")?.text ?? "", now_suggestion: m.ads.find((a) => a.tense === "current")?.suggestion ?? "",
-          ads: m.ads.map(({ id, title, story, tip }) => ({ id, title, story, tip })) })),
-      ];
-      const localized = await Promise.all(blocks.map((b, i) => localizeEditorial(ctx, b,
-        new Set(["title", "gist", "opening", "turning", "ending", "now_suggestion", "story", "tip", "line"]), `editorial_guide_te_${i}`)));
-      if (localized.some((b) => !b)) return { ok: false, error: "editorial_guide_translation" };
-      const guide = assemble(g, r.locale, localized as Out[]);
-      x = { ok: true, guide, flags: guideChecks(guide, r.locale) };
-    } else x = await generateGuide(ctx, g, r.locale);
+    // Telugu is always generated natively from chart facts (pairedEnglish line-translation removed).
+    x = await generateGuide(ctx, g, r.locale);
     per.push({ locale: r.locale, ms: Date.now() - t1, calls: tot.calls, cost: Number(tot.cost.toFixed(5)), ok: x.ok, flags: x.flags.length });
     results.push({ r, guide: x.guide ? { ...x.guide, flags: x.flags.map((f) => `${f.at}:${f.reason}${f.hit ? `(${f.hit})` : ""}`).slice(0, 40) } : null, flags: x.flags });
   }

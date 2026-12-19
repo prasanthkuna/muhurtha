@@ -11,7 +11,7 @@ import { composeBook, type Consultation } from "./consultation.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { costUsd, createResponse, readingModel, type ResponseObject } from "./openai_responses.ts";
 import type { ReadingLocale, V2Facts } from "./reading_v2.ts";
-import { decodeJargon, hasAlien, looksTruncated, wrongScript } from "./reading_v5.ts";
+import { decodeJargon, hasAlien, hasForeignIndicScript, looksTruncated, wrongScript } from "./reading_v5.ts";
 import { NUMBER_RE, stems, TE_BOOKISH, TE_LOANS, TOPICS } from "./decode_v6.ts";
 import { EXAMPLES, LANG, PLAIN, TE_FIX_SYS } from "./plain_voice.ts";
 import {
@@ -83,7 +83,7 @@ export function checkLine(out: Flag[], at: string, text: string | undefined, L: 
   const tj = V7_TECH_JARGON[L].exec(t);
   if (tj) out.push({ at, reason: "jargon", hit: tj[0] });
   if (NUMBER_RE.test(t)) out.push({ at, reason: "number", hit: (t.match(NUMBER_RE) ?? [""])[0] });
-  if (L !== "en" && (wrongScript(t, L) || hasAlien(t, L) || /[\u0B80-\u0BFF]/.test(t))) out.push({ at, reason: "wrong_script" });
+  if (L !== "en" && (wrongScript(t, L) || hasAlien(t, L) || hasForeignIndicScript(t, L))) out.push({ at, reason: "wrong_script" });
   if (L === "te" && /[A-Za-z]/.test(t)) out.push({ at, reason: "english_in_telugu", hit: (t.match(/[A-Za-z]+/) ?? [""])[0] });
   const tl = L === "te" ? t.replace(TE_OK_LOANS, "") : t;
   if (L === "te" && TE_LOANS.test(tl)) out.push({ at, reason: "english_in_telugu", hit: (tl.match(TE_LOANS) ?? [""])[0] });
@@ -605,13 +605,7 @@ export async function writeV7(admin: SupabaseClient | null, readingId: string, o
     if (!vc && v.book) return { ok: false, error: "chart_unavailable" };
     delete v.book;
     let localizeFrom: V7["decode"] | undefined;
-    if (opts.pairedEnglish && admin && L === "te") {
-      const { data, error } = await admin.from("readings").select("birth_input_id").eq("id", readingId).maybeSingle();
-      if (error || !data?.birth_input_id) return { ok: false, error: "editorial_birth_missing" };
-      const en = await editorialEnglish(admin, r.profile_id, data.birth_input_id);
-      if (en?.decode_revision !== DECODE_CONTENT_REVISION || !en.decode) return { ok: false, error: "editorial_english_pending" };
-      localizeFrom = en.decode;
-    }
+    // Telugu is always generated natively from chart facts (pairedEnglish line-translation removed).
     // V2: classical signal layer + remedy engine from the real chart (pure code, never model-chosen).
     let deep: Fact[] = [], balance: RemedyPlan | undefined;
     if (vc) { const now = Date.now(); deep = classicalFacts(vc, now).filter((x) => x.hero).slice(0, 8); balance = selectRemedies(vc, now, L === "hi" ? "hi" : L === "te" ? "te" : "en"); }

@@ -1,3 +1,4 @@
+import { hasForeignIndicScript } from "./reading_v5.ts";
 /**
  * Bond — pure part: match + monthly couple facts, LLM schemas, prompts and validation.
  * The engine owns every fact (kootas, Kuja, day types); the LLM only explains them in plain
@@ -304,6 +305,7 @@ export function validateBond(content: unknown, locale: BondLocale, kind: "match"
   if (TIME_RE.test(all)) flags.push("clock_time");
   const re = SCRIPT_RE[locale];
   let share = 1;
+  if (hasForeignIndicScript(all, locale)) fatal.push("foreign_indic_script");
   if (re) {
     const letters = all.match(LETTER_RE)?.length ?? 0;
     share = letters ? (all.match(re)?.length ?? 0) / letters : 0;
@@ -343,7 +345,12 @@ export function dropKeyEchoes<T>(x: T): T {
 export function clipBond<T>(x: T, max = 600): T {
   if (typeof x === "string") {
     const t = x.replace(/\s+/g, " ").trim();
-    return (t.length > max ? t.slice(0, max - 1).trimEnd() + "…" : t) as T;
+    if (t.length <= max) return t as T;
+    const cut = t.slice(0, max);
+    const stop = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("। "), cut.lastIndexOf("! "), cut.lastIndexOf("? "));
+    if (stop > max * 0.35) return cut.slice(0, stop + 1).trim() as T;
+    const sp = cut.lastIndexOf(" ");
+    return (sp > max * 0.5 ? cut.slice(0, sp) : cut).trim().replace(/[,;:–-]+$/, "") as T;
   }
   if (Array.isArray(x)) return x.map((v) => clipBond(v, max)) as T;
   if (x && typeof x === "object") {

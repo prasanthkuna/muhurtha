@@ -7,7 +7,7 @@
  * zero-call adapter for readings written by the old 6-phase pack pipeline.
  */
 import { DATE_RULE, jargonHits, polishDeep, VOICE_BLOCK } from "./voice.ts";
-import { arcsOf, clipSentences, decodeV51, fixChapterAges, fixLordPairs, hasAlien, isV5, stripAlien, stageKey, V5_LIMITS, v5Flags, v5Rules } from "./reading_v5.ts";
+import { arcsOf, clipSentences, decodeV51, fixChapterAges, fixLordPairs, hasAlien, hasForeignIndicScript, isV5, stripAlien, stageKey, V5_LIMITS, v5Flags, v5Rules } from "./reading_v5.ts";
 import { DateTime } from "luxon";
 import { localizeGrahaNames } from "./planner.ts";
 import { type DayAngle, OPENER_HOW } from "./angles.ts";
@@ -601,10 +601,11 @@ function clip(s: unknown, max: number): string {
   if (t.length <= max) return t;
   const cut = t.slice(0, max);
   const stop = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("। "), cut.lastIndexOf("! "), cut.lastIndexOf("? "));
-  if (stop > max * 0.6) return cut.slice(0, stop + 1).trim();
+  if (stop > max * 0.35) return cut.slice(0, stop + 1).trim();
+  if (/[.!?।]$/.test(cut.trim())) return cut.trim();
   const sp = cut.lastIndexOf(" ");
-  t = (sp > max * 0.6 ? cut.slice(0, sp) : cut).trim();
-  return t.replace(/[,;:–-]+$/, "") + "…";
+  t = (sp > max * 0.5 ? cut.slice(0, sp) : cut).trim().replace(/[,;:–-]+$/, "");
+  return t;
 }
 
 const CLOCK_RE = /\b\d{1,2}[:.]\d{2}\s*(?:am|pm|AM|PM)?\b|\b\d{1,2}\s*(?:am|pm|AM|PM)\b/g;
@@ -956,7 +957,7 @@ export function validateContent(c: V2Content | null, facts: V2Facts): Validation
   const checkText = (section: Flag["section"], id: string | number, text: string, strictFacts: boolean) => {
     const low = text.toLowerCase();
     for (const p of banned) if (low.includes(p.toLowerCase())) flag(section, id, `banned:${p}`);
-    if (scriptShare(text, locale) < 0.6) flag(section, id, "wrong_script");
+    if (scriptShare(text, locale) < 0.6 || hasForeignIndicScript(text, locale)) flag(section, id, "wrong_script");
     if (jargonHits(text, locale).length) flag(section, id, "jargon");
     if (strictFacts) {
       if (TIME_RE.some((re) => re.test(text))) flag(section, id, "clock_time");

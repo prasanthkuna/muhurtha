@@ -1,21 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarBlank, ChatCircleText, LockSimple, SunHorizon } from "@phosphor-icons/react";
+import { CalendarBlank, CaretDown, ChatCircleText, CheckCircle, LockSimple, Sparkle, WarningCircle } from "@phosphor-icons/react";
 import { GrahaIcon } from "@/components/celestial/graha-icon";
 import { LoadingState } from "@/components/editorial/loading-state";
-import { CELL, L, Statement, When } from "@/components/forecast/bits";
-import { LifeAreas } from "@/components/forecast/life-areas";
-import { RitualCard } from "@/components/forecast/ritual-card";
+import { CELL, L, When } from "@/components/forecast/bits";
 import { useForecast } from "@/components/forecast/use-forecast";
-import { WhyChip } from "@/components/forecast/why-chip";
 import { useAppData } from "@/context/app-data-context";
 import { useLocale } from "@/context/locale-context";
 import { usePaywall } from "@/context/paywall-context";
 import { edition, type Chapter } from "@/lib/consultation";
 import { formatDisplayDate, formatMonthYear } from "@/lib/format-date";
 import type { AppLocale } from "@/lib/locale";
-import type { AreaId } from "@/lib/forecast-types";
+import { pick, type AreaId, type Cell } from "@/lib/forecast-types";
 import { currentPeriod, v7MonthYear } from "@/lib/v7";
 import { cn } from "@/components/ui/cn";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -37,15 +34,29 @@ const GUIDE_HOUSE_FOR_AREA: Record<AreaId, number> = {
   health: 6,
 };
 
+function cellLabelKey(cell: Cell): string {
+  if (cell === "strong") return "fc.cellPeak";
+  if (cell === "good") return "fc.cellSteady";
+  if (cell === "mixed") return "fc.cellWatch";
+  return "fc.cellCaution";
+}
+
+function formatSpan(from: string, to: string, locale: AppLocale): string {
+  const a = formatMonthYear(from, locale);
+  const b = formatMonthYear(to, locale);
+  return a === b ? a : `${a} – ${b}`;
+}
+
 export default function ForecastPage() {
   const { t, locale } = useLocale();
   const { isPro, views } = useAppData();
   const { openPaywall } = usePaywall();
   const { forecast, error, loading } = useForecast();
-  if (loading && !forecast) return <LoadingState message={t("fc.loading")} />;
-  if (error || !forecast) return <EmptyState title={t("nav.forecast")} body={t("fc.unavailable")} />;
-  const months = isPro ? forecast.months : forecast.months.slice(0, 1);
 
+  if (loading && !forecast) return <LoadingState message={t("fc.loading")} />;
+  if (error || !forecast) return <EmptyState title={t("nav.forecast")} body={t("fc.unavailable")} testId="forecast-loaded" />;
+
+  const months = isPro ? forecast.months : forecast.months.slice(0, 3);
   const v7 = views?.v7;
   const book = edition(v7?.book, locale);
   const rawGuide = v7?.life?.guide;
@@ -58,71 +69,121 @@ export default function ForecastPage() {
   const guideAreaFor = (id: AreaId) => guide?.life_areas?.find((a) => a.h === GUIDE_HOUSE_FOR_AREA[id]);
 
   return (
-    <div className="space-y-4 pb-2" data-testid="forecast-loaded">
+    <div className="space-y-4 pb-4" data-testid="forecast-loaded">
+      {/* 1. Where You Are Now (Hero) */}
       <Surface variant="hero" className="space-y-3">
-        <p className="t-eyebrow">{t("fc.running")}</p>
+        <p className="t-eyebrow">{t("fc.whereNow")}</p>
         <div className="flex items-center gap-3">
-          <div className="flex items-center -space-x-1.5 shrink-0">
+          <div className="flex shrink-0 items-center -space-x-1.5">
             <GrahaIcon graha={period?.md.planet ?? forecast.running.planet.en} size={30} decorative />
-            <GrahaIcon graha={period?.ad.planet ?? forecast.running.sub.en} size={22} decorative className="ring-2 ring-paper rounded-full" />
+            <GrahaIcon graha={period?.ad.planet ?? forecast.running.sub.en} size={22} decorative className="rounded-full ring-2 ring-paper" />
           </div>
           <div className="min-w-0">
             <h1 className="t-h1">
               {period?.ad.title ? period.ad.title : <><L tri={forecast.running.planet} /> · <L tri={forecast.running.sub} /></>}
             </h1>
-            {period?.ad.title ? (
-              <p className="t-meta"><L tri={forecast.running.planet} /> · <L tri={forecast.running.sub} /></p>
-            ) : null}
+            <p className="t-meta">
+              <When from={forecast.running.from} to={forecast.running.to} />
+            </p>
           </div>
         </div>
-        <p className="t-body">{period?.ad.story ? period.ad.story : <L tri={forecast.running.line} />}</p>
+        <p className="t-body text-ink">{period?.ad.story ? period.ad.story : <L tri={forecast.running.line} />}</p>
         {period?.ad.suggestion ? (
-          <p className="rounded-2xl bg-paper/75 px-3.5 py-2.5 text-sm text-ink ring-1 ring-line/60">{period.ad.suggestion}</p>
+          <p className="rounded-2xl bg-paper/80 px-3.5 py-2.5 text-sm text-ink ring-1 ring-line/60">{period.ad.suggestion}</p>
         ) : null}
-        <WhyChip why={forecast.running.why} title={t("fc.running")} />
-        {nextAd ? (
+        {nextAd || forecast.next ? (
           <div className="rounded-2xl bg-sunken/70 p-3.5 space-y-1">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <p className="t-meta flex items-center gap-1.5 font-medium text-gold-text"><GrahaIcon graha={nextAd.planet} size={18} decorative /><span>{t("ui.nextChapter")} · {nextAd.title}</span></p>
-              <span className="t-meta">{v7MonthYear(nextAd.start_iso, locale)} – {v7MonthYear(nextAd.end_iso, locale)}</span>
+              <p className="t-meta flex items-center gap-1.5 font-semibold text-gold-text">
+                <GrahaIcon graha={nextAd?.planet ?? forecast.next?.planet.en ?? "Jupiter"} size={16} decorative />
+                <span>{t("ui.nextChapter")}{nextAd?.title ? ` · ${nextAd.title}` : ""}</span>
+              </p>
+              <span className="t-meta">
+                {nextAd
+                  ? `${v7MonthYear(nextAd.start_iso, locale)} – ${v7MonthYear(nextAd.end_iso, locale)}`
+                  : forecast.next
+                  ? <When from={forecast.next.from} to={forecast.next.to} />
+                  : null}
+              </span>
             </div>
-            <p className="t-body text-ink-secondary">{nextAd.story}</p>
-          </div>
-        ) : null}
-        {forecast.bestWindow ? (
-          <div className="rounded-2xl bg-paper/80 p-4 ring-1 ring-gold-accent/20">
-            <p className="t-eyebrow">{t("fc.best")}</p>
-            <p className="mt-1.5 font-serif text-lg text-ink"><L tri={forecast.bestWindow.line} /></p>
-            {isPro ? (
-              <p className="mt-1 text-sm"><When from={forecast.bestWindow.from} to={forecast.bestWindow.to} /></p>
-            ) : (
-              <button type="button" className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-paper" onClick={() => openPaywall("calendar")}>
-                <LockSimple size={16} weight="bold" aria-hidden />
-                {t("fc.unlock")}
-              </button>
-            )}
+            <p className="t-body text-ink-secondary">
+              {nextAd?.story ? nextAd.story : forecast.next ? <L tri={forecast.next.line} /> : null}
+            </p>
           </div>
         ) : null}
       </Surface>
 
-      <LifeAreas forecast={forecast} months={months} />
+      {/* 2. Your Best Stretch Ahead */}
+      {forecast.bestWindow ? (
+        <Surface variant="outline" className="space-y-2 border-gold-accent/30 bg-gold-wash/25">
+          <p className="t-eyebrow flex items-center gap-1.5 text-gold-text">
+            <Sparkle size={14} weight="fill" aria-hidden />
+            <span>{t("fc.bestStretch")}</span>
+          </p>
+          <p className="font-serif text-lg leading-snug text-ink">
+            <L tri={forecast.bestWindow.line} />
+          </p>
+          {isPro ? (
+            <p className="text-sm font-medium text-gold-text">
+              <When from={forecast.bestWindow.from} to={forecast.bestWindow.to} />
+            </p>
+          ) : (
+            <button
+              type="button"
+              className="mt-1 inline-flex min-h-11 items-center gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-paper transition hover:opacity-90"
+              onClick={() => openPaywall("calendar")}
+            >
+              <LockSimple size={16} weight="bold" aria-hidden />
+              {t("fc.unlock")}
+            </button>
+          )}
+        </Surface>
+      ) : null}
 
+      {/* 3. 5 Category Playbook Cards */}
       {forecast.areas.map((area) => {
         const ch = chapterFor(area.id);
         const ga = guideAreaFor(area.id);
+        const playSteps: string[] = area.mitigate?.length
+          ? area.mitigate.map((m) => pick(m, locale))
+          : [ch?.action || pick(area.doNow, locale), ch?.watch || pick(area.avoid, locale)].filter(Boolean);
+        const practiceText = pick(area.practice ?? area.remedy, locale);
+
         return (
           <Surface key={area.id} className="space-y-3" data-area={area.id}>
-            <div>
+            {/* Category Header + Peak/Watch timing pills */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="t-h2"><L tri={area.title} /></h2>
-              <p className="t-body mt-1 font-medium text-ink">
-                {ch?.gist ? ch.gist : <L tri={area.headline} />}
-              </p>
-              {ch?.paragraphs[0] ? (
-                <p className="t-body mt-1.5 text-ink-secondary">{ch.paragraphs[0]}</p>
-              ) : ga?.promise ? (
-                <p className="t-body mt-1.5 text-ink-secondary">{ga.promise}</p>
+              {isPro ? (
+                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                  {area.peakWindow ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-gold-wash/80 px-2.5 py-0.5 font-semibold text-gold-text">
+                      {t("fc.peakLabel")}: {formatSpan(area.peakWindow.from, area.peakWindow.to, locale as AppLocale)}
+                    </span>
+                  ) : null}
+                  {area.watchWindow ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-sunken px-2.5 py-0.5 font-medium text-ink-secondary">
+                      <WarningCircle size={12} weight="bold" aria-hidden />
+                      {t("fc.watchLabel")}: {formatSpan(area.watchWindow.from, area.watchWindow.to, locale as AppLocale)}
+                    </span>
+                  ) : null}
+                </div>
               ) : null}
             </div>
+
+            {/* What's Ahead */}
+            <div className="space-y-1.5">
+              <p className="t-body font-medium text-ink">
+                <L tri={area.headline} />
+              </p>
+              {ch?.paragraphs[0] ? (
+                <p className="t-body text-ink-secondary">{ch.paragraphs[0]}</p>
+              ) : ga?.promise ? (
+                <p className="t-body text-ink-secondary">{ga.promise}</p>
+              ) : null}
+            </div>
+
+            {/* Money-specific personal dates inside Money card */}
             {area.id === "money" ? (
               <div className="rounded-2xl bg-sunken/70 p-3">
                 <p className="t-eyebrow">{t("fc.moneyDays")}</p>
@@ -136,80 +197,129 @@ export default function ForecastPage() {
                     ))}
                   </ul>
                 ) : (
-                  <button type="button" className="mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-gold-text" onClick={() => openPaywall("calendar")}>
-                    <LockSimple size={16} weight="bold" aria-hidden />
+                  <button
+                    type="button"
+                    className="mt-2 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-gold-text"
+                    onClick={() => openPaywall("calendar")}
+                  >
+                    <LockSimple size={15} weight="bold" aria-hidden />
                     {t("fc.unlock")}
                   </button>
                 )}
               </div>
             ) : null}
-            {area.id === "health" ? <p className="t-meta">{t("fc.healthNote")}</p> : null}
-            {!isPro && area.id === "money" ? <p className="t-body"><span className="font-medium text-gold-text">{t("fc.remedy")} · </span><L tri={area.remedy} /></p> : null}
-            {isPro ? (
-              <div className="space-y-0">
-                {area.lines.slice(1).map((line) => <Statement key={line.why} line={line} />)}
-                <dl className="mt-3 grid gap-2 rounded-2xl bg-sunken/70 p-3 text-sm">
-                  <div><dt className="t-meta font-medium">{t("fc.do")}</dt><dd className="mt-0.5 text-ink">{ch?.action ? ch.action : <L tri={area.doNow} />}</dd></div>
-                  <div><dt className="t-meta font-medium">{t("fc.avoid")}</dt><dd className="mt-0.5 text-ink">{ch?.watch ? ch.watch : <L tri={area.avoid} />}</dd></div>
-                  <div><dt className="t-meta font-medium">{t("fc.remedy")}</dt><dd className="mt-0.5 text-ink"><L tri={area.remedy} /></dd></div>
-                </dl>
+
+            {/* How to Navigate / Set It Right (Pro Playbook) */}
+            {isPro && playSteps.length > 0 ? (
+              <div className="rounded-2xl bg-sunken/60 p-3.5 space-y-2">
+                <p className="t-eyebrow text-gold-text">{t("fc.setRight")}</p>
+                <ul className="space-y-2">
+                  {playSteps.map((step, idx) => (
+                    <li key={idx} className="flex items-start gap-2 text-sm text-ink">
+                      <CheckCircle size={16} weight="duotone" className="mt-0.5 shrink-0 text-gold-text" aria-hidden />
+                      <span>{step}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             ) : null}
+
+            {/* Grounded Practice Strip */}
+            {practiceText ? (
+              <div className="rounded-2xl border border-gold-accent/20 bg-gold-wash/20 px-3.5 py-2.5 text-sm">
+                <span className="font-semibold text-gold-text">{t("fc.practiceLabel")}: </span>
+                <span className="text-ink">{practiceText}</span>
+              </div>
+            ) : null}
+
+            {area.id === "health" ? <p className="t-meta">{t("fc.healthNote")}</p> : null}
           </Surface>
         );
       })}
 
-      <Surface className="space-y-3">
-        <h2 className="t-h2">{t("fc.months")}</h2>
-        <div className="-mx-1 overflow-x-auto px-1 no-scrollbar">
-          <table className="w-full min-w-[26rem] border-separate border-spacing-1 text-center text-xs">
-            <thead>
-              <tr>
-                <th />
-                {COLS.map((id) => {
-                  const area = forecast.areas.find((a) => a.id === id);
-                  return <th key={id} className="pb-1 font-medium text-ink-tertiary">{area ? <L tri={area.title} /> : id}</th>;
-                })}
-              </tr>
-            </thead>
-            <tbody>
-              {months.map((row) => (
-                <tr key={row.from}>
-                  <th className="whitespace-nowrap pr-2 text-left font-medium text-ink-secondary">
-                    {formatMonthYear(row.from, locale as AppLocale)}
-                  </th>
-                  {COLS.map((id) => (
-                    <td key={id} className={cn("rounded-lg px-2 py-1.5 font-medium", CELL[row.cells[id]])}>
-                      {t("fc." + row.cells[id])}
-                    </td>
-                  ))}
+      {/* 4. 12-Month Overview (Collapsed by default) */}
+      <details className="group rounded-2xl border border-line bg-paper p-4 shadow-card">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2">
+          <span className="t-h2 text-base">{t("fc.overview12")}</span>
+          <CaretDown size={18} className="text-ink-secondary transition group-open:rotate-180" aria-hidden />
+        </summary>
+        <div className="mt-3 space-y-3 border-t border-line/60 pt-3">
+          <div className="-mx-1 overflow-x-auto px-1 no-scrollbar">
+            <table className="w-full min-w-[26rem] border-separate border-spacing-1 text-center text-xs">
+              <thead>
+                <tr>
+                  <th />
+                  {COLS.map((id) => {
+                    const area = forecast.areas.find((a) => a.id === id);
+                    return <th key={id} className="pb-1 font-medium text-ink-tertiary">{area ? <L tri={area.title} /> : id}</th>;
+                  })}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {months.map((row) => (
+                  <tr key={row.from}>
+                    <th className="whitespace-nowrap pr-2 text-left font-medium text-ink-secondary">
+                      {formatMonthYear(row.from, locale as AppLocale)}
+                    </th>
+                    {COLS.map((id) => (
+                      <td key={id} className={cn("rounded-lg px-2 py-1.5 font-medium", CELL[row.cells[id]])}>
+                        {t(cellLabelKey(row.cells[id]))}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {!isPro ? (
+            <button
+              type="button"
+              className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-gold-text"
+              onClick={() => openPaywall("calendar")}
+            >
+              <LockSimple size={15} weight="bold" aria-hidden />
+              {t("fc.unlock")}
+            </button>
+          ) : null}
         </div>
-        {!isPro ? (
-          <button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-gold-text" onClick={() => openPaywall("calendar")}>
-            <LockSimple size={16} weight="bold" aria-hidden />
-            {t("fc.unlock")}
-          </button>
-        ) : null}
-      </Surface>
+      </details>
 
-      <RitualCard forecast={forecast} />
+      {/* 5. Collapsed "How this was calculated" Drawer */}
+      <details className="group rounded-2xl border border-line bg-paper p-4 shadow-card">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium text-ink-secondary">
+          <span>{t("fc.howCalc")}</span>
+          <CaretDown size={16} className="transition group-open:rotate-180" aria-hidden />
+        </summary>
+        <div className="mt-3 space-y-2 border-t border-line/60 pt-3 text-xs text-ink-secondary">
+          <p>
+            <span className="font-medium text-ink">{t("fc.running")}: </span>
+            <L tri={forecast.running.planet} /> · <L tri={forecast.running.sub} /> (<When from={forecast.running.from} to={forecast.running.to} />)
+          </p>
+          <p>
+            <span className="font-medium text-ink">{t("fc.sade")}: </span>
+            <L tri={forecast.sadeSati.line} />
+          </p>
+          {forecast.areas[0]?.proof ? (
+            <p>{pick(forecast.areas[0].proof, locale)}</p>
+          ) : null}
+        </div>
+      </details>
 
-      <div className="grid grid-cols-3 gap-2">
-        <Link href="/today" className="flex min-h-12 flex-col items-center justify-center gap-1 rounded-2xl bg-paper px-2 py-2.5 text-xs font-medium text-ink shadow-card ring-1 ring-line">
-          <SunHorizon size={18} weight="duotone" className="text-gold-text" aria-hidden />
-          {t("fc.openToday")}
+      {/* Clean Bottom CTAs (Calendar + Ask — dead /today link removed) */}
+      <div className="grid grid-cols-2 gap-2.5 pt-1">
+        <Link
+          href="/calendar"
+          className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-paper px-3 py-2.5 text-xs font-semibold text-ink shadow-card ring-1 ring-line transition hover:bg-sunken"
+        >
+          <CalendarBlank size={18} weight="duotone" className="shrink-0 text-gold-text" aria-hidden />
+          <span className="truncate">{t("fc.pickDates")}</span>
         </Link>
-        <Link href="/calendar" className="flex min-h-12 flex-col items-center justify-center gap-1 rounded-2xl bg-paper px-2 py-2.5 text-xs font-medium text-ink shadow-card ring-1 ring-line">
-          <CalendarBlank size={18} weight="duotone" className="text-gold-text" aria-hidden />
-          {t("nav.calendar")}
-        </Link>
-        <Link href="/ask" className="flex min-h-12 flex-col items-center justify-center gap-1 rounded-2xl bg-paper px-2 py-2.5 text-xs font-medium text-ink shadow-card ring-1 ring-line">
-          <ChatCircleText size={18} weight="duotone" className="text-gold-text" aria-hidden />
-          {t("fc.openAsk")}
+        <Link
+          href="/ask"
+          className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-gold-button px-3 py-2.5 text-xs font-semibold text-white shadow-card transition hover:brightness-105"
+        >
+          <ChatCircleText size={18} weight="duotone" className="shrink-0" aria-hidden />
+          <span className="truncate">{t("fc.askDecision")}</span>
         </Link>
       </div>
     </div>

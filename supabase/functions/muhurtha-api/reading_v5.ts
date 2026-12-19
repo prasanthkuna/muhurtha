@@ -20,7 +20,7 @@ import { ageYears, SUMMARY_MAX_AGE } from "./timeline_window.ts";
 /** Rollout switch, per locale. env READING_V5 wins: "0" off, "1" all locales, or a list
  * ("en,hi"). Otherwise the default: on for en and hi (both passed the eval gate); Telugu stays
  * on v4 until its script-drift rate passes the gate. */
-export const READING_V5_DEFAULT_LOCALES: readonly string[] = ["en", "hi"];
+export const READING_V5_DEFAULT_LOCALES: readonly string[] = ["en", "te", "hi"];
 export function readingV5Enabled(locale?: string): boolean {
   const env = (Deno.env.get("READING_V5") ?? "").trim().toLowerCase();
   if (env === "0" || env === "false") return false;
@@ -308,7 +308,14 @@ const NEGATION: Record<ReadingLocale, RegExp> = {
   hi: /(नहीं|न करें|ना|मत|टालें|टाल|बाद में|बजाय|रुकें|पूरा|पूरी)/,
 };
 const SCRIPT_RE: Record<"te" | "hi", RegExp> = { te: /[\u0C00-\u0C7F]/g, hi: /[\u0900-\u097F]/g };
-const ALIEN_RE: Record<"te" | "hi", RegExp> = { te: /[\u0B80-\u0BFF\u0C80-\u0CFF\u0D00-\u0D7F]/, hi: /[\u0980-\u09FF\u0A00-\u0A7F\u0A80-\u0AFF]/ };
+const ALIEN_RE: Record<"te" | "hi", RegExp> = {
+  te: /[\u0900-\u097F\u0980-\u09FF\u0A00-\u0A7F\u0A80-\u0AFF\u0B00-\u0B7F\u0B80-\u0BFF\u0C80-\u0CFF\u0D00-\u0D7F]/,
+  hi: /[\u0980-\u09FF\u0A00-\u0A7F\u0A80-\u0AFF\u0B00-\u0B7F\u0B80-\u0BFF\u0C00-\u0C7F\u0C80-\u0CFF\u0D00-\u0D7F]/,
+};
+/** Strict foreign-Indic-script detector (catches Tamil U+0B80–U+0BFF, Devanagari/Kannada/Malayalam inside Telugu, etc.). */
+export function hasForeignIndicScript(text: string, locale: ReadingLocale): boolean {
+  return locale !== "en" && Boolean(text) && ALIEN_RE[locale as "te" | "hi"].test(text);
+}
 
 const PAIR_STEM: Record<ReadingLocale, Record<string, string>> = {
   en: { Sun: "Sun", Moon: "Moon", Mars: "Mars", Mercury: "Mercury", Jupiter: "Jupiter", Venus: "Venus", Saturn: "Saturn", Rahu: "Rahu", Ketu: "Ketu" },

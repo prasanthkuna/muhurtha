@@ -15,7 +15,7 @@ import { featureOn } from "./features.ts";
 /** Display text leaves only; ids, planets, enums and code keys are never touched. */
 const SKIP_LEAF = /^(basis|id|icon|hex|date|start_iso|end_iso|now_iso|at|locale|version|window_id|topic_id|planet|k|tense|tone|strength|outcome|md|ad|section|kind|from|to|key|variant|h|star|star_name|on|area_id|topic|moon_sign|lagna|atmakaraka|best|heavy|label_en|name_en|weekday|tara|tag|tags)$/;
 // ids, enums and planet codes are Latin-only short strings, which the walk already skips; display text under topics/planets is checked.
-const SKIP_PATH = /(^|\.)(book|basis|facts_used|stats|flags|evidence_ids|ids|tara_key|rows_k)(\.|$)/;
+const SKIP_PATH = /(^|\.)(basis|facts_used|stats|flags|evidence_ids|ids|tara_key|rows_k)(\.|$)/;
 const FOREIGN_TE = /[\u0900-\u097F\u0980-\u0DFF\u0E00-\u0FFF\u0D80-\u0DFF]|[\u0B80-\u0BFF]/;
 const FOREIGN_RX = /[\u0900-\u0C00\u0C80-\u0DFF]/;
 const LOAN_RX = /(మూడ్|ప్లాన్|ఫోకస్|ఆఫీస్|కెరీర్|ఓకే|టెన్షన్|ఫ్రెండ్|లైఫ్|వర్క్|మనీ|లవ్|హెల్త్|ఫ్యామిలీ|బిజీ|సూపర్|స్ట్రెస్|ప్రాజెక్ట్|టాస్క్|బడ్జెట్|డెడ్‌లైన్|రిలాక్స్|ఎనర్జీ|బ్యాలెన్స్|ఛాన్స్|మెసేజ్|బ్రేక్|వీకెండ్|బాస్|టీమ్|మీటింగ్|గోల్|రొటీన్|సపోర్ట్|ప్రెజర్|సీరియస్|కూల్|జోక్|రిక్వెస్ట్|క్యాలెండర్|ఇంటర్వ్యూ|పెండింగ్|ఫోన్‌కాల్|ఈమెయిల్|యాప్)/;

@@ -3,7 +3,8 @@ export type Strength = "strong" | "likely" | "watch" | "avoid";
 export type Cell = "strong" | "good" | "mixed" | "careful";
 export type AreaId = "money" | "career" | "relationship" | "children" | "health";
 
-export type FcLine = { strength: Strength; text: Tri; from?: string; to?: string; why: string };
+export type AreaWindow = { from: string; to: string };
+export type FcLine = { strength: Strength; text: Tri; from?: string; to?: string; why: string; proof?: Tri };
 export type AreaForecast = {
   id: AreaId;
   title: Tri;
@@ -12,6 +13,11 @@ export type AreaForecast = {
   doNow: Tri;
   avoid: Tri;
   remedy: Tri;
+  peakWindow?: AreaWindow | null;
+  watchWindow?: AreaWindow | null;
+  mitigate?: Tri[];
+  practice?: Tri;
+  proof?: Tri;
 };
 export type Forecast = {
   version: string;

@@ -266,7 +266,7 @@ Deno.test("v5: rollout is per locale (default en+hi, env overrides)", async () =
   const prev = Deno.env.get("READING_V5");
   try {
     Deno.env.delete("READING_V5");
-    if (!readingV5Enabled("en") || !readingV5Enabled("hi") || readingV5Enabled("te")) throw new Error("default");
+    if (!readingV5Enabled("en") || !readingV5Enabled("hi") || !readingV5Enabled("te")) throw new Error("default");
     Deno.env.set("READING_V5", "0");
     if (readingV5Enabled("en")) throw new Error("off");
     Deno.env.set("READING_V5", "1");
