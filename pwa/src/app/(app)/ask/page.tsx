@@ -1,425 +1,477 @@
 "use client";
 
-import { ReadingUnavailable } from "@/components/shell/reading-unavailable";
-import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { AskAnswerCard } from "@/components/ask/ask-answer-card";
-import { PageHeader } from "@/components/editorial/page-header";
+import { useSearchParams } from "next/navigation";
+import { History, Plus, RefreshCw, Sparkles, User } from "lucide-react";
+import { ReadingUnavailable } from "@/components/shell/reading-unavailable";
 import { LoadingState } from "@/components/editorial/loading-state";
 import { useAppData, useEngineBody } from "@/context/app-data-context";
 import { useLocale } from "@/context/locale-context";
 import { usePaywall } from "@/context/paywall-context";
-import { parseAskAnswer } from "@/lib/engine-parsers";
-import type { AskMessage } from "@/lib/types";
-import { clipWords, dedupeSessions, mergeStarters, pickKeyDay, plainStarter } from "@/lib/ask-starters";
-import { bondPost, shortDate, type CalDay } from "@/lib/bond";
-import { fill } from "@/lib/messages-bond";
-import { askStream } from "@/lib/ask-stream";
-import { TypingDots } from "@/components/ask/typing-dots";
-import { AskComposer, IntentChips } from "@/components/ask/ask-composer";
-import { currentPeriod, readingForDate, v7User } from "@/lib/v7";
-import { edition } from "@/lib/consultation";
+import { askStream, type AskBlocks } from "@/lib/ask-stream";
+import { AskMarkdown } from "@/components/ask/ask-markdown";
+import { AskBlocksView } from "@/components/ask/ask-blocks";
+import { AskComposer } from "@/components/ask/ask-composer";
+import { AskThreadDrawer, type AskSessionItem } from "@/components/ask/ask-thread-drawer";
 
-type SessionRow = { id: string; title: string; updatedAt: string };
-type Thread = { messages: AskMessage[]; sessionId?: string; sessions: SessionRow[] };
-const EMPTY_THREAD: Thread = { messages: [], sessions: [] };
-/**
- * Ask history per user + chart. Questions asked on a friend's chart live with that chart
- * (engine stores them against its birth_input_id) and never show on yours, and vice versa.
- * Module-level so switching charts or tabs keeps each chart's open thread.
- */
-const askThreads = new Map<string, Thread>();
+type ChatMsg = {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  blocks?: AskBlocks | null;
+  streaming?: boolean;
+};
+
+const STARTERS: Record<"en" | "te" | "hi", { title: string; subtitle: string; prompts: string[] }> = {
+  en: {
+    title: "Ask Muhūrta Pro",
+    subtitle: "Direct, specific Vedic chart readings, Dasha timelines, and real sunrise Muhurta slots.",
+    prompts: [
+      "What are my best bookable Muhurta slots today and what should I avoid?",
+      "How do the next 12 months look for my career and money growth?",
+      "Which date this week is strongest for signing, buying, or an important call?",
+      "Break down my current Mahadasha and Antardasha—what is switched on right now?",
+    ],
+  },
+  te: {
+    title: "ముహూర్త ప్రో అడగండి",
+    subtitle: "మీ జాతకం, దశలు మరియు నిజమైన సూర్యోదయ ముహూర్త సమయాలపై స్పష్టమైన సమాధానాలు.",
+    prompts: [
+      "ఈరోజు నాకు అత్యుత్తమ శుభ ముహూర్త సమయాలు ఏవి, ఏ సమయాల్లో జాగ్రత్తగా ఉండాలి?",
+      "వచ్చే 12 నెలల్లో నా కెరీర్ మరియు ఆర్థిక ఎదుగుదల ఎలా ఉంటుంది?",
+      "ఈ వారంలో ముఖ్యమైన సంతకం, కొనుగోలు లేదా మాట మాట్లాడటానికి బెస్ట్ రోజు ఏది?",
+      "నా ప్రస్తుత మహాదశ, అంతర్దశ ప్రభావం ఏమిటి—ఇప్పుడు ఏ విషయాలు బలంగా ఉన్నాయి?",
+    ],
+  },
+  hi: {
+    title: "मुहूर्त प्रो से पूछें",
+    subtitle: "आपकी कुंडली, दशा और वास्तविक सूर्योदय मुहूर्त समय पर सटीक और सीधे जवाब।",
+    prompts: [
+      "आज मेरे लिए सबसे शुभ मुहूर्त समय कौन-से हैं और किस समय से बचना चाहिए?",
+      "अगले 12 महीनों में मेरा करियर और धन योग कैसा दिख रहा है?",
+      "इस हफ्ते किसी ज़रूरी फैसले, खरीदारी या बातचीत के लिए सबसे अच्छा दिन कौन-सा है?",
+      "मेरी वर्तमान महादशा और अंतरदशा का पूरा असर बताइए—अभी क्या सबसे मजबूत है?",
+    ],
+  },
+};
+
+function statusLabel(locale: "en" | "te" | "hi", phase: string, tools: string[]): string {
+  const hasCal = tools.includes("calendar_slots") || tools.includes("panchang");
+  const hasDasha = tools.includes("dasha") || tools.includes("transits");
+  const hasBond = tools.includes("bond_synastry");
+  if (locale === "te") {
+    if (hasCal && hasDasha) return "మీ దశ మరియు సూర్యోదయ ముహూర్తాలు చూస్తున్నాను…";
+    if (hasCal) return "సూర్యోదయ ముహూర్త సమయాలు లెక్కిస్తున్నాను…";
+    if (hasBond) return "మీ ఇద్దరి జాతక పొంతన చూస్తున్నాను…";
+    if (hasDasha) return "మీ దశలు మరియు గోచారం పరిశీలిస్తున్నాను…";
+    return phase === "tools" ? "మీ జాతక గణనలు తనిఖీ చేస్తున్నాను…" : "మీ జాతకాన్ని పరిశీలిస్తున్నాను…";
+  }
+  if (locale === "hi") {
+    if (hasCal && hasDasha) return "आपकी दशा और सूर्योदय मुहूर्त देख रहा हूँ…";
+    if (hasCal) return "सूर्योदय आधारित शुभ मुहूर्त निकाल रहा हूँ…";
+    if (hasBond) return "दोनों की कुंडली मिलान देख रहा हूँ…";
+    if (hasDasha) return "आपकी दशा और गोचर जांच रहा हूँ…";
+    return phase === "tools" ? "आपकी कुंडली की गणना जांच रहा हूँ…" : "आपकी कुंडली पढ़ रहा हूँ…";
+  }
+  if (hasCal && hasDasha) return "Checking your Dasha & sunrise slots…";
+  if (hasCal) return "Computing sunrise Muhurta slots…";
+  if (hasBond) return "Checking Bond synastry & Ashtakoota…";
+  if (hasDasha) return "Checking your Dasha & planetary transits…";
+  return phase === "tools" ? "Running Vedic chart calculations…" : "Reading your chart…";
+}
 
 function AskInner() {
   const params = useSearchParams();
   const seed = params.get("q") ?? "";
-  const chapterId = params.get("chapter");
-  const screen = params.get("screen") ?? "ask";
   const { t, locale } = useLocale();
+  const loc: "en" | "te" | "hi" = locale === "te" || locale === "hi" ? locale : "en";
   const { openPaywall } = usePaywall();
   const engineBody = useEngineBody();
-  const { views, loading, error, userId, activeChartProfileId, today } = useAppData();
-  const chartKey = `${userId ?? "anon"}:${activeChartProfileId ?? "self"}`;
-  const [threads, setThreads] = useState<Record<string, Thread>>(() =>
-    Object.fromEntries(askThreads),
-  );
-  const thread = threads[chartKey] ?? askThreads.get(chartKey) ?? EMPTY_THREAD;
-  const { messages, sessionId, sessions } = thread;
-  const [input, setInput] = useState(seed);
-  const [paragraph, setParagraph] = useState(0);
-  // A quoted passage is private to the active chart and language.
-  useEffect(() => {
-    setParagraph(0);
-    setInput(seed);
-  }, [chartKey, locale, seed, chapterId]);
-  const [busy, setBusy] = useState(false);
-  /** Last question that hit a busy model, offered as a one-tap retry. */
-  const [retryQ, setRetryQ] = useState<{ q: string; s: number } | null>(null);
-  const [keyDay, setKeyDay] = useState<CalDay | null>(null);
+  const {
+    views,
+    loading,
+    error,
+    today,
+    chartProfiles,
+    activeChartProfileId,
+    setActiveChartProfile,
+  } = useAppData();
 
-  // The next strong day in the coming ten days (deterministic Calendar scoring, no LLM), picked
-  // fresh on every visit; near month-end the next month is read too.
-  useEffect(() => {
-    if (activeChartProfileId) return;
-    let alive = true;
-    type M = { locked: boolean; month: string; today: string; days: CalDay[] };
-    void (async () => {
-      try {
-        const r = await bondPost<M>("calendar_month_get");
-        if (!alive || !Array.isArray(r.days)) return;
-        let days = r.days;
-        const left = days.filter((d) => d.date > r.today).length;
-        if (!r.locked && left < 10) {
-          const [y, m] = r.month.split("-").map(Number);
-          const next = `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, "0")}`;
-          const n = await bondPost<M>("calendar_month_get", { month: next }).catch(() => null);
-          if (n && Array.isArray(n.days)) days = [...days, ...n.days];
-        }
-        if (alive) setKeyDay(pickKeyDay(days, r.today));
-      } catch {
-        /* starter is optional */
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [activeChartProfileId]);
+  const todayIso = (typeof today === "string" ? today : today?.date) || new Date().toISOString().slice(0, 10);
+  const [targetDate, setTargetDate] = useState<string>(todayIso);
+  const [input, setInput] = useState<string>(seed);
+  const [messages, setMessages] = useState<ChatMsg[]>([]);
+  const [sessionId, setSessionId] = useState<string | undefined>(undefined);
+  const [sessions, setSessions] = useState<AskSessionItem[]>([]);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [streaming, setStreaming] = useState(false);
+  const [liveStatus, setLiveStatus] = useState<string | null>(null);
+  const [errState, setErrState] = useState<{ text: string; retryQ?: string } | null>(null);
+
+  const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
-  /** Updates one chart's thread; async results always land on the chart they were asked on. */
-  const updateThread = useCallback((key: string, fn: (t: Thread) => Thread) => {
-    setThreads((prev) => {
-      const next = fn(prev[key] ?? askThreads.get(key) ?? EMPTY_THREAD);
-      askThreads.set(key, next);
-      return { ...prev, [key]: next };
-    });
-  }, []);
+  useEffect(() => {
+    setTargetDate(todayIso);
+  }, [todayIso]);
 
   useEffect(() => {
-    if (loading || !views) return;
-    const key = chartKey;
-    void (async () => {
-      try {
-        const res = await fetch("/api/engine", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(engineBody("chat_session_list")),
-        });
-        const json = (await res.json()) as Record<string, unknown>;
-        if (!res.ok) return;
-        const rows = json.sessions;
-        if (!Array.isArray(rows)) return;
-        const parsed = rows
-          .filter((r): r is Record<string, unknown> => typeof r === "object" && r !== null)
-          .map((r) => ({
-            id: r.id?.toString() ?? "",
-            title: r.title?.toString() ?? "Chat",
-            updatedAt: r.updatedAt?.toString() ?? "",
-          }))
-          .filter((r) => r.id);
-        updateThread(key, (t) => ({ ...t, sessions: parsed }));
-      } catch {
-        /* ignore */
-      }
-    })();
-  }, [engineBody, loading, views, messages.length, chartKey, updateThread]);
+    if (seed) setInput(seed);
+  }, [seed]);
 
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+  const activeChartLabel = activeChartProfileId
+    ? chartProfiles.find((p) => p.id === activeChartProfileId)?.label ?? "Chart"
+    : loc === "te"
+      ? "మీరు"
+      : loc === "hi"
+        ? "आप"
+        : "You";
 
-  if (loading && !views) return <LoadingState message={t("ask.loading")} />;
-  if (error || !views) {
-    return <ReadingUnavailable title={t("nav.ask")} />;
-  }
+  const cityLabel = "Local";
 
-  const v = v7User(userId) && views.v7?.locale === locale ? views.v7 : null;
-  const selected = edition(v?.book, locale)?.chapters.find(ch => ch.id === chapterId);
-  const currentChapter = selected ?? currentPeriod(v)?.ad ?? views.currentChapter();
-  const todayTitle = today?.date ? (v && readingForDate(v, today.date)?.title) || views.todayCard(today.date)?.title?.toString() : "";
-  const areaLabel = (a: string | undefined) => (a ? t(`cal.area.${a}`).toLowerCase() : "");
-  const keyArea = keyDay?.favours.find((a) => a !== "rest");
-  const todayArea = today?.calendar?.favours.find((a) => a !== "rest");
-  const personal = [
-    todayTitle ? fill(t("ask.starter.today"), { title: todayTitle }) : "",
-    keyDay
-      ? keyArea
-        ? fill(t("ask.starter.keyDay"), { date: shortDate(keyDay.date, locale), area: areaLabel(keyArea) })
-        : fill(t("ask.starter.keyDayPlain"), { date: shortDate(keyDay.date, locale) })
-      : "",
-    todayArea && todayArea !== keyArea ? fill(t("ask.starter.weekArea"), { area: areaLabel(todayArea) }) : t("ask.starter.week"),
-  ].filter(Boolean);
-  // Reading starters with astro jargon ("Jupiter–Saturn") are skipped; the personal ones lead.
-  const suggestions = mergeStarters(personal, views.askSuggestions().filter(plainStarter));
-  const chips = dedupeSessions(sessions).slice(0, 8);
-
-  async function send(text: string) {
-    const q = text.trim();
-    if (!q) return;
-    setInput("");
-    const key = chartKey;
-    const userMsg: AskMessage = { id: crypto.randomUUID(), role: "user", text: q };
-    updateThread(key, (t) => ({ ...t, messages: [...t.messages, userMsg] }));
-    setBusy(true);
-    setRetryQ(null);
-
-    // Streamed answer first (typing dots, then words as they arrive); classic Ask if unavailable.
-    const streamMsgId = crypto.randomUUID();
-    const patchStream = (fn: (m: AskMessage) => AskMessage | null) =>
-      updateThread(key, (t) => ({
-        ...t,
-        messages: t.messages.flatMap((m) => {
-          if (m.id !== streamMsgId) return [m];
-          const next = fn(m);
-          return next ? [next] : [];
-        }),
-      }));
-    updateThread(key, (t) => ({
-      ...t,
-      messages: [...t.messages, { id: streamMsgId, role: "assistant", text: "", streaming: true }],
-    }));
-    try {
-      const mode = await askStream(
-        engineBody("ask_stream", { question: q, screen, ...(sessionId ? { session_id: sessionId } : {}) }),
-        {
-          onMeta: (m) => {
-            const sid = m.sessionId?.toString();
-            if (sid) updateThread(key, (t) => ({ ...t, sessionId: sid }));
-          },
-          onDelta: (txt) => patchStream((m) => ({ ...m, text: m.text + txt })),
-          onReset: () => patchStream((m) => ({ ...m, text: "" })),
-          onDone: (json) => {
-            if (json.llmBusy === true) setRetryQ({ q, s: Number(json.retryAfterS ?? 30) || 30 });
-            const parsed = parseAskAnswer(json);
-            updateThread(key, (t) => ({ ...t, sessionId: parsed.sessionId || t.sessionId }));
-            patchStream((m) => ({ ...m, streaming: false, text: parsed.directAnswer || m.text, meta: parsed }));
-          },
-          onError: (e) => {
-            const errText =
-              e.error_code === "free_ask_limit_reached"
-                ? t("ask.limit")
-                : e.error_code === "ask_fair_use_reached"
-                  ? t("billing.askFair")
-                  : e.error || "Ask failed. Try again.";
-            if (e.error_code === "free_ask_limit_reached") openPaywall("ask");
-            patchStream((m) => (m.text ? { ...m, streaming: false, text: `${m.text}\n\n${t("live.partial")}` } : { ...m, streaming: false, text: errText }));
-          },
-        },
-      );
-      if (mode === "ok") {
-        setBusy(false);
-        return;
-      }
-      patchStream(() => null);
-    } catch {
-      patchStream(() => null);
-    }
-
+  const loadSessions = useCallback(async () => {
     try {
       const res = await fetch("/api/engine", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          engineBody("ask", {
-            question: q,
-            ...(sessionId ? { session_id: sessionId } : {}),
-          }),
-        ),
+        body: JSON.stringify(engineBody("chat_session_list")),
       });
-      const json = (await res.json()) as Record<string, unknown>;
-      if (!res.ok) {
-        const code = json.error_code?.toString() ?? "";
-        const errText =
-          code === "free_ask_limit_reached"
-            ? t("ask.limit")
-            : code === "ask_fair_use_reached"
-              ? t("billing.askFair")
-              : json.error?.toString() ?? "Ask failed. Try again.";
-        if (code === "free_ask_limit_reached") openPaywall("ask");
-        updateThread(key, (t) => ({
-          ...t,
-          messages: [...t.messages, { id: crypto.randomUUID(), role: "assistant", text: errText }],
-        }));
-        return;
+      if (!res.ok) return;
+      const json = (await res.json()) as { sessions?: Record<string, unknown>[] };
+      if (!Array.isArray(json.sessions)) return;
+      setSessions(
+        json.sessions
+          .map((r) => ({
+            id: String(r.id ?? ""),
+            title: String(r.title ?? "Chat"),
+            updatedAt: String(r.updatedAt ?? ""),
+            chartScope: r.chartScope ? String(r.chartScope) : undefined,
+            chartLabel: r.chartLabel ? String(r.chartLabel) : null,
+          }))
+          .filter((s) => s.id),
+      );
+    } catch { /* ignore */ }
+  }, [engineBody]);
+
+  useEffect(() => {
+    if (!loading && views) void loadSessions();
+  }, [loading, views, loadSessions]);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, liveStatus]);
+
+  const handleStop = useCallback(() => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setStreaming(false);
+    setLiveStatus(null);
+    setMessages((prev) =>
+      prev.map((m) => (m.streaming ? { ...m, streaming: false } : m)),
+    );
+  }, []);
+
+  const handleNewChat = useCallback(() => {
+    handleStop();
+    setSessionId(undefined);
+    setMessages([]);
+    setErrState(null);
+  }, [handleStop]);
+
+  const handleSelectSession = useCallback(
+    async (id: string) => {
+      handleStop();
+      setErrState(null);
+      try {
+        const res = await fetch("/api/engine", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(engineBody("chat_session_load", { session_id: id })),
+        });
+        if (!res.ok) return;
+        const json = (await res.json()) as {
+          sessionId?: string;
+          messages?: { id: string; role: string; text: string; blocks?: AskBlocks | null }[];
+        };
+        setSessionId(json.sessionId ?? id);
+        setMessages(
+          (json.messages ?? []).map((m) => ({
+            id: m.id,
+            role: m.role === "user" ? "user" : "assistant",
+            text: m.text,
+            blocks: m.blocks ?? null,
+          })),
+        );
+      } catch { /* ignore */ }
+    },
+    [engineBody, handleStop],
+  );
+
+  const handleDeleteSession = useCallback(
+    async (id: string) => {
+      setSessions((prev) => prev.filter((s) => s.id !== id));
+      if (sessionId === id) {
+        setSessionId(undefined);
+        setMessages([]);
       }
-      // Model busy or capped: the answer is the reading's fallback; offer a retry like readings do.
-      if (json.llmBusy === true) setRetryQ({ q, s: Number(json.retryAfterS ?? 30) || 30 });
-      const parsed = parseAskAnswer(json);
-      updateThread(key, (t) => ({
-        ...t,
-        sessionId: parsed.sessionId || t.sessionId,
-        messages: [
-          ...t.messages,
-          {
-            id: crypto.randomUUID(),
-            role: "assistant",
-            text: parsed.directAnswer,
-            meta: parsed,
+      try {
+        await fetch("/api/engine", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(engineBody("chat_session_delete", { session_id: id })),
+        });
+      } catch { /* ignore */ }
+    },
+    [engineBody, sessionId],
+  );
+
+  const handleClearAll = useCallback(async () => {
+    handleStop();
+    setSessions([]);
+    setSessionId(undefined);
+    setMessages([]);
+    setErrState(null);
+    try {
+      await fetch("/api/engine", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(engineBody("chat_session_clear")),
+      });
+    } catch { /* ignore */ }
+  }, [engineBody, handleStop]);
+
+  const sendQuestion = useCallback(
+    async (rawQ: string) => {
+      const q = rawQ.trim();
+      if (q.length < 3 || streaming) return;
+      setErrState(null);
+      setInput("");
+      setStreaming(true);
+      setLiveStatus(statusLabel(loc, "analyzing", []));
+
+      const userMsgId = `u-${Date.now()}`;
+      const asstMsgId = `a-${Date.now() + 1}`;
+      setMessages((prev) => [
+        ...prev,
+        { id: userMsgId, role: "user", text: q },
+        { id: asstMsgId, role: "assistant", text: "", streaming: true },
+      ]);
+
+      const ctl = new AbortController();
+      abortRef.current = ctl;
+
+      const body = engineBody("ask_stream", {
+        question: q,
+        session_id: sessionId,
+        target_date: targetDate,
+      });
+
+      await askStream(
+        body,
+        {
+          onMeta: (m) => {
+            if (typeof m.sessionId === "string" && m.sessionId) {
+              setSessionId(m.sessionId);
+            }
           },
-        ],
-      }));
-    } finally {
-      setBusy(false);
-    }
-  }
+          onStatus: (s) => {
+            setLiveStatus(statusLabel(loc, s.phase, s.tools));
+          },
+          onDelta: (delta) => {
+            setLiveStatus(null);
+            setMessages((prev) =>
+              prev.map((m) => (m.id === asstMsgId ? { ...m, text: m.text + delta } : m)),
+            );
+          },
+          onBlocks: (blocks) => {
+            setMessages((prev) =>
+              prev.map((m) => (m.id === asstMsgId ? { ...m, blocks } : m)),
+            );
+          },
+          onDone: (d) => {
+            setStreaming(false);
+            setLiveStatus(null);
+            abortRef.current = null;
+            if (typeof d.sessionId === "string" && d.sessionId) {
+              setSessionId(d.sessionId);
+            }
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === asstMsgId
+                  ? {
+                      ...m,
+                      id: typeof d.answerId === "string" ? d.answerId : m.id,
+                      text: typeof d.text === "string" && d.text ? d.text : m.text,
+                      blocks: (d.blocks as AskBlocks | null | undefined) ?? m.blocks ?? null,
+                      streaming: false,
+                    }
+                  : m,
+              ),
+            );
+            void loadSessions();
+          },
+          onError: (e) => {
+            setStreaming(false);
+            setLiveStatus(null);
+            abortRef.current = null;
+            if (e.error_code === "free_ask_limit_reached") {
+              openPaywall("ask");
+            }
+            setMessages((prev) =>
+              prev.filter((m) => !(m.id === asstMsgId && !m.text.trim())).map((m) =>
+                m.id === asstMsgId ? { ...m, streaming: false } : m,
+              ),
+            );
+            setErrState({ text: e.error, retryQ: e.retryable !== false ? q : undefined });
+          },
+        },
+        ctl.signal,
+      );
+    },
+    [engineBody, loadSessions, loc, openPaywall, sessionId, streaming, targetDate],
+  );
+
+  if (loading && !views) return <LoadingState message={t("ask.loading")} />;
+  if (error || !views) return <ReadingUnavailable title={t("nav.ask")} />;
+
+  const starterPack = STARTERS[loc] ?? STARTERS.en;
 
   return (
-    <div className="flex min-h-[70dvh] flex-col">
-      <PageHeader
-        eyebrow={t("ask.eyebrow")}
-        title={t("ask.title")}
-        subtitle={t("ask.subtitle")}
-      />
+    <div className="mx-auto flex min-h-[calc(100dvh-7.5rem)] w-full max-w-3xl flex-col px-3 sm:px-5">
+      {/* Compact Pro Top Bar */}
+      <header className="sticky top-0 z-10 -mx-3 flex items-center justify-between gap-2 border-b border-line bg-canvas/95 px-3 py-2.5 backdrop-blur sm:-mx-5 sm:px-5">
+        <button
+          type="button"
+          onClick={() => setDrawerOpen(true)}
+          aria-label={loc === "te" ? "చాట్ చరిత్ర" : loc === "hi" ? "चैट इतिहास" : "Chat history"}
+          className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-paper text-ink transition hover:border-line-strong"
+        >
+          <History className="h-4 w-4" aria-hidden="true" />
+        </button>
 
-      {sessions.length > 0 ? (
-        <div className="mb-4 space-y-2">
-          <p className="text-xs font-semibold uppercase text-ink-tertiary">{t("ask.priorChats")}</p>
-          <div className="flex gap-2 overflow-x-auto pb-1">
-            {chips.map((s) => (
-              <button
-                key={s.id}
-                title={s.count > 1 ? `${s.title} · ${fill(t("ask.askedTimes"), { n: s.count })}` : s.title}
-                type="button"
-                onClick={() => {
-                  const key = chartKey;
-                  void (async () => {
-                    const res = await fetch("/api/engine", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify(engineBody("chat_session_load", { session_id: s.id })),
-                    });
-                    const json = (await res.json()) as Record<string, unknown>;
-                    if (!res.ok) return;
-                    const rows = json.messages;
-                    if (!Array.isArray(rows)) return;
-                    const loaded: AskMessage[] = rows
-                      .filter((m): m is Record<string, unknown> => typeof m === "object" && m !== null)
-                      .map((m) => ({
-                        id: m.id?.toString() ?? crypto.randomUUID(),
-                        role: (m.role?.toString() === "user" ? "user" : "assistant") as
-                          | "user"
-                          | "assistant",
-                        text: m.text?.toString() ?? "",
-                      }));
-                    updateThread(key, (t) => ({ ...t, sessionId: s.id, messages: loaded }));
-                  })();
-                }}
-                className="min-h-10 shrink-0 rounded-full border border-line bg-paper px-3 py-1.5 text-sm text-ink-secondary hover:border-gold-accent/50"
-              >
-                {clipWords(s.title, 42)}
-              </button>
-            ))}
+        <div className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-line bg-paper px-3 py-1 text-xs font-medium text-ink">
+          <User className="h-3.5 w-3.5 shrink-0 text-gold-text" aria-hidden="true" />
+          <span className="truncate">{activeChartLabel}</span>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleNewChat}
+          aria-label={loc === "te" ? "కొత్త చాట్" : loc === "hi" ? "नई चैट" : "New chat"}
+          className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-paper text-ink transition hover:border-line-strong"
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </header>
+
+      {/* Conversation Body */}
+      <div className="flex-1 py-4">
+        {messages.length === 0 ? (
+          <div className="mx-auto flex max-w-xl flex-col items-center justify-center py-8 text-center sm:py-14">
+            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl border border-gold bg-gold-wash text-gold-text">
+              <Sparkles className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <h1 className="t-h1 text-ink">{starterPack.title}</h1>
+            <p className="mt-1.5 max-w-md text-sm text-muted">{starterPack.subtitle}</p>
+
+            <div className="mt-6 grid w-full grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {starterPack.prompts.map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  onClick={() => void sendQuestion(prompt)}
+                  className="rounded-2xl border border-line bg-paper p-3.5 text-left text-sm leading-snug text-ink transition hover:border-gold hover:bg-gold-wash/35"
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
-      ) : null}
+        ) : (
+          <div className="space-y-5 pb-4">
+            {messages.map((m) =>
+              m.role === "user" ? (
+                <div key={m.id} className="flex justify-end">
+                  <div className="max-w-[85%] rounded-2xl rounded-br-md bg-ink px-4 py-2.5 text-sm leading-relaxed text-canvas sm:max-w-[75%]">
+                    {m.text}
+                  </div>
+                </div>
+              ) : (
+                <div key={m.id} className="flex flex-col items-start">
+                  {m.streaming && !m.text && liveStatus ? (
+                    <div className="inline-flex items-center gap-2 rounded-full border border-line bg-paper px-3.5 py-1.5 text-xs font-medium text-muted">
+                      <span className="h-2 w-2 animate-pulse rounded-full bg-gold" aria-hidden="true" />
+                      {liveStatus}
+                    </div>
+                  ) : (
+                    <div className="w-full">
+                      <AskMarkdown text={m.text} streaming={m.streaming} />
+                      {!m.streaming && m.blocks ? (
+                        <AskBlocksView
+                          blocks={m.blocks}
+                          answerText={m.text}
+                          locale={loc}
+                          cityLabel={cityLabel}
+                          onFollowup={(q) => void sendQuestion(q)}
+                        />
+                      ) : null}
+                    </div>
+                  )}
+                </div>
+              ),
+            )}
 
-      {currentChapter?.title ? (
-        <div className="mb-4 rounded-2xl border border-line bg-gold-wash/40 px-4 py-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-gold-text">
-            {selected ? (locale === "te" ? "మీ జాతకం నుంచి" : "From your reading") : t("ask.fromLife")}
-          </p>
-          <p className="mt-1 text-sm font-medium text-ink">{currentChapter.title}</p>
-          {selected ? (
-            <label className="mt-2 block text-sm text-ink-secondary">
-              {locale === "te" ? "ఏ భాగం గురించి అడగాలనుకుంటున్నారు?" : "Which passage would you like to explore?"}
-              <select className="mt-1 block w-full min-w-0 rounded-xl border border-line bg-paper px-2 py-3 text-base"
-                value={selected.paragraphs[paragraph] ? paragraph : 0} onChange={e => setParagraph(Number(e.target.value))}>
-                {selected.paragraphs.map((p,i) => <option key={i} value={i}>{i+1}. {clipWords(p,64)}</option>)}
-              </select>
-            </label>
-          ) : null}
-          <button
-            type="button"
-            className="mt-2 min-h-10 text-sm font-medium text-gold-text"
-            disabled={busy}
-            onClick={() => {
-              if (!selected) return void send(fill(t("ask.chapterQ"), { title: currentChapter.title }));
-              const quote = clipWords(selected.paragraphs[paragraph] ?? selected.paragraphs[0], 180);
-              setInput(locale === "te"
-                ? `“${selected.title}” అధ్యాయంలో “${quote}” అని ఉంది. నా జాతకంలో ఏ అంశాల వల్ల ఇలా చెప్పారో ఒక ఉదాహరణతో వివరించగలరా?`
-                : `In “${selected.title}” I read “${quote}”. Which chart factors explain this, and how might it show up in daily life?`);
-              document.getElementById("ask-input")?.focus();
-            }}
-          >
-            {t("ask.askChapter")}
-          </button>
-        </div>
-      ) : null}
+            {errState ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-cal-caution-border bg-cal-caution-bg px-4 py-3 text-xs text-cal-caution-ink">
+                <span>{errState.text}</span>
+                {errState.retryQ ? (
+                  <button
+                    type="button"
+                    onClick={() => void sendQuestion(errState.retryQ!)}
+                    className="inline-flex items-center gap-1 rounded-full border border-cal-caution-border bg-paper px-3 py-1 text-xs font-semibold text-ink"
+                  >
+                    <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                    {loc === "te" ? "మళ్ళీ ప్రయత్నించండి" : loc === "hi" ? "फिर कोशिश करें" : "Retry"}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
 
-      {messages.length === 0 && suggestions.length > 0 ? (
-        <div className="mb-4">
-          <p className="mb-2 text-xs font-semibold uppercase text-ink-tertiary">
-            {t("ask.suggested")}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {suggestions.map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => void send(s)}
-                className="min-h-10 rounded-full bg-paper px-3.5 py-2 text-left text-sm text-ink-secondary shadow-card ring-1 ring-line transition active:scale-[0.98]"
-              >
-                {s}
-              </button>
-            ))}
+            <div ref={bottomRef} />
           </div>
-        </div>
-      ) : null}
-
-      <div className="flex-1 space-y-4 overflow-y-auto pb-4">
-        {messages.map((m, i) =>
-          m.role === "user" ? (
-            <div
-              key={m.id}
-              className="ml-10 self-end rounded-[1.25rem] rounded-br-md bg-gold-wash px-4 py-3 text-sm leading-relaxed text-ink ring-1 ring-gold-accent/15"
-            >
-              {m.text}
-            </div>
-          ) : m.streaming ? (
-            <div
-              key={m.id}
-              data-testid="ask-streaming"
-              aria-live="polite"
-              className="mr-6 rounded-[1.25rem] rounded-bl-md bg-paper px-4 py-3 text-lead font-semibold leading-snug text-ink shadow-card ring-1 ring-line"
-            >
-              {m.text ? <span className="whitespace-pre-wrap">{m.text}</span> : <TypingDots label={t("live.typing")} />}
-            </div>
-          ) : m.meta ? (
-            <AskAnswerCard
-              key={m.id}
-              result={m.meta}
-              question={messages.slice(0, i).reverse().find((x) => x.role === "user")?.text}
-              onAsk={(q) => void send(q)}
-            />
-          ) : (
-            <div
-              key={m.id}
-              className="mr-4 rounded-[1.25rem] border border-line bg-paper shadow-card px-4 py-3 text-body leading-relaxed text-ink-secondary"
-            >
-              {m.text}
-            </div>
-          ),
         )}
-        {retryQ && !busy ? (
-          <div className="rounded-2xl border border-gold-accent/40 bg-gold-wash/40 px-4 py-3 text-sm text-ink-secondary" data-testid="ask-busy">
-            <p>{fill(t("ask.busy"), { s: retryQ.s })}</p>
-            <button type="button" className="mt-2 min-h-10 font-medium text-gold-text" onClick={() => void send(retryQ.q)}>
-              {t("ask.retry")}
-            </button>
-          </div>
-        ) : null}
-        <div ref={bottomRef} />
       </div>
 
-      <p className="px-1 pb-2 text-xs leading-relaxed text-ink-tertiary">{t("ask.disclaimer")}</p>
+      {/* Text-Only ChatGPT-Style Floating Composer */}
       <AskComposer
         value={input}
         onChange={setInput}
-        onSubmit={() => void send(input)}
-        busy={busy}
-        placeholder={t("ask.placeholder")}
-        sendLabel={t("ask.send")}
-        intents={<IntentChips locale={locale} disabled={busy} onPick={(q) => void send(q)} />}
+        onSubmit={() => void sendQuestion(input)}
+        onStop={handleStop}
+        streaming={streaming}
+        locale={loc}
+        todayIso={todayIso}
+        targetDate={targetDate}
+        onTargetDateChange={setTargetDate}
+        chartProfiles={chartProfiles}
+        activeChartProfileId={activeChartProfileId}
+        onChartProfileChange={(id) => {
+          void setActiveChartProfile(id);
+        }}
+        activeChartLabel={activeChartLabel}
+      />
+
+      {/* Fresh-Slate Thread Drawer */}
+      <AskThreadDrawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        sessions={sessions}
+        activeSessionId={sessionId}
+        locale={loc}
+        onSelect={(id) => void handleSelectSession(id)}
+        onNewChat={handleNewChat}
+        onDelete={(id) => void handleDeleteSession(id)}
+        onClearAll={() => void handleClearAll()}
       />
     </div>
   );
@@ -427,7 +479,7 @@ function AskInner() {
 
 export default function AskPage() {
   return (
-    <Suspense fallback={<LoadingState message="Loading…" />}>
+    <Suspense fallback={<LoadingState />}>
       <AskInner />
     </Suspense>
   );

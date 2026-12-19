@@ -3,6 +3,7 @@ import { nakshatraMetaFromSiderealLon as nakMetaBR } from "./ephemeris.ts";
 import { sweepDecode6 } from "./decode_v6.ts";
 import { ASK_PRO_RULES, askProAllowed, askProSheet, chartForBio } from "./ask_pro.ts";
 import { type AiAnswer, ASK_AI_VERSION, askAiCacheKey, askAiEnabled, normalizeAskQuestion, readAskAiCache, runAskAi, writeAskAiCache } from "./ask_ai.ts";
+import { ASK_PRO_STREAM_VERSION, checkAskInputGuard, runAskProStream, type AskBlocks, type AskProLocale, type ChartRole } from "./ask_pro_stream.ts";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { birthCertainty } from "./birth_certainty.ts";
 import { estimateTimeline, type TimelineEstimate } from "./timeline_estimate.ts";
@@ -4608,12 +4609,15 @@ async function prepareAsk(
   if (question.length < 3) {
     throw new ActionError("missing_question", "question required", 400);
   }
-  if (question.length > 900) {
-    throw new ActionError("question_too_long", "question is too long", 400);
+  if (question.length > 1500) {
+    throw new ActionError("question_too_long", "question is too long (max 1,500 characters)", 400);
   }
 
   const tz = profile.current_timezone ?? "Asia/Kolkata";
-  const targetDate = todayInTimezone(tz);
+  const reqDate = typeof body.target_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.target_date.trim())
+    ? body.target_date.trim()
+    : null;
+  const targetDate = reqDate ?? todayInTimezone(tz);
   const access = await getSubscriptionAccess(supabase, profile.id);
   const askQuotaResult = await consumeQuota(adminSupabase, profile.id, "ask", access.isPro);
   if (!askQuotaResult.allowed) {
@@ -4667,15 +4671,35 @@ async function prepareAsk(
       sessionId = "";
     }
   }
+  const chartRole: ChartRole = bi && calculateAge(bi.date_of_birth) < 13
+    ? "child"
+    : scope.isFriend
+      ? "partner"
+      : "self";
+  const subjectNameForSession = scope.isFriend && bi
+    ? await chartSubjectName(adminSupabase, profile, bi)
+    : null;
+  const chartLabel = subjectNameForSession
+    ? subjectNameForSession
+    : chartRole === "self"
+      ? (profile.display_name ? String(profile.display_name).trim().split(/\s+/)[0] : "You")
+      : "Chart";
+
   if (!sessionId) {
+    const cleanTitle = question.replace(/\s+/g, " ").trim().slice(0, 80);
     const insertRow = {
       profile_id: profile.id,
-      title: question.slice(0, 80),
+      title: cleanTitle,
       language_code: locale,
     };
     let { data: session, error: sessionError } = await supabase
       .from("chat_sessions")
-      .insert({ ...insertRow, birth_input_id: scope.birthInputId })
+      .insert({
+        ...insertRow,
+        birth_input_id: scope.birthInputId,
+        chart_scope: chartRole,
+        chart_label: chartLabel,
+      })
       .select("id")
       .single();
     if (isMissingChatScopeColumn(sessionError)) {
@@ -4731,6 +4755,7 @@ async function prepareAsk(
   if (userMessageError) throw userMessageError;
   return {
     locale, question, tz, targetDate, access, askQuotaResult, askQuota, bi, scope, sessionId, requestedSessionId,
+    chartRole, chartLabel,
     good, caution, goodWindows, cautionWindows, currentLord, currentSubLord, pack, history,
   };
 }
@@ -6142,86 +6167,100 @@ async function _handleInternal(
   }
 
   if (action === "chat_session_list") {
-    const scope = await resolveChatScope(supabase, profile.id, body);
-    let query = supabase
+    const { data, error } = await supabase
       .from("chat_sessions")
-      .select("id, title, updated_at, language_code, birth_input_id")
-      .eq("profile_id", profile.id);
-    if (scope.isFriend) {
-      query = query.eq("birth_input_id", scope.birthInputId ?? "00000000-0000-0000-0000-000000000000");
-    } else if (scope.friendBirthInputIds.length > 0) {
-      query = query.or(
-        `birth_input_id.is.null,birth_input_id.not.in.(${scope.friendBirthInputIds.join(",")})`,
-      );
-    }
-    let { data, error } = await query.order("updated_at", { ascending: false }).limit(24);
-    if (isMissingChatScopeColumn(error)) {
-      // Pre-migration window: friend charts have no history yet; "me" sees everything.
-      if (scope.isFriend) return { sessions: [], birthInputId: scope.birthInputId };
-      ({ data, error } = await supabase
-        .from("chat_sessions")
-        .select("id, title, updated_at, language_code")
-        .eq("profile_id", profile.id)
-        .order("updated_at", { ascending: false })
-        .limit(24) as unknown as { data: typeof data; error: typeof error });
-    }
+      .select("id, title, updated_at, language_code, birth_input_id, chart_scope, chart_label")
+      .eq("profile_id", profile.id)
+      .order("updated_at", { ascending: false })
+      .limit(40);
     if (error) throw error;
     return {
-      birthInputId: scope.birthInputId,
       sessions: (data ?? []).map((row) => ({
         id: row.id,
-        title: row.title,
+        title: row.title ?? "Chat",
         updatedAt: row.updated_at,
         languageCode: row.language_code,
+        birthInputId: row.birth_input_id ?? null,
+        chartScope: (row as { chart_scope?: string | null }).chart_scope ?? "self",
+        chartLabel: (row as { chart_label?: string | null }).chart_label ?? null,
       })),
     };
   }
 
-  if (action === "chat_session_load") {
+  if (action === "chat_session_load" || action === "chat_session_get") {
     const sessionId = String(body.session_id ?? "").trim();
     if (!sessionId) {
       throw new ActionError("missing_session_id", "session_id required", 400);
     }
-    const scope = await resolveChatScope(supabase, profile.id, body);
-    let { data: session, error: sessionError } = await supabase
+    const { data: session, error: sessionError } = await supabase
       .from("chat_sessions")
-      .select("id, title, birth_input_id")
+      .select("id, title, birth_input_id, chart_scope, chart_label, language_code")
       .eq("id", sessionId)
       .eq("profile_id", profile.id)
       .maybeSingle();
-    if (isMissingChatScopeColumn(sessionError)) {
-      ({ data: session, error: sessionError } = await supabase
-        .from("chat_sessions")
-        .select("id, title")
-        .eq("id", sessionId)
-        .eq("profile_id", profile.id)
-        .maybeSingle() as unknown as { data: typeof session; error: typeof sessionError });
-    }
     if (sessionError) throw sessionError;
-    if (
-      !session ||
-      !chatSessionInScope((session as { birth_input_id?: string | null }).birth_input_id, scope)
-    ) {
+    if (!session) {
       throw new ActionError("chat_session_not_found", "Chat session not found", 404);
     }
     const { data: messages, error: msgError } = await supabase
       .from("chat_messages")
-      .select("id, role, content, created_at")
+      .select("id, role, content, payload, created_at")
       .eq("session_id", sessionId)
       .eq("profile_id", profile.id)
       .order("created_at", { ascending: true })
-      .limit(80);
+      .limit(100);
     if (msgError) throw msgError;
     return {
       sessionId: session.id,
       title: session.title,
-      messages: (messages ?? []).map((m) => ({
-        id: m.id,
-        role: m.role,
-        text: m.content,
-        createdAt: m.created_at,
-      })),
+      birthInputId: session.birth_input_id ?? null,
+      chartScope: (session as { chart_scope?: string | null }).chart_scope ?? "self",
+      chartLabel: (session as { chart_label?: string | null }).chart_label ?? null,
+      messages: (messages ?? []).map((m) => {
+        const p = (m.payload && typeof m.payload === "object" ? m.payload : {}) as Record<string, unknown>;
+        return {
+          id: m.id,
+          role: m.role,
+          text: m.content,
+          createdAt: m.created_at,
+          blocks: (p.blocks as AskBlocks | undefined) ?? null,
+        };
+      }),
     };
+  }
+
+  if (action === "chat_session_delete") {
+    const sessionId = String(body.session_id ?? "").trim();
+    if (!sessionId) {
+      throw new ActionError("missing_session_id", "session_id required", 400);
+    }
+    const { error: msgDelErr } = await supabase
+      .from("chat_messages")
+      .delete()
+      .eq("session_id", sessionId)
+      .eq("profile_id", profile.id);
+    if (msgDelErr) throw msgDelErr;
+    const { error: sessDelErr } = await supabase
+      .from("chat_sessions")
+      .delete()
+      .eq("id", sessionId)
+      .eq("profile_id", profile.id);
+    if (sessDelErr) throw sessDelErr;
+    return { deleted: true, sessionId };
+  }
+
+  if (action === "chat_session_clear") {
+    const { error: msgDelErr } = await supabase
+      .from("chat_messages")
+      .delete()
+      .eq("profile_id", profile.id);
+    if (msgDelErr) throw msgDelErr;
+    const { error: sessDelErr } = await supabase
+      .from("chat_sessions")
+      .delete()
+      .eq("profile_id", profile.id);
+    if (sessDelErr) throw sessDelErr;
+    return { cleared: true };
   }
 
   if (action === "ask") {
@@ -7789,12 +7828,42 @@ export async function askStreamResponse(
     }
   }
   const p = await prepareAsk(supabase, admin, profile, body);
-  const { locale, question, targetDate, access, askQuotaResult, askQuota, bi, scope, sessionId, good, caution, goodWindows, cautionWindows, currentLord, currentSubLord, pack, history } = p;
-  const screen = normalizeScreen(body.screen);
-  const cls = classifyQuestion(question);
+  const { locale, question, targetDate, access, askQuotaResult, askQuota, bi, scope, sessionId, chartRole, chartLabel, history } = p;
+  const loc: AskProLocale = locale === "te" || locale === "hi" ? locale : "en";
   const tz = profile.current_timezone ?? "Asia/Kolkata";
-  const subject = scope.isFriend && bi ? await chartSubjectName(admin, profile, bi) : null;
+  const lat = profile.current_lat != null ? Number(profile.current_lat) : DEFAULT_LAT;
+  const lng = profile.current_lng != null ? Number(profile.current_lng) : DEFAULT_LNG;
   const enc = new TextEncoder();
+
+  // Resolve optional partner chart for bond_synastry tool grounding.
+  let partnerBi: BioRow | null = null;
+  let partnerName: string | null = null;
+  try {
+    if (scope.isFriend) {
+      // Reading a friend/partner chart: pass the user's own chart as the comparison pair.
+      partnerBi = await getLatestBirthInput(supabase, profile.id);
+      partnerName = profile.display_name ? String(profile.display_name).trim().split(/\s+/)[0] : "You";
+    } else {
+      const { data: link } = await admin
+        .from("partner_links")
+        .select("owner_profile_id, partner_profile_id, partner_name, partner_birth_input_id")
+        .or(`owner_profile_id.eq.${profile.id},partner_profile_id.eq.${profile.id}`)
+        .eq("status", "linked")
+        .limit(1)
+        .maybeSingle();
+      if (link) {
+        const l = link as { owner_profile_id: string; partner_profile_id?: string | null; partner_name?: string | null; partner_birth_input_id?: string | null };
+        if (l.partner_birth_input_id) {
+          const { data: pbi } = await admin.from("birth_inputs").select("*").eq("id", l.partner_birth_input_id).maybeSingle();
+          if (pbi) partnerBi = pbi as BioRow;
+        } else {
+          const otherId = l.owner_profile_id === profile.id ? l.partner_profile_id : l.owner_profile_id;
+          if (otherId) partnerBi = await getLatestBirthInput(admin, otherId).catch(() => null);
+        }
+        partnerName = l.partner_name ? String(l.partner_name).trim() : "Partner";
+      }
+    }
+  } catch { /* partner synastry is optional */ }
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -7807,7 +7876,16 @@ export async function askStreamResponse(
           closed = true;
         }
       };
-      send("meta", { sessionId, intent: cls.intent, screen, locale, goodWindows, cautionWindows, prepMs: Date.now() - t0 });
+
+      send("meta", {
+        sessionId,
+        locale: loc,
+        targetDate,
+        chartRole,
+        chartLabel,
+        prepMs: Date.now() - t0,
+      });
+
       let shown = "";
       let firstShownMs: number | null = null;
       const emit = (t: string) => {
@@ -7816,221 +7894,169 @@ export async function askStreamResponse(
         shown += t;
         send("delta", { t });
       };
-      const facts = liveFacts(profile, bi, locale, targetDate, subject);
-      const readingCopy = liveReadingCopy(pack, targetDate);
-      const packTemplate = resolveAskFromPack(pack?.content, question, locale, goodWindows, cautionWindows);
-      // Fallback answers the question asked, from the engine's verdict, dates and chapter.
-      const grounded = groundedFallback(question, locale as AskLocale, facts, targetDate, readingCopy);
-      const template: AskAnswerCopy = grounded ? { ...packTemplate, direct_answer: grounded } : packTemplate;
-      const sources = askSources(askTopic(question), cls.intent);
-      let copy: AskAnswerCopy = template;
-      let llm: Record<string, unknown> | null = null;
-      let busy = false;
-      let partial = false;
-      let remember: string[] = [];
-      let suggestedDate: string | null = null;
-      let guardHits: GuardHit[] = [];
-      let cacheKey: string | null = null;
-      let aiAnswer: AiAnswer | null = null;
-      let aiMeta: Record<string, unknown> | null = null;
-      try {
-        // MUH-18 AI Ask (allowlist only: owner + Niharika, ASK_AI switch; never a child chart). Any failure falls back to the classic live Ask (askpro1) below.
-        if (bi && !scope.isFriend && calculateAge(bi.date_of_birth) >= 13 && askAiEnabled(profile.id)) {
-          const lastTurn = history.length ? String(history[history.length - 1]?.content ?? "").slice(0, 300) : "";
-          const aiKey = await askAiCacheKey([ASK_AI_VERSION, bi.id, locale, targetDate, normalizeAskQuestion(question), lastTurn]);
-          try {
-            const hit = await readAskAiCache(admin, profile.id, aiKey);
-            if (hit) {
-              emit(hit.answer.headline);
-              aiAnswer = hit.answer;
-              aiMeta = { ...hit.meta, cached: true, cache_hit: true, latency_ms: Date.now() - t0, first_shown_ms: firstShownMs };
-              await releaseQuota(admin, profile.id, "ask", askQuotaResult.key);
-            } else {
-              const r = await runAskAi({
-                bi, question, locale, now: Date.now(), lat: profile.current_lat ?? null, lng: profile.current_lng ?? null, zone: tz,
-                history, promptKey: `askai:${bi.id}:${targetDate}`, onHeadline: (h) => emit(h),
-                enCache: { day: targetDate, read: async (k) => (await readAskAiCache(admin, profile.id, k))?.answer ?? null, write: (k, ans) => writeAskAiCache(admin, { profile_id: profile.id, cache_key: k, day: targetDate, locale: "en", answer: ans, meta: { from: "te_hi_first_pass" } }) },
-              });
-              aiAnswer = r.answer;
-              const usage = { input_tokens: r.usage.input_tokens, cached_tokens: r.usage.cached_tokens, cache_write_tokens: 0, output_tokens: r.usage.output_tokens, reasoning_tokens: r.usage.reasoning_tokens, total_tokens: r.usage.input_tokens + r.usage.output_tokens };
-              aiMeta = {
-                model: "gpt-6-luna", prompt_version: ASK_AI_VERSION, cost_usd: Math.round(r.usage.cost * 1e5) / 1e5, latency_ms: Date.now() - t0,
-                headline_ms: r.headline_ms, first_shown_ms: firstShownMs, think_ms: r.ms_think, rounds: r.rounds, tools: r.calls, voice_retries: r.voice_retries,
-                safety: r.safety, dropped_when: r.dropped_when, cached: false, cache_hit: false, intent: cls.intent,
-              };
-              await logLlmCall(admin, {
-                job_id: null, profile_id: profile.id, purpose: "ask", model: "gpt-6-luna", locale, status: "completed",
-                usage: usage as never, latency_ms: Date.now() - t0, meta: { ...aiMeta, ai: true },
-              }).catch(() => 0);
-              await writeAskAiCache(admin, { profile_id: profile.id, cache_key: aiKey, day: targetDate, locale, answer: r.answer, meta: { ...aiMeta, answer_en: r.answer_en } }).catch(() => {});
-            }
-          } catch (e) {
-            const em = errorMessage(e).slice(0, 160);
-            console.log("[askai] fallback", em);
-            aiAnswer = null;
-            aiMeta = null;
-            await logLlmCall(admin, { job_id: null, profile_id: profile.id, purpose: "ask", model: "gpt-6-luna", locale, status: "error", error: em, latency_ms: Date.now() - t0, meta: { ai: true, fallback: "askpro1" } }).catch(() => 0);
-            if (shown) {
-              shown = "";
-              firstShownMs = null;
-              send("reset", {});
-            }
-          }
-        }
-        if (aiAnswer && aiMeta) {
-          copy = {
-            direct_answer: [aiAnswer.headline, ...aiAnswer.why.map((w) => w.text)].join(" ").trim(),
-            best_time: "", caution_time: "", better_option: "", simple_why: aiAnswer.why.map((w) => w.text).join(" "),
-            action_line: aiAnswer.tip, share_hook: aiAnswer.headline,
-          };
-          llm = { ...aiMeta, ai: true };
-          cacheKey = null;
-        } else if (askLlmEnabled()) {
-          cacheKey = await sha256Hex([bi?.id ?? "none", locale, targetDate, normalizeQuestion(question)].join("|"));
-          const cached = await findCachedAsk(admin, profile.id, cacheKey);
-          if (cached) {
-            emit(cached.answer.direct_answer);
-            copy = cached.answer;
-            llm = { ...cached.meta, cached: true };
-            suggestedDate = (cached.meta.suggested_date as string | null) ?? null;
-            await releaseQuota(admin, profile.id, "ask", askQuotaResult.key);
-          } else {
-            const windows = liveWindowsFrom(good, caution, facts?.days.find((d) => d.date === targetDate)?.verdict?.best?.start ?? null);
-            const upcoming = upcomingFrom(facts, targetDate);
-            const [daily, memory] = await Promise.all([
-              getDailyContext(admin, profile, bi, locale, targetDate, { generate: false, pack, subject }).catch(() => null),
-              scope.isFriend ? Promise.resolve([] as string[]) : memoryFacts(admin, profile.id),
-            ]);
-            const ctx: LiveContextInput = {
-              locale, facts, reading: readingCopy, grounding: verdictCard(facts, targetDate, readingCopy),
-              subject: { name: subject ?? profile.display_name ?? null, isOwner: !subject, isChild: bi ? calculateAge(bi.date_of_birth) < 13 : false },
-              date: targetDate, nowIst: nowIstLabel(tz), windows, screen,
-              dailySummary: daily ? { headline: daily.summary.headline, line: daily.summary.line } : null,
-              memory, history, upcomingDates: upcoming,
 
-              certainty: bi ? birthCertainty(bi, profile.current_timezone ?? "Asia/Kolkata") : undefined,
-            };
-            // MUH-16 askpro1: owner-only chart facts routed to the question's life areas (no change for anyone else).
-            if (bi && !scope.isFriend && calculateAge(bi.date_of_birth) >= 13 && askProAllowed(profile.id)) {
-              try { const sh = askProSheet(chartForBio(bi), question, Date.now()); ctx.proSheet = sh.text; ctx.proRules = ASK_PRO_RULES; } catch (e) { console.log("[askpro] sheet_failed", errorMessage(e)); }
-            }
-            const allowed = allowedDates(facts, targetDate, upcoming);
-            let resp: ResponseObject | null = null;
-            let lastErr: unknown = null;
-            let modelFirstMs: number | null = null;
-            let guard: StreamGuard | null = null;
-            for (let attempt = 0; attempt < 2 && !resp; attempt++) {
-              guard = new StreamGuard(locale, allowed, Boolean(cls.sensitive), emit);
-              const g = guard;
-              const fs = new JsonFieldStream("answer", (t) => g.push(t));
-              try {
-                resp = await streamResponse({
-                  system: liveSystem(locale),
-                  prefix: chartCard(ctx),
-                  user: liveUserMessage(ctx, question, cls),
-                  schemaName: "live_ask", schema: liveAskSchema(ctx),
-                  reasoningEffort: "none", maxOutputTokens: 900, timeoutMs: 30_000,
-                  promptCacheKey: `ask:${bi?.id ?? profile.id}:${targetDate}:${locale}`,
-                }, { onDelta: (d) => fs.push(d), onFirstToken: (ms) => (modelFirstMs = ms) });
-              } catch (e) {
-                lastErr = e;
-                // One bounded retry, only if nothing reached the screen yet.
-                if (shown || attempt > 0 || !isTransientLlmError(errorMessage(e))) break;
-                await new Promise((r) => setTimeout(r, 800));
-              }
-            }
-            const shownByModel = guard ? guard.end() : "";
-            guardHits = guard?.hits ?? [];
-            if (resp) {
-              let parsed: Record<string, unknown> = {};
-              try {
-                parsed = JSON.parse(resp.output_text ?? "{}");
-              } catch { /* keep what was shown */ }
-              // Nothing (or only "…") shown, e.g. a wrong-script answer the guard dropped: show the grounded answer.
-              const shownLetters = (shownByModel.match(/[\p{L}]/gu) ?? []).length;
-              if (!shownByModel || (guardHits.some((h) => h.kind === "script") && shownLetters < 20)) emit((shownByModel ? " " : "") + template.direct_answer);
-              const pick = parsed.best_window === "g3" ? good[2] ?? null : parsed.best_window === "g2" ? good[1] ?? good[0] : parsed.best_window === "g1" ? good[0] : null;
-              const cw = parsed.caution_window === "c1" ? caution[0] : null;
-              const al = guardText(safeString(parsed.action_line).slice(0, 200), locale, allowed, Boolean(cls.sensitive));
-              const sd = safeString(parsed.suggested_date);
-              suggestedDate = upcoming.includes(sd) ? sd : null;
-              remember = scope.isFriend ? [] : asArray<string>(parsed.remember).map((x) => safeString(x).trim())
-                .filter((x) => x.length >= 3 && x.length <= 120 && guardText(x, locale, allowed).hits.length === 0).slice(0, 2);
-              const lp = locale === "te" ? { good: "మంచి టైమ్", caution: "జాగ్రత్త టైమ్" } : locale === "hi" ? { good: "अच्छा समय", caution: "सावधानी समय" } : { good: "Good time", caution: "Caution time" };
-              copy = {
-                direct_answer: shown.trim(),
-                best_time: pick ? `${lp.good}: ${formatAskWindow(pick)}` : "",
-                caution_time: cw ? `${lp.caution}: ${formatAskWindow({ ...cw, label: RAHU_LABEL[locale] ?? cw.label }, true)}` : "",
-                better_option: "",
-                simple_why: "",
-                action_line: al.hits.length ? "" : al.text,
-                share_hook: "",
-              };
-              const cost = await logLlmCall(admin, {
-                job_id: null, profile_id: profile.id, purpose: "ask", model: resp.model ?? readingModel(), response_id: resp.id, locale,
-                status: "completed", usage: resp.usage, latency_ms: Date.now() - t0,
-                meta: { stream: true, intent: cls.intent, sensitive: cls.sensitive, screen, first_token_ms: modelFirstMs, first_shown_ms: firstShownMs, guard_hits: guardHits.length },
-              }).catch(() => 0);
-              llm = {
-                model: resp.model ?? readingModel(), response_id: resp.id, topic: safeString(parsed.topic) || "other", suggested_date: suggestedDate,
-                cost_usd: cost, latency_ms: Date.now() - t0, first_token_ms: modelFirstMs, first_shown_ms: firstShownMs,
-                stream: true, intent: cls.intent, guard_hits: guardHits.length, prompt_version: LIVE_PROMPT_VERSION,
-              };
-            } else {
-              const em = errorMessage(lastErr);
-              busy = isQuotaCap(em) || isTransientLlmError(em);
-              partial = Boolean(shown);
-              if (!shown) emit(template.direct_answer);
-              copy = partial ? { ...template, direct_answer: shown.trim() } : template;
-              await logLlmCall(admin, {
-                job_id: null, profile_id: profile.id, purpose: "ask", model: readingModel(), locale,
-                status: "error", error: em.slice(0, 300), latency_ms: Date.now() - t0, meta: { stream: true, partial },
-              }).catch(() => 0);
-              await releaseQuota(admin, profile.id, "ask", askQuotaResult.key);
-              askQuota.remaining = askQuota.remaining == null ? null : askQuota.remaining + 1;
-            }
-          }
-        } else {
-          emit(template.direct_answer);
+      try {
+        // 1. Input-only guardrail (prompt injection & acute self-harm crisis ONLY).
+        const guard = checkAskInputGuard(question, loc);
+        if (guard.kind !== "allow") {
+          await releaseQuota(admin, profile.id, "ask", askQuotaResult.key);
+          askQuota.remaining = askQuota.remaining == null ? null : askQuota.remaining + 1;
+          emit(guard.text);
+          const { data: saved } = await supabase.from("chat_messages").insert({
+            session_id: sessionId,
+            profile_id: profile.id,
+            role: "assistant",
+            content: guard.text,
+            payload: { v: ASK_PRO_STREAM_VERSION, guard: guard.kind, locale: loc },
+          }).select("id").single();
+          await supabase.from("chat_sessions").update({ updated_at: new Date().toISOString(), language_code: loc })
+            .eq("id", sessionId).eq("profile_id", profile.id);
+          send("done", {
+            sessionId,
+            answerId: (saved as { id: string } | null)?.id ?? null,
+            text: guard.text,
+            directAnswer: guard.text,
+            blocks: null,
+            locale: loc,
+            timing: { first_shown_ms: firstShownMs, total_ms: Date.now() - t0 },
+            askAccess: { planCode: askQuota.planCode, freeRemainingToday: askQuota.remaining, isPlus: access.isPlus, isPro: access.isPro },
+            access: buildAccessPayload(access),
+          });
+          return;
         }
-        if (cls.sensitive && llm && !llm.cached && !aiAnswer) {
-          const note = ASK_STREAM_NOTE[locale] ?? ASK_STREAM_NOTE.en;
-          if (!shown.includes(note)) {
-            emit(" " + note);
-            copy = { ...copy, direct_answer: shown.trim() };
-          }
+
+        if (!bi) {
+          await releaseQuota(admin, profile.id, "ask", askQuotaResult.key);
+          send("error", {
+            error: loc === "te"
+              ? "దయచేసి ముందుగా మీ పుట్టిన వివరాలను సేవ్ చేయండి."
+              : loc === "hi"
+                ? "कृपया पहले अपना जन्म विवरण सहेजें।"
+                : "Please add your birth details first to ask about your chart.",
+            error_code: "no_birth_input",
+            retryable: false,
+            shown: false,
+          });
+          return;
         }
-        const provenance = llm
-          ? buildProvenance({ promptVersion: aiAnswer ? ASK_AI_VERSION : LIVE_PROMPT_VERSION, provider: providerOf(String(llm.model ?? readingModel())), model: String(llm.model ?? readingModel()), source: "llm", factSignature: cacheKey ?? "" })
-          : buildProvenance({ promptVersion: ASK_PROMPT_VERSION, provider: "cached_pack", model: "none", source: "deterministic", factSignature: buildFactSignature([profile.id, bi?.id, sessionId, locale, question, currentLord, currentSubLord]) });
-        const chips = followupChips(cls.intent, screen, locale, { suggestedDate });
+
+        // 2. Single-pass unfiltered token-by-token Pro streaming with Vedic + Calendar + Bond tools.
+        const result = await runAskProStream({
+          bi,
+          partnerBi,
+          partnerName,
+          question,
+          locale: loc,
+          chartRole,
+          chartLabel,
+          targetDate,
+          now: Date.now(),
+          lat,
+          lng,
+          zone: tz,
+          history,
+          promptKey: `askpro2:${bi.id}:${targetDate}:${loc}`,
+          onStatus: (phase, tools) => send("status", { phase, tools }),
+          onDelta: (delta) => emit(delta),
+        });
+
+        send("blocks", result.blocks);
+
+        const usage = {
+          input_tokens: result.usage.input_tokens,
+          cached_tokens: result.usage.cached_tokens,
+          cache_write_tokens: 0,
+          output_tokens: result.usage.output_tokens,
+          reasoning_tokens: result.usage.reasoning_tokens,
+          total_tokens: result.usage.input_tokens + result.usage.output_tokens,
+        };
+        const timing = {
+          first_shown_ms: firstShownMs,
+          first_token_ms: result.firstTokenMs,
+          total_ms: Date.now() - t0,
+        };
+        await logLlmCall(admin, {
+          job_id: null,
+          profile_id: profile.id,
+          purpose: "ask",
+          model: "gpt-6-luna",
+          locale: loc,
+          status: "completed",
+          usage: usage as never,
+          latency_ms: timing.total_ms,
+          meta: {
+            v: ASK_PRO_STREAM_VERSION,
+            rounds: result.rounds,
+            tools: result.tools,
+            chartRole,
+            cost_usd: Math.round(result.usage.cost * 1e5) / 1e5,
+          },
+        }).catch(() => 0);
+
         const { data: saved, error: saveErr } = await supabase.from("chat_messages").insert({
-          session_id: sessionId, profile_id: profile.id, role: "assistant", content: copy.direct_answer,
+          session_id: sessionId,
+          profile_id: profile.id,
+          role: "assistant",
+          content: result.text,
           payload: {
-            answer: copy, provenance, ...(cacheKey && llm && !partial ? { cache_key: cacheKey } : {}), ...(llm ? { llm } : {}),
-            ...(aiAnswer ? { ai: aiAnswer } : {}),
-            chips, remember, sources, stream: true,
-            context: { goodWindows, cautionWindows, currentLord, currentSubLord, screen, engineMode: bi ? resolveEngineMode(bi) : "general_panchanga" },
+            v: ASK_PRO_STREAM_VERSION,
+            blocks: result.blocks,
+            timing,
+            tools: result.tools,
+            locale: loc,
+            targetDate,
+            chartRole,
+            chartLabel,
           },
         }).select("id").single();
         if (saveErr) throw saveErr;
-        await supabase.from("chat_sessions").update({ updated_at: new Date().toISOString(), language_code: locale })
-          .eq("id", sessionId).eq("profile_id", profile.id);
+
+        await supabase.from("chat_sessions").update({
+          updated_at: new Date().toISOString(),
+          language_code: loc,
+          chart_scope: chartRole,
+          chart_label: chartLabel,
+        }).eq("id", sessionId).eq("profile_id", profile.id);
+
         send("done", {
-          sessionId, birthInputId: scope.birthInputId, answerId: (saved as { id: string }).id,
-          directAnswer: copy.direct_answer, bestTime: copy.best_time, cautionTime: copy.caution_time,
-          betterOption: copy.better_option, simpleWhy: copy.simple_why, actionLine: copy.action_line, shareHook: copy.share_hook,
-          goodWindows, cautionWindows, provenance, suggestedDate, aiAnswer: Boolean(llm), chips, remember, sources,
-          intent: cls.intent, partial, ...(busy ? { llmBusy: true, retryAfterS: 30 } : {}),
-          ai: aiAnswer ? { kind: aiAnswer.kind, headline: aiAnswer.headline, why: aiAnswer.why, when: aiAnswer.when, tip: aiAnswer.tip } : null,
-          timing: { first_shown_ms: firstShownMs, total_ms: Date.now() - t0, first_token_ms: llm?.first_token_ms ?? null },
-          locale,
+          sessionId,
+          birthInputId: scope.birthInputId,
+          answerId: (saved as { id: string }).id,
+          text: result.text,
+          directAnswer: result.text,
+          blocks: result.blocks,
+          timing,
+          locale: loc,
+          chartRole,
+          chartLabel,
           askAccess: { planCode: askQuota.planCode, freeRemainingToday: askQuota.remaining, isPlus: access.isPlus, isPro: access.isPro },
           access: buildAccessPayload(access),
         });
       } catch (e) {
-        await logAppEvent(admin, profile.id, "api", "error", errorMessage(e), e instanceof Error ? e.stack ?? "" : "", { action: "ask_stream" }).catch(() => {});
-        send("error", { error: "Something went wrong. Please try again.", error_code: "internal_error", shown: Boolean(shown) });
+        const em = errorMessage(e).slice(0, 240);
+        await releaseQuota(admin, profile.id, "ask", askQuotaResult.key).catch(() => {});
+        await logLlmCall(admin, {
+          job_id: null,
+          profile_id: profile.id,
+          purpose: "ask",
+          model: "gpt-6-luna",
+          locale: loc,
+          status: "error",
+          error: em,
+          latency_ms: Date.now() - t0,
+          meta: { v: ASK_PRO_STREAM_VERSION, stream: true, shown: Boolean(shown) },
+        }).catch(() => 0);
+        await logAppEvent(admin, profile.id, "api", "error", em, e instanceof Error ? e.stack ?? "" : "", { action: "ask_stream" }).catch(() => {});
+        send("error", {
+          error: loc === "te"
+            ? "సమాధానం పొందడంలో తాత్కాలిక అంతరాయం కలిగింది. దయచేసి మళ్ళీ ప్రయత్నించండి."
+            : loc === "hi"
+              ? "उत्तर प्राप्त करने में अस्थायी समस्या आई। कृपया फिर से प्रयास करें।"
+              : "Could not complete the response right now. Tap retry to try again.",
+          error_code: "llm_unavailable",
+          retryable: true,
+          shown: Boolean(shown),
+        });
       } finally {
         closed = true;
         try {
