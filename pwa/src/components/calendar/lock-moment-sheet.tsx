@@ -5,7 +5,7 @@ import { Bell, BellRinging, CalendarPlus, CheckCircle, ShareNetwork } from "@pho
 import { Sheet, SheetHeader } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import type { CalEventType, CalSlot } from "@/lib/bond";
-import { CAL_UI, EVENT_TYPES, SLOT_COPY, type CalLang } from "@/lib/calendar-copy";
+import { CAL_UI, EVENT_TYPES, slotCopyFor, type CalLang } from "@/lib/calendar-copy";
 import { buildMuhurtaIcs, downloadIcsFile, fmtRange, type ClockFmt } from "@/lib/calendar-ics";
 import { currentSubscription, enablePush, permissionState, pushSupported } from "@/lib/web-push";
 
@@ -68,7 +68,7 @@ export function LockMomentSheet({
 
   if (!slot) return null;
 
-  const slotCopy = SLOT_COPY[slot.code];
+  const slotCopy = slotCopyFor(slot.code);
   const eventDef = EVENT_TYPES.find((e) => e.id === eventType) ?? EVENT_TYPES[0]!;
   const rangeStr = fmtRange(slot.start, slot.end, clockFmt);
   const resolvedTitle = note.trim() || `${eventDef.label[lang]} · ${slotCopy.name[lang]}`;

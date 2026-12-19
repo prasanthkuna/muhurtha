@@ -275,25 +275,38 @@ function transits(x: ToolCtx, a: { date?: string; to?: string }) {
 }
 
 const SLOT_LABELS: Record<string, string> = {
-  brahma: "Brahma Muhurta",
-  abhijit: "Abhijit Muhurta",
-  amrit: "Amrit Choghadiya",
-  shubh: "Shubh Choghadiya",
-  labh: "Labh Choghadiya",
-  char: "Char Choghadiya",
-  rahu: "Rahu Kalam",
-  yamagandam: "Yamagandam",
-  gulika: "Gulika Kalam",
-  durmuhurta: "Durmuhurta",
+  personal_peak: "Best window for you",
+  strong_momentum: "Strong personal window",
+  money_sign_flow: "Strong for signing & money",
+  morning_clarity: "Clear morning window",
+  after_midday_shift: "Stronger after midday shift",
+  sacred_focus: "Peaceful focus window",
+  calm_focus: "Quiet focus window",
+  brahma: "Pre-dawn focus window",
+  abhijit: "Midday window",
+  amrit: "Peak window",
+  shubh: "Supportive window",
+  labh: "Gains window",
+  char: "Travel & calls window",
+  rahu: "Avoid window (Rahu)",
+  yamagandam: "Avoid window (Yamagandam)",
+  gulika: "Mixed window (Gulika)",
+  durmuhurta: "Avoid window (Durmuhurta)",
+  varjyam: "Avoid window (Varjyam)",
 };
 
 function placeFor(x: ToolCtx): CalPlace {
+  const np = nowPeriods(x);
   return {
     zone: x.zone,
     lat: x.lat,
     lng: x.lng,
     natalNakshatra: NAK_EN[x.c.moonNak],
     natalRashi: SIGN_EN[x.c.moonSign],
+    natalLagnaSign: x.c.exact ? x.c.lagna : null,
+    natalMoonSign: x.c.moonSign,
+    activeMdLord: np.md?.lord ?? null,
+    activeAdLord: np.ad?.lord ?? null,
   };
 }
 

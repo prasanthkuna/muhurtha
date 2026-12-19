@@ -35,8 +35,9 @@ import { cachedMonth, fetchMonth, type MonthResp } from "@/lib/cal-cache";
 import {
   CAL_UI,
   EVENT_TYPES,
-  SLOT_COPY,
+  intradayShiftNote,
   plainVerdict,
+  slotCopyFor,
   tierBadgeLabel,
   toCalLang,
 } from "@/lib/calendar-copy";
@@ -122,8 +123,8 @@ function fallbackSlotsFor(day: CalDay): CalSlot[] {
       id: "best",
       start: day.best.start,
       end: day.best.end,
-      kind: day.tone === "rest" ? "good" : "peak",
-      code: "abhijit",
+      kind: day.tone === "rest" ? "calm" : "peak",
+      code: day.tone === "rest" ? "calm_focus" : "personal_peak",
       best_for: ["all", "sign", "money", "travel", "talk", "puja"],
       score: day.tone === "rest" ? 60 : 88,
       is_best: true,
@@ -640,12 +641,12 @@ function CalendarSchedulerInner() {
               <div className="min-w-0 text-sm font-medium leading-snug">
                 {liveState.kind === "active_good" ? (
                   <span>
-                    <strong>{CAL_UI.liveNow[lang]}</strong> · {SLOT_COPY[liveState.slot.code].name[lang]} ·{" "}
+                    <strong>{CAL_UI.liveNow[lang]}</strong> · {slotCopyFor(liveState.slot.code).name[lang]} ·{" "}
                     <span className="tabular-nums">{CAL_UI.minLeft(liveState.minsLeft)[lang]}</span>
                   </span>
                 ) : liveState.kind === "active_blocked" ? (
                   <span>
-                    <strong>{CAL_UI.liveNow[lang]}</strong> · {SLOT_COPY[liveState.slot.code].name[lang]} ·{" "}
+                    <strong>{CAL_UI.liveNow[lang]}</strong> · {slotCopyFor(liveState.slot.code).name[lang]} ·{" "}
                     <span className="tabular-nums">{CAL_UI.minLeft(liveState.minsLeft)[lang]}</span>
                     {liveState.nextGood ? (
                       <span className="ml-1.5 opacity-85">
@@ -655,7 +656,7 @@ function CalendarSchedulerInner() {
                   </span>
                 ) : liveState.kind === "upcoming_good" ? (
                   <span>
-                    <strong>{CAL_UI.nextGood[lang]}</strong> · {SLOT_COPY[liveState.slot.code].name[lang]} at{" "}
+                    <strong>{CAL_UI.nextGood[lang]}</strong> · {slotCopyFor(liveState.slot.code).name[lang]} at{" "}
                     <span className="tabular-nums">{fmtTime(liveState.slot.start, clockFmt)}</span> (
                     {CAL_UI.inMins(liveState.minsUntil)[lang]})
                   </span>
@@ -992,34 +993,75 @@ function CalendarSchedulerInner() {
                 {plainVerdict(selectedDay, eventType, lang)}
               </p>
 
-              {/* Slots subheader + Show blocked toggle */}
+              {/* Intraday personal rhythm shift note */}
+              {selectedDay.shift_kind && selectedDay.shift_time ? (
+                <p
+                  data-testid="intraday-shift-note"
+                  className="mt-2 rounded-2xl bg-gold-wash/75 px-3 py-2 text-meta font-semibold text-cal-gold-ink ring-1 ring-cal-gold-border"
+                >
+                  {intradayShiftNote(
+                    selectedDay.shift_kind,
+                    fmtTime(selectedDay.shift_time, clockFmt),
+                    lang,
+                  )}
+                </p>
+              ) : null}
+
+              {/* Personal Rest Day Honest Card */}
+              {selectedDay.rest_day ? (
+                <div
+                  data-testid="rest-day-card"
+                  className="mt-3 rounded-2xl bg-cal-caution-bg/55 px-3.5 py-3 ring-1 ring-cal-caution-border"
+                >
+                  <p className="text-sm font-semibold text-cal-caution-ink">{CAL_UI.restDayTitle[lang]}</p>
+                  <p className="t-meta mt-1 text-cal-caution-ink/90">{CAL_UI.restDayBody[lang]}</p>
+                  {selectedDay.next_good_date ? (
+                    <button
+                      type="button"
+                      onClick={() => jumpToDate(selectedDay.next_good_date!)}
+                      data-testid="rest-day-jump-btn"
+                      className="mt-2.5 inline-flex min-h-9 items-center gap-1.5 rounded-full bg-paper px-3 text-meta font-semibold text-ink shadow-card ring-1 ring-line transition hover:bg-sunken"
+                    >
+                      <span>
+                        {CAL_UI.restDayJump[lang]} ({shortDate(selectedDay.next_good_date, lang)})
+                      </span>
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {/* Slots subheader + Excluded windows toggle */}
               <div className="mt-4 flex items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold text-ink">{CAL_UI.slotsTitle[lang]}</h3>
-                <button
-                  type="button"
-                  onClick={() => setShowBlocked((v) => !v)}
-                  data-testid="toggle-blocked-btn"
-                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-canvas px-3 text-meta font-semibold text-ink-secondary ring-1 ring-line transition hover:bg-sunken hover:text-ink"
-                >
-                  {showBlocked ? (
-                    <EyeSlash size={14} weight="regular" aria-hidden />
-                  ) : (
-                    <Eye size={14} weight="regular" aria-hidden />
-                  )}
-                  <span>{showBlocked ? CAL_UI.hideBlocked[lang] : CAL_UI.showBlocked[lang]}</span>
-                </button>
+                {blockedSlots.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowBlocked((v) => !v)}
+                    data-testid="toggle-blocked-btn"
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-canvas px-3 text-meta font-semibold text-ink-secondary ring-1 ring-line transition hover:bg-sunken hover:text-ink"
+                  >
+                    {showBlocked ? (
+                      <EyeSlash size={14} weight="regular" aria-hidden />
+                    ) : (
+                      <Eye size={14} weight="regular" aria-hidden />
+                    )}
+                    <span>{showBlocked ? CAL_UI.hideBlocked[lang] : CAL_UI.showBlocked[lang]}</span>
+                  </button>
+                ) : null}
               </div>
 
-              {/* Bookable Muhurta Slots */}
+              {/* Bookable Personal Windows */}
               <div className="mt-3 space-y-2">
                 {bookableSlots.length === 0 ? (
-                  <p className="t-meta py-4 text-center">{CAL_UI.noSlots[lang]}</p>
+                  selectedDay.rest_day ? null : (
+                    <p className="t-meta py-4 text-center">{CAL_UI.noSlots[lang]}</p>
+                  )
                 ) : (
                   bookableSlots.map((slot) => {
                     const isBest = slot.id === bestSlotIdForEvent;
                     const isExpanded = expandedSlotId === slot.id;
                     const isLocked = lockedKeySet.has(`${selectedDay.date}|${slot.start}|${slot.end}`);
-                    const slotCopy = SLOT_COPY[slot.code];
+                    const slotCopy = slotCopyFor(slot.code);
                     const rangeLabel = fmtRange(slot.start, slot.end, clockFmt);
 
                     return (
@@ -1096,21 +1138,41 @@ function CalendarSchedulerInner() {
                 {showBlocked && blockedSlots.length > 0 ? (
                   <div className="mt-3 space-y-2 border-t border-line pt-3" data-testid="blocked-slots-list">
                     {blockedSlots.map((slot) => {
-                      const slotCopy = SLOT_COPY[slot.code];
+                      const slotCopy = slotCopyFor(slot.code);
+                      const isSoftCaution = slot.severity === "caution" || slot.code === "gulika";
                       return (
                         <div
                           key={slot.id}
-                          className="rounded-2xl bg-cal-caution-bg/45 px-3.5 py-2.5 ring-1 ring-cal-caution-border/60"
+                          className={cn(
+                            "rounded-2xl px-3.5 py-2.5 ring-1",
+                            isSoftCaution
+                              ? "bg-sunken/70 ring-line"
+                              : "bg-cal-caution-bg/45 ring-cal-caution-border/60",
+                          )}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-sm font-semibold text-cal-caution-ink line-through tabular-nums">
+                            <span
+                              className={cn(
+                                "text-sm font-semibold tabular-nums",
+                                isSoftCaution ? "text-ink-secondary" : "text-cal-caution-ink line-through",
+                              )}
+                            >
                               {fmtRange(slot.start, slot.end, clockFmt)}
                             </span>
-                            <span className="rounded-full bg-cal-caution-bg px-2 py-0.5 text-meta font-semibold text-cal-caution-ink">
+                            <span
+                              className={cn(
+                                "rounded-full px-2 py-0.5 text-meta font-semibold",
+                                isSoftCaution
+                                  ? "bg-paper text-ink-secondary ring-1 ring-line"
+                                  : "bg-cal-caution-bg text-cal-caution-ink",
+                              )}
+                            >
                               {slotCopy.name[lang]}
                             </span>
                           </div>
-                          <p className="t-meta mt-1 text-cal-caution-ink/90">{slotCopy.reason[lang]}</p>
+                          <p className={cn("t-meta mt-1", isSoftCaution ? "text-ink-secondary" : "text-cal-caution-ink/90")}>
+                            {slotCopy.reason[lang]}
+                          </p>
                         </div>
                       );
                     })}

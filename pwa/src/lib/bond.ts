@@ -45,17 +45,44 @@ export type MonthText = {
 };
 export type CalEventType = "all" | "sign" | "money" | "travel" | "talk" | "puja";
 export type CalDayTier = "peak" | "good" | "neutral" | "caution" | "avoid";
-export type CalSlotKind = "peak" | "good" | "blocked";
-export type CalSlotCode = "brahma" | "abhijit" | "amrit" | "shubh" | "labh" | "char" | "rahu" | "yamagandam" | "gulika" | "durmuhurta";
+export type CalSlotKind = "peak" | "good" | "calm" | "blocked";
+export type CalSlotCode =
+  | "personal_peak"
+  | "strong_momentum"
+  | "money_sign_flow"
+  | "calm_focus"
+  | "after_midday_shift"
+  | "morning_clarity"
+  | "sacred_focus"
+  | "rahu"
+  | "yamagandam"
+  | "gulika"
+  | "durmuhurta"
+  | "varjyam"
+  | "brahma"
+  | "abhijit"
+  | "amrit"
+  | "shubh"
+  | "labh"
+  | "char";
+export type CalSlotVedicMeta = {
+  lagna_sign?: string;
+  lagna_house?: number;
+  hora_lord?: string;
+  tara_name?: string | null;
+};
 export type CalSlot = {
   id: string;
   start: string;
   end: string;
   kind: CalSlotKind;
   code: CalSlotCode;
+  reason_code?: CalSlotCode;
+  severity?: "avoid" | "caution";
   best_for: CalEventType[];
   score: number;
   is_best?: boolean;
+  vedic?: CalSlotVedicMeta;
 };
 export type CalFestivalInfo = {
   key: string;
@@ -80,6 +107,11 @@ export type CalDay = {
   chandra_support?: -1 | 0 | 1 | null;
   tara_support?: -1 | 0 | 1 | null;
   festival_info?: CalFestivalInfo | null;
+  rest_day?: boolean;
+  shift_kind?: "improves_after" | "caution_after" | null;
+  shift_time?: string | null;
+  next_good_date?: string | null;
+  personal_basis?: "lagna_and_moon" | "moon_only";
   slots?: CalSlot[];
 };
 export type YearMonth = {

@@ -807,22 +807,33 @@ export async function handleBondAction(
     const [bi, pro] = await Promise.all([ownBirth(admin, profileId), deps.isPro(profileId)]);
     if (!bi) throw new BondError("birth_required", "Add your birth details first", 409);
     const me = personFrom(bi, firstName(prof.display_name, "You"), base);
+    const segs = deps.segmentsFor(bi, base.zone);
+    const month = typeof body.month === "string" && /^\d{4}-\d{2}$/.test(body.month) ? body.month : today.slice(0, 7);
+    const midDate = DateTime.fromISO(month + "-15", { zone: base.zone }).isValid
+      ? DateTime.fromISO(month + "-15", { zone: base.zone }).set({ hour: 12 }).toJSDate()
+      : new Date();
+    const activeLords = segs.length ? vimshottariLordsAt(segs, midDate) : null;
+    const personalPlace: CalPlace = {
+      ...me.place,
+      natalLagnaSign: me.natal.exact && me.natal.lagna ? me.natal.lagna.sign : null,
+      natalMoonSign: me.natal.grahas.Moon.sign,
+      activeMdLord: activeLords?.mdLord ?? null,
+      activeAdLord: activeLords?.adLord ?? null,
+    };
     if (action === "calendar_year_get") {
       const from = DateTime.now().setZone(base.zone).toFormat("yyyy-MM");
       if (!pro) return { locked: true, from, months: [], approximate: me.starApprox };
-      const segs = deps.segmentsFor(bi, base.zone);
       const lordsAt = (d: Date) => ({ ad: segs.length ? vimshottariLordsAt(segs, d)?.adLord ?? null : null });
-      return { locked: false, from, months: yearMonths(from, me.place, lordsAt, 12, today), approximate: me.starApprox, version: "cal-v2" };
+      return { locked: false, from, months: yearMonths(from, personalPlace, lordsAt, 12, today), approximate: me.starApprox, version: "cal-v3" };
     }
-    const month = typeof body.month === "string" && /^\d{4}-\d{2}$/.test(body.month) ? body.month : today.slice(0, 7);
     const tomorrow = DateTime.fromISO(today).plus({ days: 1 }).toISODate()!;
-    let days = monthDays(month, me.place);
+    let days = monthDays(month, personalPlace);
     // Free: today and tomorrow only, enforced here (the client never receives other dates).
     if (!pro) days = days.filter((d) => d.date === today || d.date === tomorrow);
     if (!pro && !days.length) {
-      days = [today, tomorrow].map((d) => dayFacts(d, me.place)).filter((q) => q != null).map((q) => scoreDay(q!, me.place));
+      days = [today, tomorrow].map((d) => dayFacts(d, personalPlace)).filter((q) => q != null).map((q) => scoreDay(q!, personalPlace));
     }
-    return { locked: !pro, month, today, zone: me.place.zone, days, approximate: me.starApprox, certainty: birthCertainty(bi, base.zone), version: "cal-v2" };
+    return { locked: !pro, month, today, zone: personalPlace.zone, days, approximate: me.starApprox, certainty: birthCertainty(bi, base.zone), version: "cal-v3" };
   }
 
   if (action === "match_quick") {

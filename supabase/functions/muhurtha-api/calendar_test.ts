@@ -110,39 +110,115 @@ Deno.test("purpose calendar: tones, caution on chandrashtama/amavasya, mixed whe
   if (both.some((d) => d.stars_disagree && d.tone === "favourable")) throw new Error("disagree never favourable");
 });
 
-Deno.test("cal-v2: normalized 0-100 event_scores, distinct event tiers, sunrise-anchored slots, no Rahu overlap on bookable slots", () => {
-  const H = { zone: "Asia/Kolkata", lat: 17.385, lng: 78.4867, natalNakshatra: "Hasta", natalRashi: "kanya" };
-  const days = monthDays("2026-12", H);
-  assertEquals(days.length, 31);
+Deno.test("cal-v3: 100% personal windows, zero hard-block overlap, chart differentiation & intraday shift", () => {
+  const toMin = (hm: string) => {
+    const [h, m] = hm.split(":").map(Number);
+    return (h || 0) * 60 + (m || 0);
+  };
+  const overlaps = (aS: number, aE: number, bS: number, bE: number) => aS < bE && bS < aE;
+
+  const userA = {
+    zone: "Asia/Kolkata",
+    lat: 17.385,
+    lng: 78.4867,
+    natalNakshatra: "Rohini",
+    natalRashi: "Vrishabha",
+    natalLagnaSign: 1, // Taurus Lagna
+    natalMoonSign: 1,
+    activeMdLord: "Venus",
+    activeAdLord: "Saturn",
+  };
+  const userB = {
+    zone: "Asia/Kolkata",
+    lat: 17.385,
+    lng: 78.4867,
+    natalNakshatra: "Mula",
+    natalRashi: "Dhanu",
+    natalLagnaSign: 8, // Sagittarius Lagna
+    natalMoonSign: 8,
+    activeMdLord: "Jupiter",
+    activeAdLord: "Sun",
+  };
+
+  const daysA = monthDays("2026-12", userA);
+  const daysB = monthDays("2026-12", userB);
+  assertEquals(daysA.length, 31);
+  assertEquals(daysB.length, 31);
+
   const peakSets: Record<string, Set<string>> = { all: new Set(), sign: new Set(), money: new Set(), travel: new Set(), talk: new Set(), puja: new Set() };
-  for (const d of days) {
-    assert(d.day_score >= 0 && d.day_score <= 100, `day_score ${d.day_score}`);
-    assert(d.sunrise && /^\d{2}:\d{2}$/.test(d.sunrise), `sunrise ${d.date}`);
-    assert(d.sunset && /^\d{2}:\d{2}$/.test(d.sunset), `sunset ${d.date}`);
-    assert(d.yoga && d.karana, `yoga/karana ${d.date}`);
+  let diffWindowDays = 0;
+  let intradayShiftDays = 0;
+  let varjyamDays = 0;
+  let restDays = 0;
+
+  for (let i = 0; i < daysA.length; i++) {
+    const d = daysA[i]!;
+    const db = daysB[i]!;
+    assert(d.day_score >= 0 && d.day_score <= 100, "day_score in range");
+    assert(d.sunrise && /^\d{2}:\d{2}$/.test(d.sunrise), "sunrise present");
+    assert(d.sunset && /^\d{2}:\d{2}$/.test(d.sunset), "sunset present");
+    assert(d.yoga && d.karana, "yoga/karana present");
+    assertEquals(d.personal_basis, "lagna_and_moon");
+
     for (const k of ["all", "sign", "money", "travel", "talk", "puja"] as const) {
       const sc = d.event_scores[k];
-      assert(sc >= 0 && sc <= 100, `${d.date} ${k} score ${sc}`);
+      assert(sc >= 0 && sc <= 100, "event score in range");
       if (d.event_tiers[k] === "peak") peakSets[k].add(d.date);
     }
+
     const slots = d.slots ?? [];
-    assert(slots.length >= 5, `${d.date} slots count ${slots.length}`);
     const bookable = slots.filter((s) => s.kind !== "blocked");
     const blocked = slots.filter((s) => s.kind === "blocked");
-    assert(bookable.length >= 3, `${d.date} bookable ${bookable.length}`);
-    assert(blocked.some((s) => s.code === "rahu"), `${d.date} has rahu`);
-    assert(blocked.some((s) => s.code === "yamagandam"), `${d.date} has yama`);
-    assert(blocked.some((s) => s.code === "gulika"), `${d.date} has gulika`);
-    assert(bookable.some((s) => s.is_best), `${d.date} has best slot`);
-    const rahu = blocked.find((s) => s.code === "rahu")!;
-    for (const b of bookable) {
-      assert(b.start !== rahu.start || b.end !== rahu.end, `${d.date} bookable overlaps rahu`);
+    const hardBlocked = blocked.filter((s) => s.severity === "avoid");
+
+    assert(blocked.some((s) => s.code === "rahu"), d.date + " has rahu");
+    assert(blocked.some((s) => s.code === "yamagandam"), d.date + " has yamagandam");
+    assert(blocked.some((s) => s.code === "gulika" && s.severity === "caution"), d.date + " has soft gulika");
+    if (blocked.some((s) => s.code === "varjyam")) varjyamDays++;
+    if (d.shift_kind && d.shift_time) intradayShiftDays++;
+
+    if (d.rest_day) {
+      restDays++;
+      assert(bookable.length <= 1, d.date + " rest day has at most 1 calm slot");
+      for (const b of bookable) {
+        assert(b.score <= 62 && b.kind === "calm", d.date + " rest day slot is calm <= 62");
+      }
+    } else {
+      assert(bookable.length >= 1 && bookable.length <= 4, d.date + " bookable count 1..4, got " + bookable.length);
+      assert(bookable.some((s) => s.is_best), d.date + " has best slot");
     }
+
+    // Zero overlap with ANY hard-avoid window (Rahu, Yamagandam, Durmuhurta, Varjyam)
+    for (const b of bookable) {
+      const bS = toMin(b.start);
+      const bE = toMin(b.end);
+      assert(bE - bS >= 24, d.date + " slot >= 25m");
+      assert(b.vedic?.lagna_sign && b.vedic?.hora_lord, d.date + " slot carries vedic metadata for drawer");
+      for (const h of hardBlocked) {
+        assert(
+          !overlaps(bS, bE, toMin(h.start), toMin(h.end)),
+          d.date + " bookable " + b.start + "-" + b.end + " overlapped " + h.code + " " + h.start + "-" + h.end,
+        );
+      }
+    }
+
+    // Compare User A vs User B personal windows on the exact same city & date
+    const sigA = bookable.map((s) => s.start + "-" + s.end).join(",");
+    const sigB = (db.slots ?? []).filter((s) => s.kind !== "blocked").map((s) => s.start + "-" + s.end).join(",");
+    if (sigA !== sigB) diffWindowDays++;
   }
-  const signStr = [...peakSets.sign].sort().join(",");
-  const travelStr = [...peakSets.travel].sort().join(",");
-  const pujaStr = [...peakSets.puja].sort().join(",");
-  assert(signStr !== travelStr, "sign and travel peak dates should differ");
-  assert(signStr !== pujaStr, "sign and puja peak dates should differ");
-  console.log("Dec 2026 peak counts:", Object.fromEntries(Object.entries(peakSets).map(([k, v]) => [k, v.size])));
+
+  // Two different charts in the same city MUST get different personal clock windows on almost every day
+  assert(diffWindowDays >= 25, "Expected >= 25/31 days with distinct personal windows between Taurus & Sagittarius charts, got " + diffWindowDays);
+  assert(intradayShiftDays >= 1, "Expected intraday Nakshatra/Rashi transition detection on >= 1 day in Dec 2026, got " + intradayShiftDays);
+  assert(varjyamDays >= 5, "Expected daytime Varjyam computed on >= 5 days in Dec 2026, got " + varjyamDays);
+
+  // Graceful fallback when birth time is unknown (natalLagnaSign omitted -> moon_only)
+  const noTimeUser = { zone: "Asia/Kolkata", lat: 17.385, lng: 78.4867, natalNakshatra: "Rohini", natalRashi: "Vrishabha" };
+  const fallbackDays = monthDays("2026-12", noTimeUser);
+  assertEquals(fallbackDays.length, 31);
+  assertEquals(fallbackDays[0]!.personal_basis, "moon_only");
+  assert((fallbackDays[0]!.slots ?? []).filter((s) => s.kind !== "blocked").length >= 1);
+
+  console.log("cal-v3 stats (Dec 2026):", { diffWindowDays, intradayShiftDays, varjyamDays, restDays });
 });
