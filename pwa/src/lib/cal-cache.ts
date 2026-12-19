@@ -29,7 +29,7 @@ export type PurposeDay = {
 export type PurposeResp = { locked: boolean; month: string; today: string; purpose: PurposeId; days: PurposeDay[]; certainty?: Certainty; stars_checked: number };
 export type YearResp = { locked: boolean; from: string; months: YearMonth[]; approximate: boolean };
 
-const PREFIX = "muhurta.cal.v1.";
+const PREFIX = "muhurta.cal.v2.";
 const mem = new Map<string, { at: number; v: unknown }>();
 const inflight = new Map<string, Promise<unknown>>();
 const MAX_AGE_MS = 12 * 60 * 60_000;

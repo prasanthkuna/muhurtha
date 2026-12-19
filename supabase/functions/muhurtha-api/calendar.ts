@@ -8,8 +8,25 @@ import { DateTime } from "luxon";
 import { quickDayFacts, type QuickDayFacts } from "./panchanga.ts";
 import { houseFrom, siderealLon } from "./grahas.ts";
 import { NAKSHATRAS } from "./vimshottari.ts";
+import { abhijitSpan, dayChoghadiya, divideDaylight, durmuhurtaSpans, sunriseSunset, timeStrInZone } from "./solar.ts";
+import { festivalsBetween, type FestivalDay } from "./festivals.ts";
 
-export const CAL_VERSION = "cal-v1";
+export const CAL_VERSION = "cal-v2";
+export const CAL_EVENT_TYPES = ["all", "sign", "money", "travel", "talk", "puja"] as const;
+export type CalEventType = (typeof CAL_EVENT_TYPES)[number];
+export type CalDayTier = "peak" | "good" | "neutral" | "caution" | "avoid";
+export type CalSlotKind = "peak" | "good" | "blocked";
+export type CalSlotCode = "brahma" | "abhijit" | "amrit" | "shubh" | "labh" | "char" | "rahu" | "yamagandam" | "gulika" | "durmuhurta";
+export type CalSlot = {
+  id: string;
+  start: string;
+  end: string;
+  kind: CalSlotKind;
+  code: CalSlotCode;
+  best_for: CalEventType[];
+  score: number;
+  is_best?: boolean;
+};
 export const AREA_IDS = ["money", "travel", "talks", "love", "health", "rest", "new_starts"] as const;
 export type AreaId = (typeof AREA_IDS)[number];
 export type DayTone = "supportive" | "mixed" | "rest";
@@ -57,6 +74,22 @@ export type CalDay = {
   /** The natal star, sent only when the reason names it (sister-star / janma days). */
   natal_star?: string | null;
   festival?: string | null;
+  /** Normalized 0-100 day quality score & per-event-type 0-100 scores + calibrated tiers. */
+  day_score: number;
+  event_scores: Record<CalEventType, number>;
+  event_tiers: Record<CalEventType, CalDayTier>;
+  /** Real sunrise-anchored Panchanga fields for Vedic Pro Specs drawer. */
+  sunrise?: string | null;
+  sunset?: string | null;
+  yoga?: string | null;
+  karana?: string | null;
+  paksha?: "shukla" | "krishna";
+  chandra_house?: number | null;
+  chandra_support?: -1 | 0 | 1 | null;
+  tara_support?: -1 | 0 | 1 | null;
+  festival_info?: { key: string; kind: "festival" | "vrat"; name: { en: string; te: string; hi: string } } | null;
+  /** Real sunrise-anchored bookable Muhurta slots & blocked windows. */
+  slots?: CalSlot[];
 };
 
 export type CalWhy =
@@ -92,7 +125,219 @@ export function pickBest(q: QuickDayFacts, rest: boolean): { start: string; end:
   return [...pool].sort((a, b) => (mins(b.end) - mins(b.start)) - (mins(a.end) - mins(a.start)) || mins(a.start) - mins(b.start))[0];
 }
 
-export function scoreDay(q: QuickDayFacts): CalDay {
+
+function clampScore(v: number): number {
+  return Math.max(8, Math.min(98, Math.round(v)));
+}
+
+function tierFor(score: number, hardAvoid: boolean): CalDayTier {
+  if (hardAvoid || score < 36) return "avoid";
+  if (score < 48) return "caution";
+  if (score < 62) return "neutral";
+  if (score < 76) return "good";
+  return "peak";
+}
+
+function computeEventScoresAndTiers(
+  q: QuickDayFacts,
+  raw: Record<AreaId, number>,
+  festival: FestivalDay | null,
+): { day_score: number; event_scores: Record<CalEventType, number>; event_tiers: Record<CalDayTier extends string ? CalEventType : never, CalDayTier> } {
+  const wd = q.weekday;
+  const cls = nakClass(q.nakIndex);
+  const tnum = (q.tithiIndex % 15) + 1;
+  const rikta = [4, 9, 14].includes(tnum) && q.tithiIndex !== 29;
+  const amavasya = q.tithiIndex === 29;
+  const purnima = q.tithiIndex === 14;
+  const ekadashi = tnum === 11;
+  const trayodashi = tnum === 13; // Pradosham
+  const sankashti = q.tithiIndex === 18; // Krishna Chaturthi
+  const shukla = q.tithiIndex < 15;
+  const ch8 = q.chandraHouse === 8;
+  const tara = q.taraSupport ?? 0;
+  const chandra = q.chandraSupport ?? 0;
+  const janma = q.tara === "Janma";
+  const harsh = cls === "ugra" || cls === "tikshna";
+
+  // Map raw area scores (~ -4.5 .. +4.25) smoothly onto 0-100 with distinct per-intent profiles
+  const sign = clampScore(
+    58 + raw.new_starts * 9.5 + chandra * 6 + (janma ? -14 : 0) + (q.tithiIndex === 14 ? 4 : 0),
+  );
+  const money = clampScore(
+    58 + raw.money * 10.5 + chandra * 6 + (shukla ? 4 : -2) + (ch8 ? -18 : 0),
+  );
+  const travel = clampScore(
+    58 + raw.travel * 10.5 + chandra * 5 + (cls === "chara" ? 6 : 0) + (amavasya ? -12 : 0),
+  );
+  const talk = clampScore(
+    58 + raw.talks * 10.5 + (wd === 3 || wd === 4 ? 4 : 0) + (amavasya ? -10 : 0),
+  );
+  const sacredBonus = (festival ? 18 : 0) + (ekadashi ? 16 : 0) + (purnima ? 14 : 0) +
+    (trayodashi ? 10 : 0) + (sankashti ? 10 : 0) + (amavasya ? 6 : 0);
+  const puja = clampScore(
+    54 + sacredBonus + (shukla ? 5 : 0) + (wd === 4 || wd === 1 || wd === 5 ? 5 : 0) +
+    (cls === "mridu" || cls === "sthira" ? 5 : harsh ? -6 : 0) + tara * 5 + chandra * 4 + (ch8 ? -12 : 0),
+  );
+
+  // Overall "all" score: reflects Tara, Chandra, Tithi, and top practical intent
+  const bestPractical = Math.max(sign, money, travel, talk);
+  const avgPractical = (sign + money + travel + talk) / 4;
+  const all = clampScore(
+    avgPractical * 0.55 + bestPractical * 0.45 + (festival ? 4 : 0) + (ch8 ? -16 : 0) + (amavasya ? -10 : 0),
+  );
+
+  const event_scores: Record<CalEventType, number> = { all, sign, money, travel, talk, puja };
+  const hardAvoidAll = ch8 || (amavasya && q.rank <= -1);
+  const event_tiers: Record<CalEventType, CalDayTier> = {
+    all: tierFor(all, hardAvoidAll),
+    sign: tierFor(sign, ch8 || amavasya || rikta || janma),
+    money: tierFor(money, ch8 || amavasya),
+    travel: tierFor(travel, ch8 || (rikta && harsh)),
+    talk: tierFor(talk, ch8),
+    // Sacred days like Ekadashi, Purnima, Amavasya remain supportive for Puja/Vrata unless Chandrashtama
+    puja: tierFor(puja, ch8 && !festival && !ekadashi && !purnima),
+  };
+
+  return { day_score: all, event_scores, event_tiers };
+}
+
+function hmToMin(hm: string): number {
+  const [h, m] = hm.split(":").map(Number);
+  return (h || 0) * 60 + (m || 0);
+}
+
+function overlaps(aStart: number, aEnd: number, bStart: number, bEnd: number): boolean {
+  return aStart < bEnd && bStart < aEnd;
+}
+
+export function computeDaySlots(q: QuickDayFacts, p: CalPlace, dayScore: number, restDay: boolean): CalSlot[] {
+  const day = DateTime.fromISO(q.date, { zone: p.zone });
+  if (!day.isValid) return [];
+  const sun = sunriseSunset(day.set({ hour: 12, minute: 0 }).toJSDate(), p.lat, p.lng);
+  if (!Number.isFinite(sun.sunrise.getTime()) || !Number.isFinite(sun.sunset.getTime())) return [];
+
+  const slices = divideDaylight(sun, q.weekday);
+  const chogs = dayChoghadiya(sun, q.weekday);
+  const durmuhurtas = durmuhurtaSpans(sun, q.weekday);
+  const ab = abhijitSpan(sun);
+  const fmt = (d: Date) => timeStrInZone(d, p.zone);
+
+  const blocked: CalSlot[] = [];
+  const hardBlockSpans: [number, number][] = [];
+
+  for (const s of slices) {
+    const start = fmt(s.start);
+    const end = fmt(s.end);
+    if (s.isRahu) {
+      blocked.push({ id: "rahu", start, end, kind: "blocked", code: "rahu", best_for: [], score: 15 });
+      hardBlockSpans.push([hmToMin(start), hmToMin(end)]);
+    }
+    if (s.isYamagandam) {
+      blocked.push({ id: "yamagandam", start, end, kind: "blocked", code: "yamagandam", best_for: [], score: 22 });
+      hardBlockSpans.push([hmToMin(start), hmToMin(end)]);
+    }
+    if (s.isGulika) {
+      blocked.push({ id: "gulika", start, end, kind: "blocked", code: "gulika", best_for: [], score: 34 });
+    }
+  }
+
+  durmuhurtas.forEach((span, idx) => {
+    const start = fmt(span.start);
+    const end = fmt(span.end);
+    blocked.push({
+      id: `durmuhurta-${idx + 1}`,
+      start,
+      end,
+      kind: "blocked",
+      code: "durmuhurta",
+      best_for: [],
+      score: 26,
+    });
+  });
+
+  const bookable: CalSlot[] = [];
+  const baseLift = (q.taraSupport ?? 0) * 6 + (q.chandraSupport ?? 0) * 5;
+  const maxBookableScore = restDay ? 66 : 98;
+  const clampSlot = (v: number) => Math.max(38, Math.min(maxBookableScore, Math.round(v)));
+
+  // 1. Brahma Muhurta (96m to 48m before sunrise)
+  const brahmaStart = new Date(sun.sunrise.getTime() - 96 * 60_000);
+  const brahmaEnd = new Date(sun.sunrise.getTime() - 48 * 60_000);
+  bookable.push({
+    id: "brahma",
+    start: fmt(brahmaStart),
+    end: fmt(brahmaEnd),
+    kind: !restDay && dayScore >= 72 ? "peak" : "good",
+    code: "brahma",
+    best_for: ["puja", "all"],
+    score: clampSlot(74 + baseLift * 0.6),
+  });
+
+  // 2. Auspicious daytime Choghadiya slices (excluding any slice that is Rahu Kalam or Yamagandam)
+  const chogCodeMap: Record<string, { code: CalSlotCode; best_for: CalEventType[]; base: number }> = {
+    Amrit: { code: "amrit", best_for: ["all", "sign", "money", "talk", "puja"], base: 84 },
+    Shubh: { code: "shubh", best_for: ["all", "sign", "money", "talk", "puja"], base: 80 },
+    Labh: { code: "labh", best_for: ["all", "money", "sign"], base: 78 },
+    Char: { code: "char", best_for: ["all", "travel", "talk"], base: 74 },
+  };
+  chogs.forEach((c, idx) => {
+    const meta = chogCodeMap[c.name];
+    if (!meta) return;
+    const slice = slices[idx];
+    if (slice && (slice.isRahu || slice.isYamagandam)) return;
+    const start = fmt(c.start);
+    const end = fmt(c.end);
+    const slotScore = clampSlot(meta.base + baseLift + (slice?.isGulika ? -8 : 0) + (dayScore - 60) * 0.25);
+    bookable.push({
+      id: `chog-${meta.code}-${idx + 1}`,
+      start,
+      end,
+      kind: !restDay && slotScore >= 82 ? "peak" : "good",
+      code: meta.code,
+      best_for: meta.best_for,
+      score: slotScore,
+    });
+  });
+
+  // 3. Abhijit Muhurta (excluded on Wednesday and if overlapping Rahu/Yamagandam)
+  const abStart = fmt(ab.start);
+  const abEnd = fmt(ab.end);
+  const abMinS = hmToMin(abStart);
+  const abMinE = hmToMin(abEnd);
+  const abHitsHardBlock = hardBlockSpans.some(([bs, be]) => overlaps(abMinS, abMinE, bs, be));
+  if (q.weekday !== 3 && !abHitsHardBlock) {
+    const abScore = clampSlot(90 + baseLift + (dayScore - 60) * 0.25);
+    bookable.push({
+      id: "abhijit",
+      start: abStart,
+      end: abEnd,
+      kind: !restDay && abScore >= 80 ? "peak" : "good",
+      code: "abhijit",
+      best_for: ["all", "sign", "money", "travel", "talk", "puja"],
+      score: abScore,
+    });
+  }
+
+  // Mark top bookable slot as is_best
+  bookable.sort((a, b) => hmToMin(a.start) - hmToMin(b.start));
+  if (bookable.length > 0) {
+    let bestIdx = 0;
+    for (let i = 1; i < bookable.length; i++) {
+      // Prefer daytime slots (not Brahma) for default "Best" badge unless Brahma is much stronger
+      const cur = bookable[i]!;
+      const prev = bookable[bestIdx]!;
+      const curRank = cur.score + (cur.code === "brahma" ? -10 : 0);
+      const prevRank = prev.score + (prev.code === "brahma" ? -10 : 0);
+      if (curRank > prevRank) bestIdx = i;
+    }
+    bookable[bestIdx]!.is_best = true;
+  }
+
+  blocked.sort((a, b) => hmToMin(a.start) - hmToMin(b.start));
+  return [...bookable, ...blocked];
+}
+
+export function scoreDay(q: QuickDayFacts, place?: CalPlace, festival?: FestivalDay | null): CalDay {
   const wd = q.weekday; // 0 Sun .. 6 Sat
   const cls = nakClass(q.nakIndex);
   const tnum = (q.tithiIndex % 15) + 1;
@@ -135,6 +380,9 @@ export function scoreDay(q: QuickDayFacts): CalDay {
   const low = [...ranked].reverse().find((a) => s[a] <= -1 && !favours.includes(a)) ?? null;
   const why = whyCode(q);
   const tone: DayTone = restDay ? "rest" : q.rank >= 1 ? "supportive" : "mixed";
+  const fest = festival ?? null;
+  const { day_score, event_scores, event_tiers } = computeEventScoresAndTiers(q, s, fest);
+  const slots = place ? computeDaySlots(q, place, day_score, restDay) : undefined;
   return {
     date: q.date,
     weekday: wd,
@@ -153,6 +401,20 @@ export function scoreDay(q: QuickDayFacts): CalDay {
     why,
     best_kind: restDay ? "calm" : "go",
     ...(why === "janma" && q.natalNakIndex != null && q.natalNakIndex >= 0 ? { natal_star: NAKSHATRAS[q.natalNakIndex] ?? null } : {}),
+    festival: fest ? fest.name.en : null,
+    day_score,
+    event_scores,
+    event_tiers,
+    sunrise: q.sunrise ?? null,
+    sunset: q.sunset ?? null,
+    yoga: q.yoga ?? null,
+    karana: q.karana ?? null,
+    paksha: q.paksha,
+    chandra_house: q.chandraHouse ?? null,
+    chandra_support: q.chandraSupport ?? null,
+    tara_support: q.taraSupport ?? null,
+    festival_info: fest ? { key: fest.key, kind: fest.kind, name: fest.name } : null,
+    ...(slots ? { slots } : {}),
   };
 }
 
@@ -207,10 +469,19 @@ export function monthDays(month: string, p: CalPlace): CalDay[] {
 
 function computeMonthDays(month: string, p: CalPlace): CalDay[] {
   const start = DateTime.fromISO(`${month}-01`, { zone: p.zone });
+  const end = start.endOf("month");
+  const festList = start.isValid && end.isValid
+    ? festivalsBetween(start.toISODate()!, end.toISODate()!, { zone: p.zone, lat: p.lat, lng: p.lng })
+    : [];
+  const festByDate = new Map<string, FestivalDay>();
+  for (const f of festList) {
+    if (!festByDate.has(f.date)) festByDate.set(f.date, f);
+  }
   const out: CalDay[] = [];
   for (let d = start; d.month === start.month; d = d.plus({ days: 1 })) {
-    const q = dayFacts(d.toISODate()!, p);
-    if (q) out.push(scoreDay(q));
+    const iso = d.toISODate()!;
+    const q = dayFacts(iso, p);
+    if (q) out.push(scoreDay(q, p, festByDate.get(iso) ?? null));
   }
   return out;
 }

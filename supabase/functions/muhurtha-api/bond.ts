@@ -820,9 +820,9 @@ export async function handleBondAction(
     // Free: today and tomorrow only, enforced here (the client never receives other dates).
     if (!pro) days = days.filter((d) => d.date === today || d.date === tomorrow);
     if (!pro && !days.length) {
-      days = [today, tomorrow].map((d) => dayFacts(d, me.place)).filter((q) => q != null).map((q) => scoreDay(q!));
+      days = [today, tomorrow].map((d) => dayFacts(d, me.place)).filter((q) => q != null).map((q) => scoreDay(q!, me.place));
     }
-    return { locked: !pro, month, today, zone: me.place.zone, days, approximate: me.starApprox, certainty: birthCertainty(bi, base.zone), version: "cal-v1" };
+    return { locked: !pro, month, today, zone: me.place.zone, days, approximate: me.starApprox, certainty: birthCertainty(bi, base.zone), version: "cal-v2" };
   }
 
   if (action === "match_quick") {

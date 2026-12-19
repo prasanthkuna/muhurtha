@@ -43,11 +43,44 @@ export type MonthText = {
   headline: string; body: string; do: string[]; dont: string[]; weeks: { week_key: string; line: string }[];
   key_days: { date: string; action: string }[]; share_line: string;
 };
+export type CalEventType = "all" | "sign" | "money" | "travel" | "talk" | "puja";
+export type CalDayTier = "peak" | "good" | "neutral" | "caution" | "avoid";
+export type CalSlotKind = "peak" | "good" | "blocked";
+export type CalSlotCode = "brahma" | "abhijit" | "amrit" | "shubh" | "labh" | "char" | "rahu" | "yamagandam" | "gulika" | "durmuhurta";
+export type CalSlot = {
+  id: string;
+  start: string;
+  end: string;
+  kind: CalSlotKind;
+  code: CalSlotCode;
+  best_for: CalEventType[];
+  score: number;
+  is_best?: boolean;
+};
+export type CalFestivalInfo = {
+  key: string;
+  kind: "festival" | "vrat";
+  name: { en: string; te: string; hi: string };
+};
 export type CalDay = {
   date: string; weekday: number; tone: "supportive" | "mixed" | "rest"; favours: AreaId[]; avoid: AreaId | null;
   chandrashtama: boolean; peak: number; scores: Record<AreaId, number>; best: { start: string; end: string } | null;
   rahu: { start: string; end: string } | null; tithi: string; nakshatra: string;
   tara?: string | null; birth_star?: boolean; why?: string; best_kind?: "go" | "calm"; natal_star?: string | null;
+  festival?: string | null;
+  day_score?: number;
+  event_scores?: Record<CalEventType, number>;
+  event_tiers?: Record<CalEventType, CalDayTier>;
+  sunrise?: string | null;
+  sunset?: string | null;
+  yoga?: string | null;
+  karana?: string | null;
+  paksha?: "shukla" | "krishna";
+  chandra_house?: number | null;
+  chandra_support?: -1 | 0 | 1 | null;
+  tara_support?: -1 | 0 | 1 | null;
+  festival_info?: CalFestivalInfo | null;
+  slots?: CalSlot[];
 };
 export type YearMonth = {
   month: string; theme: string; ad_lord: string | null; ad_change: boolean; supportive_days: number; rest_days: number;

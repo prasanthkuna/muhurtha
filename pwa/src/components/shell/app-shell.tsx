@@ -51,6 +51,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { userId, isPro } = useAppData();
   const lang: Lang = locale === "te" || locale === "hi" ? locale : "en";
   const onAsk = pathname === "/ask" || pathname?.startsWith("/ask/");
+  const onCalendar = pathname === "/calendar" || pathname?.startsWith("/calendar/");
 
   // Warm Bond's status a few seconds after the app settles, so the tab opens without a spinner.
   useEffect(() => {
@@ -99,7 +100,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col overflow-x-clip bg-canvas text-ink">
+    <div className={cn("mx-auto flex min-h-dvh w-full flex-col overflow-x-clip bg-canvas text-ink", onCalendar ? "max-w-lg lg:max-w-6xl" : "max-w-lg")}>
       <header className="sticky top-0 z-40 flex items-center justify-between gap-2 bg-canvas/85 px-4 pb-2 pt-[max(0.6rem,env(safe-area-inset-top))] backdrop-blur-md supports-[backdrop-filter]:bg-canvas/70">
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
           <Link href="/calendar" className="shrink-0 font-serif text-lg font-medium tracking-tight text-ink" aria-label="Muhūrta">
@@ -126,7 +127,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Elevated Temple-Gold Ask floating pill — accessible from any screen, ready for 10x Ask */}
       {!onAsk ? (
-        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5.15rem+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-lg justify-end px-4 [html[data-kb=open]_&]:hidden">
+        <div className={cn("pointer-events-none fixed inset-x-0 bottom-[calc(5.15rem+env(safe-area-inset-bottom))] z-50 mx-auto flex justify-end px-4 [html[data-kb=open]_&]:hidden", onCalendar ? "max-w-lg lg:max-w-6xl" : "max-w-lg")}>
           <Link
             href="/ask"
             data-testid="floating-ask-pill"

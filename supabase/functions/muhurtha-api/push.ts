@@ -1159,6 +1159,21 @@ const EVENT_COPY: Record<PushLocale, { title: (t: string) => string; body: (when
   },
 };
 
+const EVENT_20M_COPY: Record<PushLocale, { title: (t: string) => string; body: (when: string) => string }> = {
+  en: {
+    title: (t) => `In 20 min: ${t}`,
+    body: (w) => w ? `Your locked Muhurta (${w}) begins in 20 minutes.` : "Your locked Muhurta begins in 20 minutes.",
+  },
+  te: {
+    title: (t) => `20 నిమిషాల్లో: ${t}`,
+    body: (w) => w ? `మీరు లాక్ చేసిన ముహూర్తం (${w}) 20 నిమిషాల్లో మొదలవుతుంది.` : "మీరు లాక్ చేసిన ముహూర్తం 20 నిమిషాల్లో మొదలవుతుంది.",
+  },
+  hi: {
+    title: (t) => `20 मिनट में: ${t}`,
+    body: (w) => w ? `आपका लॉक मुहूर्त (${w}) 20 मिनट में शुरू होगा।` : "आपका लॉक मुहूर्त 20 मिनट में शुरू होगा।",
+  },
+};
+
 export async function recordPushClick(
   admin: SupabaseClient,
   subscriptionId: string,
@@ -1445,6 +1460,37 @@ async function processSubscriber(
   }
 
   let due = candidates.filter((e) => isDue(e.at));
+
+  // 20-minute-before reminder for today's locked Muhurta slots (saved_events with remind = true)
+  if (prefs.events && extras.savedEvents) {
+    const todayEvs = await extras.savedEvents(admin, sub.profile_id, dateStr).catch(() => []);
+    for (const e of todayEvs) {
+      if (!e.window_start || !/^\d{1,2}:\d{2}$/.test(e.window_start)) continue;
+      const [hh, mm] = e.window_start.split(":").map(Number);
+      const startDt = DateTime.fromISO(dateStr, { zone: tz }).set({ hour: hh || 0, minute: mm || 0, second: 0, millisecond: 0 });
+      if (!startDt.isValid) continue;
+      const remindAt = startDt.minus({ minutes: 20 }).toMillis();
+      if (!isDue(remindAt)) continue;
+      const when = e.window_end ? fmtRange(e.window_start, e.window_end) : e.window_start;
+      due.push({
+        key: `event20m:${e.id}`,
+        at: remindAt,
+        urgency: "high",
+        ttl: 30 * 60,
+        payload: {
+          ...basePayload("saved_event", l, "muh-ritual"),
+          title: clipTitle(EVENT_20M_COPY[l].title(e.title), l),
+          body: clipBody(EVENT_20M_COPY[l].body(when), l),
+          image: "/notifications/good.png",
+          url: `/calendar?date=${dateStr}&src=push_muhurta`,
+          actions: [
+            { action: "calendar", title: COPY[l].openTiming, url: `/calendar?date=${dateStr}&src=push_muhurta` },
+            { action: "quiet_today", title: COPY[l].quietToday, url: "/settings" },
+          ],
+        },
+      });
+    }
+  }
 
   // Slot-gated async sources (only called on their exact 12-min window!)
   const evAt = DateTime.fromISO(`${dateStr}T${EVENT_LOCAL}`, { zone: tz }).toMillis();

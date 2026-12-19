@@ -8076,7 +8076,7 @@ export async function pushVerdict(admin: SupabaseClient, profileId: string, date
 
 export async function pushSavedEvents(admin: SupabaseClient, profileId: string, dateStr: string) {
   const { data, error } = await admin.from("saved_events").select("id, title, event_date, window_start, window_end")
-    .eq("profile_id", profileId).eq("event_date", dateStr).eq("remind", true).limit(3);
+    .eq("profile_id", profileId).eq("event_date", dateStr).eq("remind", true).limit(10);
   if (error) return [];
   return (data ?? []) as { id: string; title: string; event_date: string; window_start: string | null; window_end: string | null }[];
 }

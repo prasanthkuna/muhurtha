@@ -109,3 +109,40 @@ Deno.test("purpose calendar: tones, caution on chandrashtama/amavasya, mixed whe
   if (!both.some((d) => d.stars_disagree && d.tone === "mixed")) throw new Error("expected disagreement days");
   if (both.some((d) => d.stars_disagree && d.tone === "favourable")) throw new Error("disagree never favourable");
 });
+
+Deno.test("cal-v2: normalized 0-100 event_scores, distinct event tiers, sunrise-anchored slots, no Rahu overlap on bookable slots", () => {
+  const H = { zone: "Asia/Kolkata", lat: 17.385, lng: 78.4867, natalNakshatra: "Hasta", natalRashi: "kanya" };
+  const days = monthDays("2026-12", H);
+  assertEquals(days.length, 31);
+  const peakSets: Record<string, Set<string>> = { all: new Set(), sign: new Set(), money: new Set(), travel: new Set(), talk: new Set(), puja: new Set() };
+  for (const d of days) {
+    assert(d.day_score >= 0 && d.day_score <= 100, `day_score ${d.day_score}`);
+    assert(d.sunrise && /^\d{2}:\d{2}$/.test(d.sunrise), `sunrise ${d.date}`);
+    assert(d.sunset && /^\d{2}:\d{2}$/.test(d.sunset), `sunset ${d.date}`);
+    assert(d.yoga && d.karana, `yoga/karana ${d.date}`);
+    for (const k of ["all", "sign", "money", "travel", "talk", "puja"] as const) {
+      const sc = d.event_scores[k];
+      assert(sc >= 0 && sc <= 100, `${d.date} ${k} score ${sc}`);
+      if (d.event_tiers[k] === "peak") peakSets[k].add(d.date);
+    }
+    const slots = d.slots ?? [];
+    assert(slots.length >= 5, `${d.date} slots count ${slots.length}`);
+    const bookable = slots.filter((s) => s.kind !== "blocked");
+    const blocked = slots.filter((s) => s.kind === "blocked");
+    assert(bookable.length >= 3, `${d.date} bookable ${bookable.length}`);
+    assert(blocked.some((s) => s.code === "rahu"), `${d.date} has rahu`);
+    assert(blocked.some((s) => s.code === "yamagandam"), `${d.date} has yama`);
+    assert(blocked.some((s) => s.code === "gulika"), `${d.date} has gulika`);
+    assert(bookable.some((s) => s.is_best), `${d.date} has best slot`);
+    const rahu = blocked.find((s) => s.code === "rahu")!;
+    for (const b of bookable) {
+      assert(b.start !== rahu.start || b.end !== rahu.end, `${d.date} bookable overlaps rahu`);
+    }
+  }
+  const signStr = [...peakSets.sign].sort().join(",");
+  const travelStr = [...peakSets.travel].sort().join(",");
+  const pujaStr = [...peakSets.puja].sort().join(",");
+  assert(signStr !== travelStr, "sign and travel peak dates should differ");
+  assert(signStr !== pujaStr, "sign and puja peak dates should differ");
+  console.log("Dec 2026 peak counts:", Object.fromEntries(Object.entries(peakSets).map(([k, v]) => [k, v.size])));
+});
