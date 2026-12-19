@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { BookOpen } from "lucide-react";
+import { CentralGlossarySheet } from "@/components/glossary/central-glossary-sheet";
 import { PageTransition } from "@/components/motion/page-transition";
 import { ChartProfileBanner } from "@/components/shell/chart-profile-banner";
 import { ProfileSwitcher } from "@/components/shell/profile-switcher";
@@ -26,6 +28,12 @@ import {
 } from "@phosphor-icons/react";
 
 type Lang = "en" | "te" | "hi";
+
+const GLOSSARY_LABEL: Record<Lang, string> = {
+  en: "Glossary",
+  te: "పదాల అర్థాలు",
+  hi: "शब्दकोश",
+};
 
 const TAB_LABELS: Record<string, Record<Lang, string>> = {
   calendar: { en: "Calendar", te: "క్యాలెండర్", hi: "कैलेंडर" },
@@ -52,6 +60,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const lang: Lang = locale === "te" || locale === "hi" ? locale : "en";
   const onAsk = pathname === "/ask" || pathname?.startsWith("/ask/");
   const onCalendar = pathname === "/calendar" || pathname?.startsWith("/calendar/");
+  const [glossaryOpen, setGlossaryOpen] = useState(false);
+
+  // Support legacy /glossary redirect (?glossary=1) by opening the central Glossary sheet cleanly.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("glossary") === "1") {
+      setGlossaryOpen(true);
+      params.delete("glossary");
+      const qs = params.toString();
+      const cleanUrl = window.location.pathname + (qs ? "?" + qs : "") + window.location.hash;
+      window.history.replaceState(null, "", cleanUrl);
+    }
+  }, [pathname]);
 
   // Warm Bond's status a few seconds after the app settles, so the tab opens without a spinner.
   useEffect(() => {
@@ -110,6 +132,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <NotificationInbox />
+          <button
+            type="button"
+            onClick={() => setGlossaryOpen(true)}
+            data-testid="header-glossary-btn"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-secondary ring-1 ring-line transition-colors hover:bg-paper hover:text-gold-text"
+            aria-label={GLOSSARY_LABEL[lang]}
+            title={GLOSSARY_LABEL[lang]}
+          >
+            <BookOpen className="h-5 w-5" strokeWidth={1.75} aria-hidden />
+          </button>
           <Link
             href="/settings"
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-secondary ring-1 ring-line transition-colors hover:bg-paper hover:text-gold-text"
@@ -176,6 +208,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           })}
         </div>
       </nav>
+      <CentralGlossarySheet open={glossaryOpen} onClose={() => setGlossaryOpen(false)} />
     </div>
   );
 }

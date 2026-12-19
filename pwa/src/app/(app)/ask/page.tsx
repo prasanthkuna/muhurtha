@@ -19,7 +19,6 @@ import { TypingDots } from "@/components/ask/typing-dots";
 import { AskComposer, IntentChips } from "@/components/ask/ask-composer";
 import { currentPeriod, readingForDate, v7User } from "@/lib/v7";
 import { edition } from "@/lib/consultation";
-import { ExplainButton } from "@/components/explainer/explain-sheet";
 
 type SessionRow = { id: string; title: string; updatedAt: string };
 type Thread = { messages: AskMessage[]; sessionId?: string; sessions: SessionRow[] };
@@ -271,9 +270,6 @@ function AskInner() {
         title={t("ask.title")}
         subtitle={t("ask.subtitle")}
       />
-      <div className="-mt-2 mb-3 flex justify-end">
-        <ExplainButton term="day_card" screen="ask" />
-      </div>
 
       {sessions.length > 0 ? (
         <div className="mb-4 space-y-2">

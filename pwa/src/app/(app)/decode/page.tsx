@@ -18,7 +18,6 @@ import { PushDefaultCard } from "@/components/engagement/push-default-card";
 import { clip, rashiGlyph } from "@/lib/share/builders";
 import { fill, nakLabel } from "@/lib/messages-bond";
 import { formatWindowRange } from "@/lib/format-time";
-import { ExplainTerm } from "@/components/explainer/explain-term";
 import { DecodeV6 } from "@/components/decode/decode-v6";
 import { ReadingBook } from "@/components/v7/reading-book";
 import { edition } from "@/lib/consultation";
@@ -199,14 +198,14 @@ export default function DecodePage() {
   );
 }
 
-function HeroChips({ birthStar, birthStarValue, moonSign, t }: { birthStar: string | null; birthStarValue?: string; moonSign: string | null; t: (k: string) => string }) {
+function HeroChips({ birthStar, moonSign, t }: { birthStar: string | null; birthStarValue?: string; moonSign: string | null; t: (k: string) => string }) {
   if (!birthStar && !moonSign) return null;
   return (
     <div className="mt-3 flex flex-wrap gap-2" data-testid="decode-hero-chips">
       {birthStar ? (
         <span className="inline-flex items-center gap-1.5 rounded-full border border-gold-accent/40 bg-gold-wash/40 px-3 py-1 text-xs font-semibold text-gold-text">
           <span className="text-ink-tertiary">
-            <ExplainTerm term="nakshatra" screen="decode" value={birthStarValue}>{t("decode.hero.birthStar")}</ExplainTerm>
+            {t("decode.hero.birthStar")}
           </span>
           {birthStar}
         </span>
@@ -214,7 +213,7 @@ function HeroChips({ birthStar, birthStarValue, moonSign, t }: { birthStar: stri
       {moonSign ? (
         <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-paper px-3 py-1 text-xs font-semibold text-ink">
           <span className="text-ink-tertiary">
-            <ExplainTerm term="moon_sign" screen="decode">{t("decode.hero.moonSign")}</ExplainTerm>
+            {t("decode.hero.moonSign")}
           </span>
           {moonSign}
         </span>
