@@ -31,7 +31,7 @@ export function badTelugu(s: string, v7 = false): string[] {
   if (v7 && TE_JARGON_RX.test(s)) r.push("jargon");
   if (v7 && /;/.test(s)) r.push("semicolon");
   if (FOREIGN_RX.test(s)) r.push("script");
-  if (LOAN_RX.test(s)) r.push("loan");
+  // Natural everyday Andhra Telugu words (ప్లాన్, ఫ్యామిలీ, టెన్షన్, టైమ్, పెండింగ్, etc.) are allowed.
   if (BOOKISH_RX.test(s)) r.push("bookish");
   if (INFORMAL_RX.test(s)) r.push("informal");
   if (JOINER_RX.test(s)) r.push("joiner");
