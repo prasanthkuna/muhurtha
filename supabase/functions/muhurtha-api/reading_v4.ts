@@ -299,9 +299,9 @@ export function partInstructionV4(f: V2Facts, p: V4Plan): string {
 }
 
 const LANGUAGE_LINE: Record<string, string> = {
-  en: "Language: English.",
-  te: "Language: Telugu. Write EVERY text field (titles, lines, bodies, chips, window notes) in Telugu script (తెలుగు), casual but respectful; English words only where everyday Telugu speech uses them, never whole English sentences.",
-  hi: "Language: Hindi. Write EVERY text field (titles, lines, bodies, chips, window notes) in Devanagari (हिन्दी), warm and respectful; English words only where everyday Hindi speech uses them, never whole English sentences.",
+  en: "Language: warm, grounded, everyday Indian English — never Western corporate jargon or vague horoscopese, and no raw planet/tithi/nakshatra jargon in main copy.",
+  te: "Language: authentic, warm, respectful spoken Andhra Telugu (ఆంధ్ర తెలుగు, మీరు/-ండి) in Telugu script ONLY (U+0C00–U+0C7F) for EVERY text field. Natural everyday Andhra words in Telugu script (ప్లాన్, ఫ్యామిలీ, టెన్షన్, టైమ్, పెండింగ్, క్లారిటీ) are welcome — never archaic granthika, stiff newsreader Telugu, or raw planet/tithi/nakshatra jargon in main copy. STRICT ZERO Tamil, Kannada, Malayalam, Devanagari, or Latin letters.",
+  hi: "Language: Hindi. Write EVERY text field (titles, lines, bodies, chips, window notes) in Devanagari (हिन्दी), warm and respectful (आप); natural everyday Hindi, never heavy Sanskrit or foreign script.",
 };
 
 /** One bounded repair for freshly written items (fill days / on-demand chapters). */

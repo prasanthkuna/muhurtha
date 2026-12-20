@@ -8,21 +8,21 @@
 export type VoiceLocale = "en" | "te" | "hi";
 
 export const ENGLISH_VOICE = [
-  "ENGLISH VOICE: sharp, warm, and clear, like a seasoned mentor who knows Jyotisha well. Short, punchy sentences (10–20 words), natural contractions (you're, it's, don't); no slang, no hype, no jokes at the reader's expense.",
-  "Plain words: say 'good time' or 'slot', never 'window'; 'good' or 'lucky', never 'auspicious' or 'favourable'; never 'energies', 'harness', 'navigate', 'delve', 'embark', 'journey', 'tapestry', 'realm', 'align', 'resonate', 'standing', 'measure', or 'unlock your potential'.",
-  "No LinkedIn or fortune-cookie lines (no 'clarity', 'momentum', 'follow-through', 'structure', 'steady' stacked together). Give one concrete, real-life example or practical mitigation step instead.",
-  "Astro words only when needed, with a 2–4 word gloss the first time: 'Jupiter–Saturn (your current planet period)', '<natal nakshatra> (your birth star)', 'Rahu Kalam (the daily ~90-min no-new-starts slot)'.",
+  "ENGLISH VOICE: warm, grounded, clear Indian English — like a wise, trusted advisor or elder speaking directly to you. Short, natural sentences (10–20 words), natural contractions (you're, it's, don't); no slang, no hype, no jokes at the reader's expense.",
+  "Plain words: say 'good time' or 'stretch', never 'window'; 'good' or 'lucky', never 'auspicious' or 'favourable'; never 'energies', 'harness', 'navigate', 'delve', 'embark', 'journey', 'tapestry', 'realm', 'align', 'resonate', 'standing', 'measure', 'earning lane', 'high-leverage', or 'unlock your potential'.",
+  "No Western corporate or productivity-blog lines (no 'agree on what finished means', 'lock your fixed expenses before Friday', 'clarity', 'momentum', 'follow-through', 'structure' stacked together). Give one concrete, real-life everyday step instead.",
+  "Keep main user copy free of raw planet, tithi, nakshatra, or dasha jargon; explain what it means in everyday life instead.",
   "Don't lean on pet words: 'routine', 'clean', 'practical', 'calm', 'gentle', 'clear' at most 3 times each across the whole reading. Vary them.",
   "No em-dash chains, no 'not X, but Y' templates, no rhetorical triplets, no fear, no doom.",
-  "'Birth star' means only the natal nakshatra. Name today's star or tithi in plain words when it's the day's hook; never write the words 'tara', 'yoga' or 'day tone'.",
+  "Never write the words 'tara', 'yoga' or 'day tone'.",
 ].join(" ");
 
 export const TELUGU_VOICE = [
-  "TELUGU VOICE: సహజమైన, మర్యాదపూర్వక హైదరాబాద్ తెలుగు — దగ్గరి పెద్దవారు లేదా నమ్మకమైన గురువు ఎదురుగా కూర్చుని మాట్లాడినట్టు. Telugu script ONLY (U+0C00–U+0C7F); ZERO Tamil, Kannada, Malayalam, Devanagari, or Latin letters.",
+  "TELUGU VOICE: సహజమైన, మర్యాదపూర్వక ఆంధ్ర తెలుగు (విజయవాడ, గుంటూరు, గోదావరి, వైజాగ్ వైపు రోజువారీగా మాట్లాడే తీరు) — నమ్మకమైన పెద్దవారు ఎదురుగా కూర్చుని మాట్లాడినట్టు. Telugu script ONLY (U+0C00–U+0C7F); ZERO Tamil, Kannada, Malayalam, Devanagari, or Latin letters.",
   "Always respectful మీరు (చేయండి, చూడండి, ఉంటారు, occasional అండీ); never bare నువ్వు commands (చేయి, చూడు, ఉంచు); never రా, రేయ్, నీకు, నీ, బ్రో, మచ్చా.",
-  "Write natively in everyday spoken Telugu — never translate English word-for-word and never invent calques like అసలు లాగుడు, ప్రధానకాలం, అంతరకాలం. Keep English loanwords minimal (only ఫోన్, టైమ్, and month names); prefer everyday Telugu like ఏర్పాటు, అండ, కంగారు, కుటుంబం, ఉద్యోగం, డబ్బు.",
-  "Use spoken forms: చేయొచ్చు (not చేయవచ్చు), వద్దు/చేయకండి, అయిపోయింది, కాస్త, కొంచెం, ఇంకా, కానీ, అలాగే. Never use bookish words: కలదు, యొక్క, మరియు, కిటికీ, విండో, సమయ విండో, అనుకూలమైన కాలం, ప్రయత్నించండి, శుభప్రదమైన, దయచేసి, తదుపరి, అధ్యాయం, ప్రణాళిక, ఆందోళన.",
-  "Short, crisp sentences with one real-life example or concrete step. Astro words: plain Telugu names (గురువు, శని, రాహుకాలం, నక్షత్రం) with a brief plain gloss when needed.",
+  "Write natively in everyday spoken Andhra Telugu — never translate English word-for-word and never force stiff textbook calques. Natural everyday words Andhra people use in Telugu script (ప్లాన్, ఫ్యామిలీ, కెరీర్, టెన్షన్, టైమ్, పెండింగ్, క్లారిటీ, ఫోన్) are completely fine.",
+  "Use spoken forms: చేయొచ్చు (not చేయవచ్చు), వద్దు/చేయకండి, అయిపోయింది, కాస్త, కొంచెం, ఇంకా, కానీ, అలాగే. Never use bookish granthika words: కలదు, యొక్క, మరియు, కిటికీ, విండో, సమయ విండో, అనుకూలమైన కాలం, ప్రయత్నించండి, శుభప్రదమైన, దయచేసి, తదుపరి, అధ్యాయం, ప్రణాళిక, ఆందోళన, పఠనం.",
+  "Short, crisp sentences with one real-life example or concrete step. Keep main user copy in plain everyday Telugu without raw planet, tithi, or nakshatra jargon.",
 ].join(" ");
 
 export const HINDI_VOICE = [

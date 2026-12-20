@@ -270,9 +270,9 @@ export function v5Rules(f: V2Facts, openersLine: string, banned: string[]): stri
 
 /** Per-part language line (stronger than the global one: parts are written separately). */
 export const V5_LANGUAGE_LINE: Record<ReadingLocale, string> = {
-  en: "Language: English, plain and warm.",
-  te: "Language: Telugu (తెలుగు script) in every text field: casual but respectful, the way a caring elder talks (మీరు, not నువ్వు); everyday words, English only where Telugu speech uses it (career, office, plan), never whole English sentences. Only Telugu letters: never Tamil, Kannada or Malayalam letters or words.",
-  hi: "Language: natural Hindi (देवनागरी) in every text field: warm and respectful (आप), everyday spoken Hindi rather than Sanskrit-heavy words; English only where Hindi speech uses it, never whole English sentences.",
+  en: "Language: warm, grounded, everyday Indian English — like a trusted advisor speaking directly to you; never Western corporate jargon or vague horoscopese.",
+  te: "Language: authentic, warm, respectful spoken Andhra Telugu (ఆంధ్ర తెలుగు, మీరు/-ండి) in Telugu script ONLY (U+0C00–U+0C7F) in every text field. Natural everyday Andhra words in Telugu script (ప్లాన్, ఫ్యామిలీ, టెన్షన్, టైమ్, పెండింగ్, క్లారిటీ) are welcome — never archaic granthika or stiff translationese. STRICT ZERO Tamil, Kannada, Malayalam, Devanagari, or Latin letters.",
+  hi: "Language: natural Hindi (देवनागरी) in every text field: warm and respectful (आप), everyday spoken Hindi rather than Sanskrit-heavy words; zero foreign Indic script.",
 };
 
 // ---------------------------------------------------------------- validator (v5 flags)

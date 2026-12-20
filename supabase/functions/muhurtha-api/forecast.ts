@@ -177,7 +177,7 @@ function categoryMitigation(id: AreaId, lord: P, hard: { s: number; e: number } 
         ),
         t(
           "Keep every recurring bill, EMI, and pending payment on one single list and review it every Sunday.",
-          "ప్రతి నెలవారీ బిల్లు, EMI, రావాల్సిన డబ్బు ఒకే పట్టికలో రాసి ప్రతి ఆదివారం పది నిమిషాలు చూసుకోండి.",
+          "ప్రతి నెలవారీ బిల్లు, ఈఎంఐ, రావాల్సిన డబ్బు ఒకే చోట రాసి ప్రతి ఆదివారం పది నిమిషాలు చూసుకోండి.",
           "हर नियमित बिल, EMI और बकाया रकम एक ही सूची में लिखिए और हर रविवार दस मिनट देखिए।",
         ),
       ];
@@ -185,7 +185,7 @@ function categoryMitigation(id: AreaId, lord: P, hard: { s: number; e: number } 
     if (slow) {
       return [
         t(
-          "Cut silent subscription leaks first and avoid standing guarantee for anyone else's borrowing.",
+          "Stop unused subscriptions and small recurring leaks first, and avoid standing guarantee for anyone else's loan.",
           "తెలియకుండా పోతున్న చిన్న ఖర్చులను ముందు ఆపండి; ఎవరి అప్పుకీ పూచీ ఉండకండి.",
           "बिना पता चले बहने वाले छोटे खर्च पहले रोकिए और किसी और के कर्ज़ की ज़मानत मत दीजिए।",
         ),
@@ -198,7 +198,7 @@ function categoryMitigation(id: AreaId, lord: P, hard: { s: number; e: number } 
     }
     return [
       t(
-        "Automate a fixed savings transfer on payday so higher inflow turns into lasting cushion.",
+        "Set aside a fixed amount into savings on payday itself so extra income stays with you.",
         "జీతం లేదా ఆదాయం వచ్చిన రోజే ఒక స్థిర భాగాన్ని పొదుపులోకి పక్కన పెట్టండి.",
         "आय आते ही एक तय हिस्सा बचत में अलग कीजिए ताकि बढ़ी कमाई टिकाऊ सुरक्षा बने।",
       ),
@@ -231,7 +231,7 @@ function categoryMitigation(id: AreaId, lord: P, hard: { s: number; e: number } 
         "अपने सबसे ठोस काम को मज़बूत महीनों में निर्णय लेने वालों के सामने खुद रखिए — इंतज़ार मत कीजिए।",
       ),
       t(
-        "Pick one high-leverage skill or ownership track and protect 60 uninterrupted minutes for it each morning.",
+        "Pick one important skill or responsibility and give it 60 quiet minutes every morning.",
         "మీ ఎదుగుదలకు నేరుగా ఉపయోగపడే ఒక ముఖ్య పనిని ఎంచుకుని ప్రతి ఉదయం గంటపాటు నిరంతరంగా దానిపై పెట్టండి.",
         "अपनी बढ़त के लिए एक सबसे असरदार कौशल या ज़िम्मेदारी चुनिए और हर सुबह एक घंटा उसी को दीजिए।",
       ),
@@ -349,12 +349,12 @@ function areaLines(c: Chart, id: AreaId, now: number, best: { from: number; to: 
 
   const HEAD_STRONG: Record<AreaId, Tri> = {
     money: t(
-      `${who.en} opens your earning lane right now — clear asks and finished work convert cleanly into cash flow.`,
+      `Money flow looks strong right now — clear asks and finished work turn steadily into income.`,
       `ఇప్పుడు ${who.te} మీ ఆదాయ మార్గాన్ని బలంగా నిలబెడుతున్నారు; పూర్తి చేసిన పనికి స్పష్టమైన ప్రతిఫలం వస్తుంది.`,
       `अभी ${who.hi} आपकी कमाई के रास्ते को मज़बूत कर रहे हैं; पूरा किया गया काम सीधे आय में बदलता है।`,
     ),
     career: t(
-      `${who.en} backs your momentum at work right now — put your sharpest finished work in front of decision-makers.`,
+      `Work rewards steady effort right now — put your best finished work in front of the right people.`,
       `ఇప్పుడు ${who.te} మీ ఉద్యోగ ఎదుగుదలకు అండగా ఉన్నారు; మీరు పూర్తి చేసిన ముఖ్య పనిని పైవారి ముందు స్పష్టంగా ఉంచండి.`,
       `अभी ${who.hi} काम में आपकी रफ़्तार का साथ दे रहे हैं; अपना सबसे ठोस काम निर्णय लेने वालों के सामने रखिए।`,
     ),
@@ -376,7 +376,7 @@ function areaLines(c: Chart, id: AreaId, now: number, best: { from: number; to: 
   };
   const HEAD_STEADY: Record<AreaId, Tri> = {
     money: t(
-      `Income holds steady under ${who.en}, rewarding clean tracking and disciplined follow-through over risky bets.`,
+      `Income holds steady right now, rewarding careful tracking and regular saving over risky bets.`,
       `${who.te} ప్రభావంలో ఆదాయం నిలకడగా ఉంటుంది; కొత్త రిస్కుల కంటే పెండింగ్ లెక్కలు, పొదుపుపై దృష్టి పెట్టడం మేలు.`,
       `${who.hi} के दौर में आय स्थिर रहती है; नए जोखिम से ज़्यादा बकाया वसूली और हिसाब पर ध्यान फल देता है।`,
     ),

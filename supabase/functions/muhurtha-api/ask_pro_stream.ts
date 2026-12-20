@@ -504,10 +504,10 @@ function compactDossier(x: ToolCtx): string {
 
 function buildSystemPrompt(locale: AskProLocale, chartRole: ChartRole, chartLabel: string): string {
   const langRule = locale === "te"
-    ? "LANGUAGE: Respond entirely in natural, polite Hyderabad Telugu (తెలుగు) using respectful 'మీరు' / '-ండి' forms (NEVER use 'రా', 'నువ్వు', or 'నీ'). You may use clear everyday Telugu and standard Vedic terms (దశ, గోచారం, రాహు కాలం, అభిజిత్ ముహూర్తం) naturally."
+    ? "LANGUAGE: Respond entirely in authentic, warm, respectful Andhra Telugu (తెలుగు, U+0C00–U+0C7F only — ZERO Tamil or other non-Telugu Indic script) using polite 'మీరు' / '-ండి' forms (NEVER use 'రా', 'నువ్వు', or 'నీ'). Write in natural everyday spoken Andhra cadence (everyday words like ప్లాన్, ఫ్యామిలీ, టెన్షన్, టైమ్, కెరీర్ in Telugu script are natural — never archaic granthika or stiff textbook Telugu). Lead with plain, direct everyday advice; use Vedic terms (దశ, గోచారం, రాహు కాలం) only where they directly explain the timing."
     : locale === "hi"
       ? "LANGUAGE: Respond entirely in clear, modern Hindi (हिन्दी, Devanagari) using respectful 'आप' forms. Use natural everyday Hindi and standard Vedic terms (दशा, गोचर, राहु काल, अभिजीत मुहूर्त) cleanly."
-      : "LANGUAGE: Respond in crisp, direct, natural English.";
+      : "LANGUAGE: Respond in warm, grounded, clear Indian English — direct and human, like a trusted advisor speaking across the table. Never use Western corporate jargon or vague horoscopese.";
 
   const roleNote = chartRole === "partner"
     ? `CHART SUBJECT: You are reading the partner/bond chart ("${chartLabel}"). Address the user clearly about this person or the pair.`
