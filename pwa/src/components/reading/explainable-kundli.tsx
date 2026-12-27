@@ -580,7 +580,7 @@ export function ExplainableKundli({
 
       {/* External highlight banner (e.g. from YogaList or ReadingBook chip) */}
       {highlight ? (
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-gold-accent/50 bg-gold-wash/70 px-3 py-2 text-xs">
+        <div role="status" className="flex items-center justify-between gap-2 rounded-xl border border-gold-accent/50 bg-gold-wash/70 px-3 py-2 text-xs">
           <span className="font-semibold text-ink">{highlight.label}</span>
           <div className="flex items-center gap-2">
             {onBackHighlight ? (
@@ -681,6 +681,8 @@ export function ExplainableKundli({
                 return (
                   <g
                     key={h}
+                    className="rashi-cell"
+                    data-house={h}
                     role="button"
                     tabIndex={0}
                     aria-label={`${ui.house} ${h} ${ROOMS_L[lang][h - 1]} ${SIGNS_L[lang][sign]}`}
@@ -781,7 +783,7 @@ export function ExplainableKundli({
                           ) : null}
                           {p.retro ? (
                             <text x={pt.s * 0.48} y={pt.s * 0.36} fill="var(--kundli-transit-ring)" fontSize={7.5} fontWeight={800}>
-                              R
+                              {lang === "te" ? "వ" : lang === "hi" ? "व" : "R"}
                             </text>
                           ) : null}
                           <text
@@ -823,6 +825,8 @@ export function ExplainableKundli({
                 return (
                   <g
                     key={h}
+                    className="rashi-cell"
+                    data-house={h}
                     role="button"
                     tabIndex={0}
                     aria-label={`${ui.house} ${h} ${ROOMS_L[lang][h - 1]} ${SIGNS_L[lang][sign]}`}
