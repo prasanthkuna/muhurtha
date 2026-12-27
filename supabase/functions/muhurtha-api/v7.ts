@@ -57,7 +57,7 @@ const TE_EXTRA_BOOKISH = /(అసంపూర్ణత|బహిరంగంగ�
 const SENT_MAX: Record<ReadingLocale, number> = { en: 28, te: 24, hi: 28 };
 const V7_TECH_JARGON: Record<ReadingLocale, RegExp> = {
   en: /\b(kendra|trikona|dusthana|navamsa|ashtakavarga|d9|d10|\d+(st|nd|rd|th)\s+house|house of|houses)\b/i,
-  te: /(?<![\u0c00-\u0c7f])(భావం|భావంలో|స్థానం|స్థానంలో|కేంద్రం|త్రికోణం|నవాంశ|దశాంశ|అష్టకవర్గ|[0-9౦-౯]+వ\s*(ఇంట|భావ|స్థాన))/u,
+  te: /(([0-9౦-౯]+వ|ఒకటో|రెండో|మూడో|నాలుగో|ఐదో|అయిదో|ఆరో|ఏడో|ఎనిమిదో|తొమ్మిదో|పదో|పదకొండో|పన్నెండో)\s*(ఇంట|భావ|స్థాన)|కేంద్రం|త్రికోణం|నవాంశ|దశాంశ|అష్టకవర్గ)/u,
   hi: /(केंद्र|त्रिकोण|नवांश|दशांश|अष्टकवर्ग|[0-9]+वें\s*भाव)/u,
 };
 const syll = (w: string) => {

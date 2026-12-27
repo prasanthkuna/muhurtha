@@ -20,6 +20,7 @@ import { restoreDecodePrev, rewriteDecodeV51, writeChaptersV4 } from "./reading_
 import { removeDecode6, writeDecode6 } from "./decode_v6.ts";
 import { removeV7, writeV7, type V7Screen } from "./v7.ts";
 import { removeLifeGuide, writeLifeGuide } from "./life_guide.ts";
+import { removeStory, writeStory } from "./story.ts";
 import { askAiPreview } from "./ask_ai.ts";
 import { removeScreensPro, writeScreensPro } from "./screens_pro.ts";
 import { v7QueueTick } from "./v7_queue.ts";
@@ -428,6 +429,21 @@ async function serveRequest(req: Request): Promise<Response> {
         ? await removeLifeGuide(adminSupabase, ids[0] ?? "")
         : await writeLifeGuide(adminSupabase, ids, { dryRun: body.dry_run !== false, now: typeof body.now === "string" ? body.now : undefined });
       console.log("[v7_guide]", body.action, ids.map((x: string) => x.slice(0, 8)).join(","), JSON.stringify({ ok: result.ok, error: (result as { error?: string }).error }));
+      return new Response(JSON.stringify(result), { headers: { ...cors, "Content-Type": "application/json" } });
+    }
+    if (body.action === "story_generate" || body.action === "story_remove") {
+      // story1: admin-only trial writer. dry_run defaults true. Does not touch book or guide.
+      const cronSecret = Deno.env.get("PUSH_CRON_SECRET") ?? "";
+      const given = req.headers.get("x-push-cron-secret") ?? "";
+      if (!(cronSecret && given === cronSecret) && !isServiceRoleRequest(req, serviceKey)) {
+        return new Response(JSON.stringify({ error: "forbidden" }), { status: 403, headers: { ...cors, "Content-Type": "application/json" } });
+      }
+      const adminSupabase = createClient(Deno.env.get("SUPABASE_URL") ?? "", serviceKey);
+      const ids = (Array.isArray(body.reading_ids) ? body.reading_ids : [body.reading_id]).map(String).filter(Boolean).slice(0, 3);
+      const result = body.action === "story_remove"
+        ? await removeStory(adminSupabase, ids[0] ?? "")
+        : await writeStory(adminSupabase, ids, { dryRun: body.dry_run !== false, now: typeof body.now === "string" ? body.now : undefined });
+      console.log("[story]", body.action, ids.map((x: string) => x.slice(0, 8)).join(","), JSON.stringify({ ok: result.ok, error: (result as { error?: string }).error }));
       return new Response(JSON.stringify(result), { headers: { ...cors, "Content-Type": "application/json" } });
     }
     if (body.action === "reading_decode6" || body.action === "reading_decode6_remove") {

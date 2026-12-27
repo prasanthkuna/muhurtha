@@ -16,7 +16,7 @@ import { call, editorialEnglish, localizeEditorial, type Ctx, type Flag } from "
 import { featureOn } from "./features.ts";
 import { yogaMeaning } from "./book_labels.ts";
 import { alongLine, AREA_SHORT, type Bi, bestHeavyLine, comfortText, doubleMean, EV_TEXT, gradeText, jobLine, KARAKA, natureText, notesText, PLANET_TE, PROMISE, SOUL, workLine, YOGA } from "./guide_text.ts";
-import { AVOID as AVOID_WORDS, LANG, TE_TAIL as TAIL } from "./plain_voice.ts";
+import { AVOID as AVOID_WORDS, EXAMPLES, LANG, PLAIN, TE_TAIL as TAIL } from "./plain_voice.ts";
 import { heroFacts, stretchRead } from "./classical.ts";
 import { buildSpine, spineText } from "./spine.ts";
 import { stretchRemedies } from "./remedy_engine.ts";
@@ -293,13 +293,15 @@ export const TE_RULES = LANG.te;
 export const TE_TAIL = TAIL;
 function sys(L: ReadingLocale) {
   return [
-    "Write the Vimshottari portion of a private Jyotisha consultation, like a warm, experienced family astrologer speaking across a table so the reader feels deeply seen. Return JSON matching the schema.",
-    "Use only the supplied factors. Follow the Name → Mean → Care point → One act rhythm naturally: name the main and subperiod lords once when helpful, explain how the subperiod shifts the feel of daily life, highlight the honest care point or tradeoff, and close future/current guidance with one concrete act.",
+    "Write a private life reading from the supplied life themes, like someone who knows the person speaking across a table. Return JSON matching the schema.",
+    "Use only the supplied factors. Name the life area in plain words. Never explain house numbers, planets or period labels. Past stretches: past tense, how it may have felt, what it left, no advice. Current and future: what is happening and one concrete act.",
+    PLAIN[L === "hi" ? "hi" : L === "te" ? "te" : "en"],
+    EXAMPLES[L === "hi" ? "hi" : L === "te" ? "te" : "en"],
     "Dates belong to the app. No calendar years or ranges in prose. Each story should add a fresh angle with 2 to 4 vivid sentences mixing crisp short beats and 16-to-24-word flowing sentences. Titles should be short and specific.",
     "SAY IT STRAIGHT: state the lived pattern directly and warmly. NEVER hedge with 'may', 'might', 'could', 'tends to', 'perhaps', 'probably' or 'likely' (and in Telugu NEVER use ఉండొచ్చు / రావచ్చు / అవ్వొచ్చు / కావచ్చు). NEVER use meta engine-speak like 'not especially foregrounded', 'underlying capacity' or 'no notable activation'. Never fabricate unverified past events, promise outcomes, or assume gender, occupation, wealth or relationship status. No medical, legal, fertility or investment predictions.",
     "Under five, discuss home and care. At five to fourteen discuss home, friends, school and play. Never discuss careers, money or romance before eighteen.",
     L === "te"
-      ? "పాఠకుడిని ఎప్పుడూ ‘మీరు’ అని గౌరవంగా సంబోధించండి (నువ్వు, నీకు, రా వద్దు). సహజమైన, ప్రవాహంగా ఉండే హైదరాబాద్ తెలుగులో రాయండి. మహాదశలోని అంతర్దశ రోజువారీ జీవితాన్ని ఎలా మారుస్తుందో ఒక స్పష్టమైన ఉదాహరణతో వివరించండి. ఉండొచ్చు / రావచ్చు / అవ్వొచ్చు అనే సందేహ పదాలు వాడకుండా నేరుగా చెప్పండి. సంకేత పదాలు తప్ప మిగతా వాక్యాలన్నీ తెలుగు లిపిలో ఉండాలి."
+      ? "పాఠకుడిని ఎప్పుడూ ‘మీరు’ అని గౌరవంగా సంబోధించండి (నువ్వు, నీకు, రా వద్దు). సహజమైన, ప్రవాహంగా ఉండే ఆంధ్ర తెలుగులో రాయండి. జీవిత రంగాన్ని రోజువారీ మాటల్లో చెప్పండి. గ్రహాలు, భావాల సంఖ్యలు, దశల పేర్లు వివరించవద్దు. ఉండొచ్చు / రావచ్చు / అవ్వొచ్చు అనే సందేహ పదాలు వాడకుండా నేరుగా చెప్పండి. సంకేత పదాలు తప్ప మిగతా వాక్యాలన్నీ తెలుగు లిపిలో ఉండాలి."
       : L === "hi"
       ? "Write in warm, natural spoken Hindi in Devanagari (आप), direct and grounded with zero lazy hedging."
       : "Write warm, idiomatic, direct English in Latin script with varied editorial sentence rhythm.",
@@ -418,7 +420,7 @@ export function assemble(g: Guide, L: ReadingLocale, outs: Out[]) {
       heavy: p.cl.heavy ? { start_iso: p.cl.heavy.start_iso, end_iso: p.cl.heavy.end_iso, label: L === "te" ? p.cl.heavy.te : p.cl.heavy.en } : null,
       remedies: (L === "te" ? p.remedies.te : L === "hi" ? p.remedies.hi : p.remedies.en).map((x) => ({ planet: x.planet, category: x.category, kind: x.kind, text: x.text, why: x.why, day: x.day })) })),
     timeline: g.timeline.map((x) => ({ planet: x.planet, start_iso: iso(x.s), end_iso: iso(x.e), tone: x.tone, current: x.current })),
-    life_areas: g.life_areas.map((x) => ({ id: x.id, h: x.h, strength: x.strength, windows: x.windows.map((w) => ({ start_iso: iso(w.s), end_iso: iso(w.e), outcome: w.outcome, md: w.md, ad: w.ad, tense: w.tense })) })),
+    life_areas: g.life_areas.map((x) => ({ id: x.id, h: x.h, strength: x.strength, promise: L === "te" ? x.promise_te : x.promise, windows: x.windows.map((w) => ({ start_iso: iso(w.s), end_iso: iso(w.e), outcome: w.outcome, md: w.md, ad: w.ad, tense: w.tense })) })),
     mds: g.mds.map((m) => {
       const o = (outs.find((x) => x.__name === `md_${m.planet.toLowerCase()}`) ?? {}) as { title?: string; gist?: string; opening?: string; turning?: string; ending?: string; now_suggestion?: string; ads?: { id: string; title: string; story: string; tip: string }[] };
       const at = new Map((o.ads ?? []).map((x) => [x.id, x]));

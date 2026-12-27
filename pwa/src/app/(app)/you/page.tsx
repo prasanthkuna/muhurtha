@@ -22,6 +22,8 @@ import { edition, isCardBook, type Chip } from "@/lib/consultation";
 import { buildChartModelFromBook, extractChartModel, type ChartPlanet } from "@/lib/kundli-engine";
 import { isChildStage } from "@/lib/life-stage";
 import { currentPeriod, v7User } from "@/lib/v7";
+import { storyOf } from "@/lib/story";
+import { StoryYou } from "@/components/story/story-screens";
 
 type Lang = "en" | "te" | "hi";
 
@@ -129,6 +131,7 @@ export default function YouPage() {
   const isChild = isChildStage(activeLifeStage);
   const v7 = !isChild && v7User(userId) ? views?.v7 : views?.v7 ?? null;
   const book = !isChild ? edition(v7?.book, locale) : undefined;
+  const story = !isChild ? storyOf(v7?.story, locale) : undefined;
   const v7Decode = !isChild && v7?.decode && v7.locale === locale ? v7.decode : null;
 
   const chartModel = useMemo(() => {
@@ -136,6 +139,7 @@ export default function YouPage() {
     return extractChartModel(v7, forecast);
   }, [book, v7, forecast]);
 
+  if (story) return <StoryYou story={story} v7={v7} />;
   if (loading && !forecast) return <LoadingState message={t("fc.loading")} />;
   if (error || !forecast) {
     return (

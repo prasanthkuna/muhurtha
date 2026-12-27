@@ -8,6 +8,7 @@
  */
 import { NAK_EN, SIGN_EN, type Chart, type P } from "./vedic_core.ts";
 import { bookYogas, evidenceChips, type BookYoga, type Chip, type Lang } from "./book_labels.ts";
+import { voice } from "./plain_voice.ts";
 
 export const BOOK_VERSION = "consultation2";
 type Language = Lang;
@@ -155,7 +156,7 @@ export const TAMIL_IN_TELUGU = /[ఱఴ]/u;
 // Allow natural planet/star/sign/dasha names when grounded in everyday life; still block raw house numbers and textbook jargon walls.
 const JARGON: Record<Language, RegExp> = {
   en: /\b(jyotisha|kendra|trikona|dusthana|navamsa|ashtakavarga|d9|d10|\d+(st|nd|rd|th)\s+house|house of|houses)\b/i,
-  te: /(?<![\u0c00-\u0c7f])(భావం|భావంలో|స్థానం|స్థానంలో|కేంద్రం|త్రికోణం|నవాంశ|దశాంశ|అష్టకవర్గ|[0-9౦-౯]+వ\s*(ఇంట|భావ|స్థాన))/u,
+  te: /(([0-9౦-౯]+వ|ఒకటో|రెండో|మూడో|నాలుగో|ఐదో|అయిదో|ఆరో|ఏడో|ఎనిమిదో|తొమ్మిదో|పదో|పదకొండో|పన్నెండో)\s*(ఇంట|భావ|స్థాన)|కేంద్రం|త్రికోణం|నవాంశ|దశాంశ|అష్టకవర్గ)/u,
 };
 const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
 const limits = (lang: Language) => lang === "te"
@@ -233,7 +234,7 @@ export async function composeBook(c: Chart, lang: Language, generate: Generate):
   const facts = natalEvidence(c), ids = Object.keys(facts);
   const plan = planBook(c, facts);
   if (!validPlan(plan, ids)) return null;
-  const system = writer + (lang === "te"
+  const system = writer + "\n" + voice(lang === "te" ? "te" : "en") + (lang === "te"
     ? "\nనేరుగా సహజమైన, గౌరవప్రదమైన హైదరాబాద్ తెలుగులో రాయండి. ఎప్పుడూ ‘మీరు’ అని సంబోధించండి (నువ్వు, నీకు, రా వద్దు). ఎదురుగా కూర్చున్న అనుభవజ్ఞుడైన జ్యోతిష్కుడు ఆత్మీయంగా మాట్లాడినట్లు ప్రవాహంగా రాయండి; అనువాదం లాగా అనిపించే చిన్నచిన్న ముక్కల వాక్యాలు వద్దు. ఉండొచ్చు / రావచ్చు / అవ్వొచ్చు అనే సందేహ పదాలు వాడకుండా స్పష్టంగా చెప్పండి. ముఖ్య గ్రహం లేదా నక్షత్రం పేరును అవసరమైన చోట ఒకసారి సహజంగా రాసి వెంటనే జీవిత అర్థాన్ని వివరించండి. స్థానం సంఖ్యలు (పదో స్థానం, నాలుగో భావం), తమిళ పదాలు, ఆంగ్ల లిపి వాడవద్దు. శీర్షికలు, ప్రతి వాక్యం తెలుగులోనే ఉండాలి."
     : "\nWrite warm, idiomatic, confident English in Latin script with varied sentence rhythm.");
   async function draft(group: Brief[], avoid: string[] = []) {
@@ -293,10 +294,18 @@ export async function composeBook(c: Chart, lang: Language, generate: Generate):
     let res = await settle(drafts.find(item => item?.id === brief.id), brief);
     if (!res.card) {
       console.log("[book]", lang, brief.id, "repair", res.issue);
-      if (++repairs > 3) { console.log("[book]", lang, "too many repairs"); return null; }
+      if (++repairs > 6) { console.log("[book]", lang, "too many repairs"); return null; }
       const [again] = await draft([brief], cards.map(x => x.title));
       res = await settle(again, brief);
-      if (!res.card) { console.log("[book]", lang, brief.id, "rejected", res.issue); return null; }
+      if (!res.card) {
+        const optional = ["authority", "learning", "distance", "friction", "home"].includes(brief.id);
+        if (optional && cards.length + (plan.length - plan.indexOf(brief) - 1) >= 8) {
+          console.log("[book]", lang, brief.id, "skipped", res.issue);
+          continue;
+        }
+        console.log("[book]", lang, brief.id, "rejected", res.issue);
+        return null;
+      }
     }
     cards.push({ ...res.card, chips: evidenceChips(c, res.card.basis, lang) });
   }  return { version: BOOK_VERSION, locale: lang, lagna: c.lagna, moon: c.moonSign,

@@ -77,6 +77,7 @@ Deno.test("card prose allows grounded planet/sign names while blocking house num
   assertEquals(cardIssue(te, brief, "te", new Set()), null);
   assertEquals(cardIssue({ ...te, gist: "శని మీకు సహనాన్ని ఇస్తాడు. " + te.gist }, brief, "te", new Set()), null);
   assertEquals(cardIssue({ ...te, gist: "పదో స్థానంలో ఈ బలం కనిపిస్తుంది. " + te.gist }, brief, "te", new Set()), "jargon");
+  assertEquals(cardIssue({ ...te, gist: "మీ స్థానం ఇంట్లో స్థిరంగా ఉంటుంది. " + te.gist }, brief, "te", new Set()), null);
 });
 
 Deno.test("publication is atomic and an uncertain chart never calls the writer", async () => {

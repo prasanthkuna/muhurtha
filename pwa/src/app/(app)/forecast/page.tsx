@@ -17,6 +17,8 @@ import { currentPeriod, v7MonthYear } from "@/lib/v7";
 import { cn } from "@/components/ui/cn";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Surface } from "@/components/ui/surface";
+import { storyOf } from "@/lib/story";
+import { StoryForecast } from "@/components/story/story-screens";
 
 const COLS: AreaId[] = ["money", "career", "relationship", "children", "health"];
 const BOOK_CHAPTER_FOR_AREA: Record<AreaId, string> = {
@@ -53,6 +55,8 @@ export default function ForecastPage() {
   const { openPaywall } = usePaywall();
   const { forecast, error, loading } = useForecast();
 
+  const story = storyOf(views?.v7?.story, locale);
+  if (story) return <StoryForecast story={story} />;
   if (loading && !forecast) return <LoadingState message={t("fc.loading")} />;
   if (error || !forecast) return <EmptyState title={t("nav.forecast")} body={t("fc.unavailable")} testId="forecast-loaded" />;
 
