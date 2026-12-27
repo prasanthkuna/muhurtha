@@ -209,8 +209,11 @@ export function WelcomeScreen({ panchang }: { panchang: PublicPanchang | null })
   const copy = HERO_COPY[lang];
   const router = useRouter();
   const [next, setNext] = useState("/calendar");
+  const [cleanupWarning,setCleanupWarning]=useState(false);
   useEffect(() => {
-    const n = new URLSearchParams(window.location.search).get("next");
+    const q = new URLSearchParams(window.location.search);
+    const n = q.get("next");
+    setCleanupWarning(q.get("notificationCleanup")==="unconfirmed");
     if (n) setNext(safeAppNext(n));
   }, []);
   const [busy, setBusy] = useState(false);
@@ -272,6 +275,7 @@ export function WelcomeScreen({ panchang }: { panchang: PublicPanchang | null })
       </header>
 
       <main className="mt-6 flex-1 space-y-6">
+        {cleanupWarning ? <p role="alert" className="rounded-xl border border-warning-ink/30 bg-paper p-3 text-sm text-warning-ink">{lang==="te"?"సైన్ అవుట్ చేసిన తర్వాత ఈ పరికరంలో అలర్ట్లు ఆగాయని నిర్ధారించలేకపోయాం. బ్రౌజర్ సెట్టింగ్స్‌లో ముహూర్త నోటిఫికేషన్లను ఆఫ్ చేయండి.":lang==="hi"?"साइन आउट होने के बाद इस डिवाइस के अलर्ट बंद होने की पुष्टि नहीं हुई। ब्राउज़र सेटिंग्स में मुहूर्त की सूचनाएँ बंद करें।":"Signed out, but this device's alerts could not be confirmed off. Turn off Muhūrta notifications in browser settings."}</p>:null}
         {/* Hero Card: Cross-check your past. Know your pattern. */}
         <section className="surface-hero rounded-hero border border-gold-accent/20 p-5 shadow-hero" data-testid="welcome-hero">
           <p className="t-eyebrow">{copy.eyebrow}</p>

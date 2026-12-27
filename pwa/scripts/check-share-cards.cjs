@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- standalone CommonJS test harness */
 /* Dependency-free test runner using the existing TypeScript devDependency.
  * npm install then node scripts/check-share-cards.cjs [output-directory]
  */

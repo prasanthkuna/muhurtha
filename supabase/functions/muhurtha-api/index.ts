@@ -8,6 +8,7 @@ import {
   pushBriefLine,
   pushVerdict,
   pushSavedEvents,
+  flushPushReadyRequests,
   migrateLegacyPacks,
   pushChartMoments,
   startGoldenReading,
@@ -42,8 +43,9 @@ async function runLlmProbe(body: Record<string, unknown>): Promise<Record<string
   if (body.low !== false) out.low = await lunaProbe("low");
   return out;
 }
-import { dispatchDuePush, recordPushClick } from "./push.ts";
-import { invitePreview, pushPlanMoments, quickMatch } from "./bond.ts";
+import { dispatchDuePush } from "./push.ts";
+import { UUID_RE } from "./notification_controls.ts";
+import { flushBondReadyNotifications, invitePreview, pushPlanMoments, quickMatch } from "./bond.ts";
 import { panchangToday, StarInputError, starTeaser } from "./star_public.ts";
 import { ensurePlan, type PlanCode, PRO_PLANS, razorpayConfig } from "./razorpay.ts";
 import type { AppLocale } from "./vedic_labels.ts";
@@ -244,10 +246,14 @@ async function serveRequest(req: Request): Promise<Response> {
     }
 
     if (body.action === "notification_click") {
-      // Public, best effort: the service worker reports a notification tap (no personal data).
-      const admin = createClient(Deno.env.get("SUPABASE_URL") ?? "", serviceKey);
-      const ok = await recordPushClick(admin, String(body.sid ?? ""), String(body.nid ?? ""), String(body.click_action ?? "open"));
-      return new Response(JSON.stringify({ ok }), { headers: { ...cors, "Content-Type": "application/json" } });
+      // Capability is scoped to one accepted delivery; no account/subscription-only mutation.
+      const id=String(body.delivery_id??""), token=String(body.click_token??""), action=String(body.click_action??"open");
+      const reply=(ok:boolean,status:number)=>new Response(JSON.stringify({ok}),{status,headers:{...cors,"Content-Type":"application/json","Cache-Control":"no-store"}});
+      if(!UUID_RE.test(id)||!UUID_RE.test(token)||!["open","quiet_today"].includes(action)) return reply(false,400);
+      const admin=createClient(Deno.env.get("SUPABASE_URL")??"",serviceKey);
+      const {data,error}=await admin.rpc("record_push_click",{p_delivery_id:id,p_click_token:token,p_action:action});
+      if(error) return reply(false,503);
+      return reply(data===true,data===true?200:404);
     }
 
     if (body.action === "funnel_event") {
@@ -535,6 +541,10 @@ async function serveRequest(req: Request): Promise<Response> {
         });
       }
       const adminSupabase = createClient(Deno.env.get("SUPABASE_URL") ?? "", serviceKey);
+      if (!body.dry_run) {
+        const {error}=await adminSupabase.rpc("expire_push_deliveries",{p_now:new Date().toISOString()});
+        if(error) throw error;
+      }
       const result = await dispatchDuePush(adminSupabase, Date.now(), pushChartMoments, pushBondMoments, {
         briefLine: pushBriefLine,
         savedEvents: pushSavedEvents,
@@ -542,6 +552,12 @@ async function serveRequest(req: Request): Promise<Response> {
         planMoments: pushPlanMoments,
         dryRun: Boolean(body.dry_run),
       });
+      if (!body.dry_run) {
+        try { await flushPushReadyRequests(adminSupabase); }
+        catch (e) { console.warn("[push_dispatch] ready requests failed", e instanceof Error ? e.message : String(e)); }
+        try { await flushBondReadyNotifications(adminSupabase); }
+        catch (e) { console.warn("[push_dispatch] bond ready requests failed", e instanceof Error ? e.message : String(e)); }
+      }
       if (result.considered > 0 || result.suppressed > 0) console.log("[push_dispatch]", JSON.stringify(result));
       return new Response(JSON.stringify(result), {
         headers: { ...cors, "Content-Type": "application/json" },

@@ -499,18 +499,35 @@ function progressOf(row: PairRow | null) {
 
 /** Month guide ready → tell both partners (prepared guides only; a waiting user sees it live). */
 export const onPairReady: PairReadyHook = async (admin, row) => {
-  if (row.kind !== "bond_month" || row.requested_by) return;
+  if (row.kind !== "bond_month" || row.requested_by || row.notified_at) return;
   const { data: link } = await admin.from("partner_links").select("*").eq("id", row.link_id).maybeSingle();
-  if (!link) return;
+  if (!link || link.status === "unlinked") return;
   const l = link as LinkRow;
   const viewerId = (row.facts as MonthFacts & { viewer_profile_id?: string })?.viewer_profile_id ?? l.owner_profile_id;
+  if (viewerId !== l.owner_profile_id && viewerId !== l.partner_profile_id) return;
   const otherName = (row.facts as MonthFacts).b_name;
-  await sendOneOffToProfile(admin, viewerId, `bond_month:${row.period_key}:${row.locale}`, "bond_month_ready", (lc) => {
+  const key = `bond_month:${row.id}`;
+  const results = await sendOneOffToProfile(admin, viewerId, key, "bond_month_ready", (lc) => {
     const c = BOND_PUSH[bondLoc(lc)];
     return { title: c.monthReadyTitle, body: c.monthReadyBody(otherName), url: "/bond?tab=month&src=push_bond_month", open: c.open };
   }, { pref: "bond", localeRaw: row.locale });
-  await admin.from("pair_readings").update({ notified_at: new Date().toISOString() }).eq("id", row.id);
+  if (results.some(r => r.ok)) {
+    const { error } = await admin.from("pair_readings").update({ notified_at: new Date().toISOString() }).eq("id", row.id);
+    if (error) throw error;
+  }
 };
+
+/** Revisit completed scheduled guides after quiet hours or a lost ready hook.
+ * The durable logical delivery key controls retries and prevents duplicate sends. */
+export async function flushBondReadyNotifications(admin: SupabaseClient) {
+  const {data,error}=await admin.from("pair_readings").select("*").eq("kind","bond_month").eq("status","ready")
+    .is("requested_by",null).is("notified_at",null).gt("ready_at",new Date(Date.now()-12*3600_000).toISOString())
+    .order("ready_at").limit(30);
+  if(error) throw error;
+  for(const row of data??[]) {
+    try{await onPairReady(admin,row as PairRow);}catch(e){console.warn("[bond] scheduled ready notification failed",String(e));}
+  }
+}
 
 export async function sweepPairReadings(admin: SupabaseClient, opts?: { responseId?: string; limit?: number }) {
   let q = admin.from("pair_readings").select("*").eq("status", "generating");

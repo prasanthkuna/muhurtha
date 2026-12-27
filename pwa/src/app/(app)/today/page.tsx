@@ -17,7 +17,6 @@ import { PrimaryButton } from "@/components/editorial/primary-button";
 import { TodayTimingPanel } from "@/components/today/today-timing-panel";
 import { ShareCardButton } from "@/components/share/share-button";
 import { InstallChip } from "@/components/pwa/install-chip";
-import { formatWindowRange } from "@/lib/format-time";
 import { clip } from "@/lib/share/builders";
 import { shareActionLabel } from "@/lib/share/card-types";
 import { useAppData } from "@/context/app-data-context";

@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { Suspense, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
 import { CalendarBlank, CaretDown, ChatCircleText, CheckCircle, LockSimple, Sparkle, WarningCircle } from "@phosphor-icons/react";
 import { GrahaIcon } from "@/components/celestial/graha-icon";
 import { LoadingState } from "@/components/editorial/loading-state";
@@ -52,14 +54,24 @@ function formatSpan(from: string, to: string, locale: AppLocale): string {
   return a === b ? a : `${a} – ${b}`;
 }
 
-export default function ForecastPage() {
+function ForecastInner() {
   const { t, locale } = useLocale();
   const { isPro, views } = useAppData();
   const { openPaywall } = usePaywall();
   const { forecast, error, loading } = useForecast();
+  const q=useSearchParams();
+  const focusPeriod=q.get("src")?.startsWith("push_")?q.get("period"):null;
 
   const story = storyOf(views?.v7?.story, locale);
-  if (story) return <StoryForecast story={story} isPro={isPro} onUnlock={() => openPaywall("calendar")} />;
+  const actualFocus=focusPeriod==="current"||focusPeriod===forecast?.running.from?"current":
+    focusPeriod==="next"||focusPeriod===forecast?.next?.from?"next":null;
+  useEffect(()=>{
+    if(!story&&forecast&&actualFocus){
+      const frame=requestAnimationFrame(()=>document.getElementById("forecast-"+actualFocus)?.scrollIntoView({block:"start"}));
+      return()=>cancelAnimationFrame(frame);
+    }
+  },[story,forecast,actualFocus]);
+  if (story) return <StoryForecast story={story} isPro={isPro} onUnlock={() => openPaywall("calendar")} focusPeriod={focusPeriod} />;
   if (loading && !forecast) return <LoadingState message={t("fc.loading")} />;
   if (error || !forecast) return <EmptyState title={t("nav.forecast")} body={t("fc.unavailable")} testId="forecast-loaded" />;
 
@@ -78,7 +90,8 @@ export default function ForecastPage() {
   return (
     <div className="space-y-4 pb-4" data-testid="forecast-loaded">
       {/* 1. Where You Are Now (Hero) */}
-      <Surface variant="hero" className="space-y-3">
+      {focusPeriod&&!actualFocus&&<p className="rounded-2xl bg-sunken p-3 text-sm text-ink-secondary">{locale==="te"?"ఆ దశ ఇప్పుడు అందుబాటులో లేదు.":locale==="hi"?"वह अवधि अब उपलब्ध नहीं है।":"That exact period is no longer available."}</p>}
+      <Surface id="forecast-current" variant="hero" className="space-y-3 scroll-mt-20">
         <p className="t-eyebrow">{t("fc.whereNow")}</p>
         <div className="flex items-center gap-3">
           <div className="flex shrink-0 items-center -space-x-1.5">
@@ -99,7 +112,7 @@ export default function ForecastPage() {
           <p className="rounded-2xl bg-paper/80 px-3.5 py-2.5 text-sm text-ink ring-1 ring-line/60">{period.ad.suggestion}</p>
         ) : null}
         {nextAd || forecast.next ? (
-          <div className="rounded-2xl bg-sunken/70 p-3.5 space-y-1">
+          <div id="forecast-next" className="rounded-2xl bg-sunken/70 p-3.5 space-y-1 scroll-mt-20">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <p className="t-meta flex items-center gap-1.5 font-semibold text-gold-text">
                 <GrahaIcon graha={nextAd?.planet ?? forecast.next?.planet.en ?? "Jupiter"} size={16} decorative />
@@ -345,3 +358,5 @@ export default function ForecastPage() {
     </div>
   );
 }
+
+export default function ForecastPage(){return <Suspense fallback={<LoadingState/>}><ForecastInner/></Suspense>;}

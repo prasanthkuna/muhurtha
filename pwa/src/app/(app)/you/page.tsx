@@ -1,7 +1,8 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { LoadingState } from "@/components/editorial/loading-state";
 import { L } from "@/components/forecast/bits";
 import { useForecast } from "@/components/forecast/use-forecast";
@@ -28,6 +29,7 @@ import { isChildStage } from "@/lib/life-stage";
 import { currentPeriod, v7User } from "@/lib/v7";
 import { storyOf } from "@/lib/story";
 import { StoryYou } from "@/components/story/story-screens";
+import { NOTIFICATION_UUID } from "@/lib/notification-routing";
 
 type Lang = "en" | "te" | "hi";
 
@@ -119,13 +121,29 @@ function scrollToId(id: string) {
   el.focus({ preventScroll: true });
 }
 
-export default function YouPage() {
+function YouInner() {
   const { t, locale } = useLocale();
   const lang: Lang = locale === "te" || locale === "hi" ? locale : "en";
   const copy = COPY[lang];
 
-  const { views, userId, activeLifeStage, activeChartProfileId } = useAppData();
+  const { views, pack, refresh, userId, activeLifeStage, activeChartProfileId } = useAppData();
   const { forecast, error, loading } = useForecast();
+  const q=useSearchParams();
+  const isAlert=q.get("src")?.startsWith("push_");
+  const rawHouse=q.get("house");
+  const focusHouse=isAlert && rawHouse && /^(?:[1-9]|1[0-2])$/.test(rawHouse)?Number(rawHouse):null;
+  const focusLens=isAlert?q.get("lens"):null;
+  const readyReading=isAlert && NOTIFICATION_UUID.test(q.get("reading")??"")?q.get("reading"):null;
+  const readingAttempt=useRef("");
+  const [refreshedReading,setRefreshedReading]=useState("");
+  const unavailable={en:"The exact reading or house is not available in this chart.",te:"ఈ జాతకంలో ఆ రీడింగ్ లేదా భావం ఖచ్చితంగా అందుబాటులో లేదు.",hi:"इस कुंडली में वह रीडिंग या भाव निश्चित रूप से उपलब्ध नहीं है।"}[lang];
+  useEffect(()=>{
+    if(!readyReading || !userId || pack?.readingId===readyReading)return;
+    const key=userId+":"+readyReading;
+    if(readingAttempt.current===key)return;
+    readingAttempt.current=key;
+    void refresh().finally(()=>setRefreshedReading(key));
+  },[readyReading,userId,pack?.readingId,refresh]);
 
   const [chartConfirmed, setChartConfirmed] = useState(false);
   useEffect(() => {
@@ -152,7 +170,29 @@ export default function YouPage() {
     return extractChartModel(v7, forecast);
   }, [book, v7, forecast]);
 
-  if (story) return <StoryYou story={story} v7={v7} />;
+  useEffect(()=>{
+    if(story||!isAlert)return;
+    if(focusHouse && chartConfirmed && chartModel && forecast?.identity.lagna){
+      setSelectedHouse(focusHouse);
+      const frame=requestAnimationFrame(()=>scrollToId("chart"));
+      return()=>cancelAnimationFrame(frame);
+    }
+    if(focusLens && !focusHouse && book){
+      const category:{[k:string]:string}={career:"work",money:"wealth",relationship:"relationship",children:"home",health:"mind",family:"home",wealth:"wealth",work:"work",home:"home",self:"portrait"};
+      const id=category[focusLens];
+      if(id && book.chapters.some(c=>c.id===id)){
+        const frame=requestAnimationFrame(()=>scrollToId("part-"+id));
+        return()=>cancelAnimationFrame(frame);
+      }
+    }
+  },[story,isAlert,focusHouse,focusLens,chartConfirmed,chartModel,forecast?.identity.lagna,book]);
+
+  if(readyReading && pack?.readingId!==readyReading){
+    if(refreshedReading!==userId+":"+readyReading)return <LoadingState message={t("fc.loading")}/>;
+    return <EmptyState title={t("nav.me")} body={unavailable}/>;
+  }
+
+  if (story) return <StoryYou story={story} v7={v7} focusHouse={focusHouse} focusLens={focusLens} />;
   if (loading && !forecast) return <LoadingState message={t("fc.loading")} />;
   if (error || !forecast) {
     return (
@@ -220,6 +260,7 @@ export default function YouPage() {
 
   return (
     <div className="space-y-4 pb-2" data-testid="you-loaded" lang={lang}>
+      {focusHouse && (!chartConfirmed||!chartModel||!id.lagna) && <p className="rounded-2xl bg-paper p-3 text-sm text-ink-secondary" data-testid="alert-house-unavailable">{unavailable}</p>}
       {/* 1. THIS IS YOU */}
       <Surface variant="hero" className="space-y-3" data-testid="you-identity">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -485,6 +526,10 @@ export default function YouPage() {
       <SadeSatiCard forecast={forecast} locale={locale} />
     </div>
   );
+}
+
+export default function YouPage() {
+  return <Suspense fallback={<LoadingState/>}><YouInner/></Suspense>;
 }
 
 function Fact({ k, v }: { k: string; v: ReactNode }) {

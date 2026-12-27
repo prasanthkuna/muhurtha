@@ -14,6 +14,7 @@ import { useAppData } from "@/context/app-data-context";
 import { prefetchBondStatus } from "@/lib/bond";
 import { prefetchCalendar } from "@/lib/cal-cache";
 import { PendingInviteAccept } from "@/components/bond/pending-invite";
+import { PushDefaultCard } from "@/components/engagement/push-default-card";
 import { NotificationInbox } from "@/components/engagement/notification-inbox";
 import { motion } from "motion/react";
 import {
@@ -208,6 +209,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           })}
         </div>
       </nav>
+      <PushDefaultCard />
       <CentralGlossarySheet open={glossaryOpen} onClose={() => setGlossaryOpen(false)} />
     </div>
   );

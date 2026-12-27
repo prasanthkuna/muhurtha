@@ -8,15 +8,18 @@ import { Sheet } from "@/components/ui/sheet";
 
 /** Themed install sheet: Chrome's real prompt when available, otherwise menu steps. */
 export function InstallSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { t } = useLocale();
+  const { t,locale } = useLocale();
   const { canPrompt, promptInstall, installed } = usePwaInstall();
   const [manual, setManual] = useState(false);
   const [done, setDone] = useState(false);
+  const [requested,setRequested]=useState(false);
+  const requestedCopy=locale==="te"?"ఇన్‌స్టాల్ అభ్యర్థన ఇచ్చారు. ఫోన్ పూర్తి చేసే వరకు వేచి ఉండండి.":locale==="hi"?"इंस्टॉल अनुरोध दिया है। फ़ोन पर पूरा होने तक प्रतीक्षा करें।":"Install requested. Wait for your device to finish.";
 
   useEffect(() => {
     if (!open) {
       setManual(false);
       setDone(false);
+      setRequested(false);
     }
   }, [open]);
 
@@ -28,7 +31,7 @@ export function InstallSheet({ open, onClose }: { open: boolean; onClose: () => 
 
   async function install() {
     const r = await promptInstall();
-    if (r === "accepted") setDone(true);
+    if (r === "accepted") setRequested(true);
     else if (r === "unavailable") setManual(true);
     else onClose();
   }
@@ -49,7 +52,7 @@ export function InstallSheet({ open, onClose }: { open: boolean; onClose: () => 
 
         {done ? (
           <p className="mt-4 rounded-xl bg-success-wash px-4 py-3 text-sm font-medium text-success-ink">{t("install.done")}</p>
-        ) : manual || !canPrompt ? (
+        ) : requested ? <p role="status" className="mt-4 rounded-xl bg-gold-wash p-3 text-sm text-ink">{requestedCopy}</p> : manual || !canPrompt ? (
           <div className="mt-4 rounded-[1.25rem] border border-line bg-paper shadow-card p-4">
             <p className="text-sm font-semibold text-ink">{t("install.manualTitle")}</p>
             <ol className="mt-2 space-y-2 text-sm text-ink-secondary">
@@ -67,7 +70,7 @@ export function InstallSheet({ open, onClose }: { open: boolean; onClose: () => 
         ) : null}
 
         <div className="mt-5 flex gap-2">
-          {!done && canPrompt && !manual ? (
+          {!done && !requested && canPrompt && !manual ? (
             <button
               type="button"
               onClick={() => void install()}

@@ -79,17 +79,14 @@ import { isQuotaCap, isTransientLlmError } from "./llm_policy.ts";
 import { ASK_V2_PROMPT_VERSION, askWithLlm, normalizeQuestion, type AskContext, type AskLlmAnswer } from "./ask_v2.ts";
 import { type PushVerdict, sendReadingReadyToProfile } from "./push.ts";
 import {
-  getNotificationInbox,
-  markNotificationsRead,
-  normalizePrefs,
-  pingTodayOpened,
+  PRESET_PREFS,
   previewPushForProfile,
   pushConfigured,
   sendTestToProfile,
-  updatePushSettings,
   vapidPublicKey,
   type PushPreset,
 } from "./push.ts";
+import { accountPrefs, explicitPrefs, validPushEndpoint, validSubscriptionKeys, validTimezone, UUID_RE, CLOCK_RE } from "./notification_controls.ts";
 import {
   allAntardashasFromMahadashas,
   antardashasInMahadasha,
@@ -3506,36 +3503,95 @@ async function loadV2Pack(
 
 type V2Progress = JobProgress;
 
-/** Reading-ready hook: schedule localized notifications and send the "ready" push. */
-const onReadingReady: ReadyHook = async (admin, reading, job) => {
-  const { data: profile } = await admin.from("profiles").select(
-    "id, current_city, current_timezone, current_lat, current_lng, display_name, language_code, explanation_mode, onboarding_intent",
-  ).eq("id", reading.profile_id).maybeSingle();
-  if (!profile) return;
-  const prof = profile as ProfRow;
-  const bi = await getBirthInput(admin, reading.birth_input_id, reading.profile_id).catch(() => null);
-  if (!bi) return;
-  const tz = prof.current_timezone ?? "Asia/Kolkata";
-  const dateStr = todayInTimezone(tz);
-  const pack = readingToPack(reading, prof, dateStr);
-  try {
-    await persistNotificationSchedule(admin, pack, prof, bi, reading.locale as AppLocale, dailyTimingFacts(prof, dateStr, 7, tz));
-  } catch (e) {
-    console.warn("[reading] notification schedule failed", errorMessage(e));
+/** Resolve the actual latest chart reading, never trust a client supplied job ID. */
+async function currentPushReading(admin:SupabaseClient,profile:ProfRow,chartId:string|null,locale:AppLocale):Promise<ReadingRow|null> {
+  const biRaw = chartId && chartId!=="self"
+    ? await getBirthInput(admin,(await getChartProfile(admin,chartId,profile.id)).birth_input_id,profile.id)
+    : await getLatestBirthInput(admin,profile.id);
+  const bi = await withBirthPlacePrecision(biRaw);
+  if(!bi) return null;
+  const subject = await chartSubjectName(admin,profile,bi);
+  return await findReading(admin,bi.id,locale,await birthHashFor(bi,subject),{withContent:false});
+}
+async function requestReadingReady(admin:SupabaseClient,profile:ProfRow,body:Record<string,unknown>,locale:AppLocale,subscriptionId:string) {
+  const chartId=typeof body.chart_profile_id==="string"?body.chart_profile_id.trim():null;
+  if(chartId && chartId!=="self" && !UUID_RE.test(chartId)) throw new ActionError("chart_profile_not_found","Chart profile not found",404);
+  const reading=await currentPushReading(admin,profile,chartId,locale);
+  if(!reading) return {readyRequested:false,reason:"reading_not_pending"};
+  if(reading.status==="ready") return {readyRequested:false,readyAlreadyComplete:true};
+  const job=await latestJob(admin,reading.id);
+  if(!job || job.profile_id!==profile.id || !["queued","running","processing","succeeded"].includes(job.status)) return {readyRequested:false,reason:"reading_not_pending"};
+  const {error}=await admin.from("push_ready_requests").upsert({
+    job_id:job.id,profile_id:profile.id,subscription_id:subscriptionId,requested_at:new Date().toISOString(),cancelled_at:null,
+  },{onConflict:"job_id,subscription_id"});
+  if(error) throw error;
+  // A completion racing this request is picked up by the cron flush, even when its
+  // onReady hook already finished. No background generation is started here.
+  if(job.status==="succeeded") await deliverPushReadyJob(admin,job.id);
+  return {readyRequested:true,jobId:job.id};
+}
+
+async function deliverPushReadyJob(admin:SupabaseClient,jobId:string):Promise<number> {
+  const {data:job,error:je}=await admin.from("generation_jobs").select("id,profile_id,reading_id,status,finished_at").eq("id",jobId).maybeSingle();
+  if(je) throw je;
+  if(!job || job.status!=="succeeded" || !job.finished_at) return 0;
+  const {data:reqs,error:re}=await admin.from("push_ready_requests").select("subscription_id,profile_id,requested_at")
+    .eq("job_id",jobId).eq("profile_id",job.profile_id).is("notified_at",null).is("cancelled_at",null);
+  if(re) throw re;
+  if(!reqs?.length) return 0;
+  const cancel=async()=>{
+    const {error}=await admin.from("push_ready_requests").update({cancelled_at:new Date().toISOString()}).eq("job_id",jobId).is("notified_at",null);
+    if(error) throw error;
+  };
+  const key="ready:"+jobId;
+  // An accepted durable retry may have completed since the last hook.
+  const {data:accepted,error:ae}=await admin.from("push_deliveries").select("sent_at").eq("profile_id",job.profile_id).eq("notification_key",key).eq("ok",true).limit(1).maybeSingle();
+  if(ae) throw ae;
+  async function markNotified(at:string) {
+    const {error:rerr}=await admin.from("push_ready_requests").update({notified_at:at}).eq("job_id",jobId).is("notified_at",null).is("cancelled_at",null);
+    if(rerr) throw rerr;
+    const {error:jerr}=await admin.from("generation_jobs").update({notified_at:at,updated_at:new Date().toISOString()}).eq("id",jobId);
+    if(jerr) throw jerr;
   }
-  const clientSeen = job.client_seen_at ? Date.parse(job.client_seen_at) : 0;
-  if (job.notify && !job.notified_at && Date.now() - clientSeen > 25_000) {
-    const subject = await chartSubjectName(admin, prof, bi);
-    const url = subject ? "/today?src=push_ready&chart=1" : "/today?src=push_ready";
-    const res = await sendReadingReadyToProfile(admin, prof.id, reading.id, reading.locale, subject, url)
-      .catch((e) => {
-        console.warn("[reading] ready push failed", errorMessage(e));
-        return [];
-      });
-    await admin.from("generation_jobs").update({ notified_at: new Date().toISOString(), updated_at: new Date().toISOString() })
-      .eq("id", job.id);
-    console.log("[reading] ready push", JSON.stringify({ job: job.id, sent: res.filter((r) => r.ok).length }));
+  if(accepted?.sent_at){await markNotified(accepted.sent_at);return 0;}
+  if(Date.now()-Date.parse(job.finished_at)>6*3600_000){await cancel();return 0;}
+  const {data:read,error:rerr}=await admin.from("readings").select("id,profile_id,birth_input_id,locale,status").eq("id",job.reading_id).eq("profile_id",job.profile_id).maybeSingle();
+  if(rerr) throw rerr;
+  if(!read || read.status!=="ready"){await cancel();return 0;}
+  const {data:p,error:pe}=await admin.from("profiles").select("id,current_timezone,display_name,language_code,explanation_mode").eq("id",job.profile_id).maybeSingle();
+  if(pe) throw pe;
+  if(!p){await cancel();return 0;}
+  const {data:chart,error:ce}=await admin.from("chart_profiles").select("id").eq("owner_profile_id",job.profile_id).eq("birth_input_id",read.birth_input_id).maybeSingle();
+  if(ce) throw ce;
+  const chartId=chart?.id??"self";
+  const current=await currentPushReading(admin,p as ProfRow,chartId,normalizeLocale(read.locale));
+  if(current?.id!==read.id || current.status!=="ready"){await cancel();return 0;}
+  const {data:attempt,error:de}=await admin.from("push_deliveries").select("status").eq("profile_id",job.profile_id).eq("notification_key",key).eq("status","unknown").limit(1).maybeSingle();
+  if(de) throw de;
+  if(attempt){await cancel();return 0;}
+  const url=`/you?chart=${encodeURIComponent(chartId)}&reading=${read.id}&src=push_ready`;
+  const results=await sendReadingReadyToProfile(admin,job.profile_id,read.id,read.locale,null,url,reqs.map(r=>String(r.subscription_id)),key);
+  const sent=results.filter(r=>r.ok).length;
+  if(sent) await markNotified(new Date().toISOString());
+  return sent;
+}
+
+/** Cron retry for ready requests with quiet hours / a lost hook / a durable retry.
+ * Unknown provider outcomes stay terminal and never trigger another device send. */
+export async function flushPushReadyRequests(admin:SupabaseClient):Promise<number> {
+  const {data,error}=await admin.from("push_ready_requests").select("job_id,generation_jobs!inner(status)")
+    .is("notified_at",null).is("cancelled_at",null).eq("generation_jobs.status","succeeded")
+    .gt("requested_at",new Date(Date.now()-2*86400000).toISOString()).order("requested_at").limit(40);
+  if(error) throw error;
+  let sent=0;
+  for(const jobId of new Set((data??[]).map(x=>String(x.job_id)))) {
+    try{sent+=await deliverPushReadyJob(admin,jobId);}catch(e){console.warn("[push] ready request failed",errorMessage(e));}
   }
+  return sent;
+}
+
+const onReadingReady: ReadyHook = async (admin, _reading, job) => {
+  await deliverPushReadyJob(admin,job.id);
 };
 
 /**
@@ -4836,7 +4892,7 @@ async function _handleInternal(
     );
   }
 
-  if (action.startsWith("push_")) {
+  if (action.startsWith("push_") || action.startsWith("notifications_") || action === "notification_resolve") {
     return await handlePushAction(action, body, prof, adminSupabase);
   }
 
@@ -7019,161 +7075,200 @@ export async function warmBirthPack(
 }
 
 
-/** Web Push: config, subscribe/unsubscribe, status and a test send for the signed-in user. */
+/** Web Push: account-level choices, explicit device consent, exact-owner inbox operations. */
 async function handlePushAction(
   action: string,
   body: Record<string, unknown>,
   prof: ProfRow | null,
   admin: SupabaseClient,
 ): Promise<unknown> {
-  if (action === "push_config") {
-    return { configured: pushConfigured(), publicKey: vapidPublicKey() };
-  }
+  if (action === "push_config") return { configured: pushConfigured(), publicKey: vapidPublicKey() };
   if (!prof) throw new ActionError("profile_missing", "Profile not found", 404);
+  const endpoint = typeof body.endpoint === "string" ? body.endpoint.trim() : "";
+
+  async function ownDevice(ep: string) {
+    if (!ep || ep.length > 1000) throw new ActionError("device_missing", "A device endpoint is required", 400);
+    const { data, error } = await admin.from("push_subscriptions").select("id,disabled_at,consented_at,ready_only,prefs")
+      .eq("profile_id", prof!.id).eq("endpoint", ep).maybeSingle();
+    if (error) throw error;
+    if (!data) throw new ActionError("device_not_found", "Device not found", 404);
+    return data;
+  }
+  function settingsView(row: Record<string, unknown> | null | undefined) {
+    return {
+      prefs: accountPrefs(row?.prefs), preset: row?.preset ?? "balanced",
+      briefLocalTime: row?.brief_local_time ?? "07:00", quietStart: row?.quiet_start ?? "21:30",
+      quietEnd: row?.quiet_end ?? "06:30", pausedUntil: row?.paused_until ?? null,
+    };
+  }
 
   if (action === "push_subscribe") {
     const sub = (body.subscription ?? {}) as Record<string, unknown>;
     const keys = (sub.keys ?? {}) as Record<string, unknown>;
-    const endpoint = String(sub.endpoint ?? "").trim();
-    const p256dh = String(keys.p256dh ?? "").trim();
-    const auth = String(keys.auth ?? "").trim();
-    if (!/^https:\/\//.test(endpoint) || endpoint.length > 1000 || !p256dh || !auth) {
-      throw new ActionError("invalid_subscription", "Invalid push subscription", 400);
+    const ep = validPushEndpoint(sub.endpoint);
+    if (!ep || !validSubscriptionKeys(keys.p256dh, keys.auth)) throw new ActionError("invalid_subscription", "Invalid push subscription", 400);
+    const consented = body.consented === true;
+    const purpose = consented && ["daily","events","ready"].includes(String(body.purpose)) ? String(body.purpose) : null;
+    if (consented && !purpose) throw new ActionError("purpose_required", "Choose which notifications to enable", 400);
+    const tz = validTimezone(body.timezone) ?? validTimezone(prof.current_timezone);
+    if (!tz) throw new ActionError("timezone_required", "A valid timezone is required", 400);
+    const locale = normalizeLocale(String(body.locale ?? prof.language_code ?? "en"));
+    const { data, error } = await admin.rpc("bind_push_device", {
+      p_profile_id: prof.id, p_endpoint: ep, p_p256dh: String(keys.p256dh), p_auth: String(keys.auth),
+      p_locale: locale, p_timezone: tz, p_user_agent: String(body.user_agent ?? "").slice(0,300) || null,
+      p_installed: typeof body.installed === "boolean" ? body.installed : null,
+      p_consented: consented, p_purpose: purpose, p_prefs: explicitPrefs(body.prefs),
+    });
+    if (error) throw error;
+    if (!data?.active) {
+      const code = data?.reason === "device_bound" ? "device_bound" : "consent_required";
+      throw new ActionError(code, "Explicit permission is required on this device", 409);
     }
-    const now = new Date().toISOString();
-    const locale = ["en", "te", "hi"].includes(String(body.locale)) ? String(body.locale) : "te";
-    const row: Record<string, unknown> = {
-      profile_id: prof.id,
-      endpoint,
-      p256dh,
-      auth,
-      locale,
-      timezone: String(body.timezone ?? prof.current_timezone ?? "Asia/Kolkata").slice(0, 64),
-      user_agent: String(body.user_agent ?? "").slice(0, 300) || null,
-      disabled_at: null,
-      failure_count: 0,
-      updated_at: now,
-    };
-    // Background syncs send no prefs: keep what the user chose instead of resetting.
-    if (body.prefs && typeof body.prefs === "object") row.prefs = normalizePrefs(body.prefs);
-    if (typeof body.installed === "boolean") row.installed = body.installed;
-    let res = await admin.from("push_subscriptions").upsert(row, { onConflict: "endpoint" }).select("id").single();
-    if (res.error && "installed" in row && /installed/.test(res.error.message ?? "")) {
-      // Column arrives with migration 20261023190000; tolerate the deploy gap.
-      delete row.installed;
-      res = await admin.from("push_subscriptions").upsert(row, { onConflict: "endpoint" }).select("id").single();
-    }
-    if (res.error) throw res.error;
-    return { subscribed: true, id: res.data.id };
+    let ready = {};
+    if (consented && purpose === "ready") ready = await requestReadingReady(admin, prof, body, locale, String(data.id));
+    return { subscribed: true, id: data.id, readyOnly: data.ready_only === true, ...ready };
   }
 
-  if (action === "push_unsubscribe") {
-    const endpoint = String(body.endpoint ?? "").trim();
-    if (endpoint) {
-      await admin.from("push_subscriptions").delete().eq("profile_id", prof.id).eq("endpoint", endpoint);
-    }
-    return { subscribed: false };
+  if (action === "push_unsubscribe" || action === "push_device_logout") {
+    await ownDevice(endpoint);
+    const { data, error } = await admin.rpc("disable_push_device", { p_profile_id: prof.id, p_endpoint: endpoint });
+    if (error) throw error;
+    if (!data) throw new ActionError("device_not_found", "Device not found", 404);
+    return { ok: true, subscribed: false };
   }
 
   if (action === "push_status") {
-    const endpoint = String(body.endpoint ?? "").trim();
-    const { data, error } = await admin
-      .from("push_subscriptions")
-      .select("id, endpoint, created_at, last_success_at, last_status, last_error, disabled_at, prefs, locale, preset, brief_local_time, quiet_start, quiet_end, paused_until")
-      .eq("profile_id", prof.id)
-      .order("updated_at", { ascending: false })
-      .limit(10);
-    if (error) throw error;
-    const rows = (data ?? []) as Record<string, unknown>[];
-    const mine = endpoint ? rows.find((r) => r.endpoint === endpoint) : rows.find((r) => !r.disabled_at);
-    const [{ data: lastOk }, inbox] = await Promise.all([
-      admin
-        .from("push_deliveries")
-        .select("sent_at, kind")
-        .eq("profile_id", prof.id)
-        .eq("ok", true)
-        .order("sent_at", { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-      getNotificationInbox(admin, prof.id, 1).catch(() => ({ items: [], unreadCount: 0 })),
+    const aq = admin.from("push_account_settings").select("*").eq("profile_id", prof.id).maybeSingle();
+    const dq = endpoint
+      ? admin.from("push_subscriptions").select("id,disabled_at,consented_at,ready_only,last_success_at,last_status,last_error,prefs,preset,brief_local_time,quiet_start,quiet_end,paused_until").eq("profile_id", prof.id).eq("endpoint",endpoint).maybeSingle()
+      : Promise.resolve({ data: null, error: null });
+    const [acc, dev, count, last, inbox] = await Promise.all([
+      aq, dq,
+      admin.from("push_subscriptions").select("id", { count:"exact",head:true }).eq("profile_id",prof.id).is("disabled_at",null).not("consented_at","is",null),
+      admin.from("push_deliveries").select("sent_at,kind").eq("profile_id",prof.id).eq("ok",true).order("sent_at",{ascending:false}).limit(1).maybeSingle(),
+      admin.rpc("get_push_inbox",{p_profile_id:prof.id,p_limit:1}),
     ]);
-    return {
-      configured: pushConfigured(),
-      publicKey: vapidPublicKey(),
-      thisDevice: mine
-        ? {
-          active: !mine.disabled_at,
-          lastSuccessAt: mine.last_success_at ?? null,
-          lastStatus: mine.last_status ?? null,
-          lastError: mine.last_error ?? null,
-          prefs: normalizePrefs(mine.prefs),
-          preset: (mine.preset ?? "balanced") as PushPreset,
-          briefLocalTime: mine.brief_local_time ?? "06:45",
-          quietStart: mine.quiet_start ?? "21:30",
-          quietEnd: mine.quiet_end ?? "06:30",
-          pausedUntil: mine.paused_until ?? null,
+    for (const r of [acc,dev,count,last,inbox]) if (r.error) throw r.error;
+    const mine = dev.data as Record<string,unknown> | null;
+    const active = !!mine && !!mine.consented_at && !mine.disabled_at;
+    let readyRequested=false;
+    if(active && mine && typeof body.chart_profile_id==="string" && typeof body.locale==="string") {
+      const chart=body.chart_profile_id.trim();
+      if(chart!=="self" && !UUID_RE.test(chart)) throw new ActionError("chart_profile_not_found","Chart profile not found",404);
+      const reading=await currentPushReading(admin,prof,chart,normalizeLocale(body.locale));
+      if(reading?.status==="generating") {
+        const job=await latestJob(admin,reading.id);
+        if(job && ["queued","running","processing","succeeded"].includes(job.status)) {
+          const {data:req,error:rr}=await admin.from("push_ready_requests").select("job_id")
+            .eq("job_id",job.id).eq("profile_id",prof.id).eq("subscription_id",mine.id).is("cancelled_at",null).is("notified_at",null).maybeSingle();
+          if(rr) throw rr;
+          readyRequested=!!req;
         }
-        : null,
-      devices: rows.filter((r) => !r.disabled_at).length,
-      lastDeliveredAt: lastOk?.sent_at ?? null,
-      lastDeliveredKind: lastOk?.kind ?? null,
-      unreadCount: inbox.unreadCount,
+      }
+    }
+    return {
+      readyRequested,
+      configured: pushConfigured(), publicKey: vapidPublicKey(),
+      accountSettings: settingsView(acc.data),
+      thisDevice: mine ? {
+        active, consented: !!mine.consented_at, readyOnly: mine.ready_only === true,
+        recurringActive: active && mine.ready_only !== true,
+        lastSuccessAt: mine.last_success_at ?? null,lastStatus:mine.last_status ?? null,lastError:mine.last_error ?? null,
+        ...settingsView(mine),
+      } : null,
+      devices: count.count ?? 0,lastDeliveredAt:last.data?.sent_at ?? null,lastDeliveredKind:last.data?.kind ?? null,
+      unreadCount: Number(inbox.data?.unreadCount ?? 0),
     };
   }
 
   if (action === "push_settings") {
-    const endpoint = typeof body.endpoint === "string" ? body.endpoint.trim() || null : null;
-    const preset = typeof body.preset === "string" ? (body.preset as PushPreset) : undefined;
-    const prefs = body.prefs && typeof body.prefs === "object" ? (body.prefs as Record<string, boolean>) : undefined;
-    const briefLocalTime = typeof body.briefLocalTime === "string" ? body.briefLocalTime : undefined;
-    const quietStart = typeof body.quietStart === "string" ? body.quietStart : undefined;
-    const quietEnd = typeof body.quietEnd === "string" ? body.quietEnd : undefined;
-    const pausedUntil = body.pausedUntil === null ? null : typeof body.pausedUntil === "string" ? body.pausedUntil : undefined;
-    return await updatePushSettings(admin, prof.id, endpoint, {
-      preset,
-      prefs,
-      briefLocalTime,
-      quietStart,
-      quietEnd,
-      pausedUntil,
-    });
+    if (endpoint) await ownDevice(endpoint);
+    const patch: Record<string,unknown> = {};
+    if (body.preset !== undefined) {
+      if (!["essential","balanced","full"].includes(String(body.preset))) throw new ActionError("invalid_preset","Choose a valid preset",400);
+      patch.preset = body.preset;
+      patch.prefs = { ...PRESET_PREFS[body.preset as PushPreset], ...explicitPrefs(body.prefs) };
+    } else if (body.prefs !== undefined) {
+      if (!body.prefs || typeof body.prefs !== "object" || Array.isArray(body.prefs)) throw new ActionError("invalid_prefs","Invalid choices",400);
+      patch.prefs = explicitPrefs(body.prefs); // merge, not replacement
+    }
+    for (const [ui,db] of [["briefLocalTime","brief_local_time"],["quietStart","quiet_start"],["quietEnd","quiet_end"]]) {
+      if (body[ui] !== undefined) {
+        if (!CLOCK_RE.test(String(body[ui]))) throw new ActionError("invalid_time","Use a valid HH:mm time",400);
+        patch[db] = body[ui];
+      }
+    }
+    if (body.pausedUntil !== undefined) {
+      if (body.pausedUntil !== null && (typeof body.pausedUntil !== "string" || !Number.isFinite(Date.parse(body.pausedUntil)) || Date.parse(body.pausedUntil)>Date.now()+366*86400000)) throw new ActionError("invalid_pause","Invalid pause date",400);
+      patch.paused_until = body.pausedUntil;
+    }
+    const { data,error } = await admin.rpc("update_push_account_settings",{p_profile_id:prof.id,p_patch:patch});
+    if (error) throw error;
+    if (!data) throw new ActionError("settings_failed","Could not save settings",500);
+    return { ok:true,...settingsView(data),accountSettings:settingsView(data) };
   }
 
   if (action === "notifications_inbox") {
-    return await getNotificationInbox(admin, prof.id, Number(body.limit) || 30);
+    const limit = Math.max(1,Math.min(100,Math.floor(Number(body.limit)||30)));
+    const { data,error } = await admin.rpc("get_push_inbox",{p_profile_id:prof.id,p_limit:limit});
+    if (error) throw error;
+    return data;
   }
-
   if (action === "notifications_read") {
-    const ids = Array.isArray(body.ids) ? body.ids.map(String) : undefined;
-    return await markNotificationsRead(admin, prof.id, ids);
+    const ids = body.ids === undefined ? null : Array.isArray(body.ids) ? body.ids : null;
+    if (body.ids !== undefined && (!ids || ids.length>100 || ids.some(id=>typeof id!=="string" || !UUID_RE.test(id)))) throw new ActionError("invalid_ids","Invalid notification IDs",400);
+    const { data,error } = await admin.rpc("read_push_inbox",{p_profile_id:prof.id,p_ids:ids});
+    if (error) throw error;
+    return { ok:true,readAt:new Date().toISOString(),updated:Number(data) };
   }
-
   if (action === "notifications_ping_opened") {
-    return await pingTodayOpened(admin, prof.id);
+    const { data,error } = await admin.rpc("update_push_account_settings",{p_profile_id:prof.id,p_patch:{last_opened_today_at:new Date().toISOString()}});
+    if (error || !data) throw error ?? new ActionError("ping_failed","Could not save activity",500);
+    return {ok:true};
   }
-
-  if (action === "push_preview") {
-    const dateStr = typeof body.date === "string" ? body.date.slice(0, 10) : null;
-    const localeOverride = typeof body.locale === "string" ? body.locale : null;
-    return await previewPushForProfile(admin, prof.id, dateStr, localeOverride);
-  }
-
-  if (action === "push_test") {
-    if (!pushConfigured()) {
-      throw new ActionError("push_not_configured", "Push is not configured on the server", 503);
+  if (action === "notification_resolve") {
+    const id=String(body.id??"");
+    if(!UUID_RE.test(id)) throw new ActionError("invalid_id","Invalid notification ID",400);
+    const {data:item,error}=await admin.from("push_deliveries").select("id,notification_key,url,read_at,expires_at,kind,category")
+      .eq("profile_id",prof.id).eq("id",id).eq("ok",true).eq("status","sent").gt("sent_at",new Date(Date.now()-14*86400000).toISOString()).maybeSingle();
+    if(error) throw error;
+    if(!item || typeof item.url!=="string" || !/^\/(?!\/)/.test(item.url)) throw new ActionError("notification_unavailable","Notification unavailable",404);
+    const target=new URL(item.url,"https://muhurtha-app.vercel.app");
+    if(target.origin!=="https://muhurtha-app.vercel.app") throw new ActionError("notification_unavailable","Notification unavailable",404);
+    const chart=target.searchParams.get("chart");
+    if(chart && chart!=="self") {
+      if(!UUID_RE.test(chart)) throw new ActionError("notification_unavailable","Notification unavailable",404);
+      await getChartProfile(admin,chart,prof.id);
     }
-    const results = await sendTestToProfile(admin, prof.id, String(body.locale ?? ""));
-    await logAppEvent(admin, prof.id, "push", results.some((r) => r.ok) ? "info" : "warn", "push_test", undefined, {
-      results: results.map((r) => ({ host: r.host, status: r.status, ok: r.ok, error: r.error })),
-    });
-    return {
-      sent: results.filter((r) => r.ok).length,
-      total: results.length,
-      results: results.map((r) => ({ ok: r.ok, status: r.status, host: r.host, error: r.error ?? null })),
-    };
+    const eventId=target.searchParams.get("event");
+    if(eventId) {
+      if(!UUID_RE.test(eventId)) throw new ActionError("notification_unavailable","Notification unavailable",404);
+      const {data:e,error:ee}=await admin.from("saved_events").select("id").eq("profile_id",prof.id).eq("id",eventId).maybeSingle();
+      if(ee) throw ee;
+      if(!e) throw new ActionError("notification_unavailable","Notification unavailable",404);
+    }
+    if(item.kind==="reading_ready") {
+      const rid=target.searchParams.get("reading");
+      if(!rid || !UUID_RE.test(rid)) throw new ActionError("notification_unavailable","Reading unavailable",404);
+      const {data:r,error:rr}=await admin.from("readings").select("id,locale,status").eq("profile_id",prof.id).eq("id",rid).maybeSingle();
+      if(rr) throw rr;
+      const current=r && r.status==="ready" ? await currentPushReading(admin,prof,chart,normalizeLocale(r.locale)) : null;
+      if(current?.id!==rid || current.status!=="ready") throw new ActionError("notification_unavailable","Reading unavailable",404);
+      return {item:{...item,reading_locale:current.locale}};
+    }
+    return {item};
   }
-
-  throw new ActionError("unknown_action", `Unknown action ${action}`, 400);
+  if (action === "push_preview") {
+    return await previewPushForProfile(admin, prof.id, typeof body.date==="string"?body.date.slice(0,10):null, typeof body.locale==="string"?body.locale:null);
+  }
+  if (action === "push_test") {
+    const d = await ownDevice(endpoint);
+    if (!d.consented_at || d.disabled_at) throw new ActionError("consent_required","Enable notifications on this device first",409);
+    if (!pushConfigured()) throw new ActionError("push_not_configured","Push is not configured on the server",503);
+    const results = await sendTestToProfile(admin, prof.id, String(body.locale??""),endpoint);
+    return {sent:results.filter(r=>r.ok).length,total:results.length,results:results.map(r=>({ok:r.ok,status:r.status,error:r.error??null}))};
+  }
+  throw new ActionError("unknown_action", `Unknown action ${action}`,400);
 }
 
 // ---------------------------------------------------------------------------
@@ -7328,9 +7423,10 @@ export async function pushChartMoments(
     const chartQ = s.chartId ? `chart=${s.chartId}` : "chart=self";
     const allowChapter = s.chartId == null ? prefs.chapter : isChild ? prefs.child : prefs.friends;
 
-    if (allowChapter) {
+    if (allowChapter && birthCertainty(s.bi, ownerTimezone).time === "exact" && birthCertainty(s.bi, ownerTimezone).star_status === "confirmed") {
       try {
         const { segments, estimate } = computeTimeline(s.bi, ownerTimezone);
+        if (estimate) continue;
         for (const seg of segments) {
           const start = DateTime.fromJSDate(seg.start, { zone: ownerTimezone }).startOf("day");
           const daysTo = Math.round(start.diff(today, "days").days);
@@ -7344,7 +7440,7 @@ export async function pushChartMoments(
             kind: "chapter_change",
             title: daysTo === 0 ? c.chapterTodayTitle(s.label, lord) : daysTo === 30 ? c.chapterMonthTitle(s.label, lord) : c.chapterSoonTitle(s.label, lord),
             body: daysTo === 0 ? c.chapterTodayBody(lord) : daysTo === 30 ? c.chapterMonthBody(sd, lord) : c.chapterSoonBody(sd, lord),
-            url: `/life?${chartQ}&src=push_chapter`,
+            url: `/forecast?${chartQ}&src=push_chapter`,
             image: "/notifications/chart.png",
           });
         }
@@ -7361,7 +7457,7 @@ export async function pushChartMoments(
               kind: "dasha_change",
               title: c.adTitle(planetLabel(ad.adLord, loc)),
               body: c.adBody(shortDateLocalized(startIso, loc), planetLabel(ad.mdLord, loc), planetLabel(ad.adLord, loc), !!estimate),
-              url: `/life?${chartQ}&src=push_dasha`,
+              url: `/forecast?${chartQ}&src=push_dasha`,
               image: "/notifications/chart.png",
             });
           }
@@ -7697,40 +7793,54 @@ async function liveCrudAction(action: string, admin: SupabaseClient, profile: Pr
     if (error) throw error;
     return { ok: true };
   }
+  const eventCols="id,title,event_date,purpose,window_start,window_end,client_id,remind,remind_20m,remind_evening,timezone,created_at";
   if (action === "saved_event_list") {
-    const from = DateTime.now().setZone("Asia/Kolkata").minus({ days: 1 }).toISODate()!;
-    const { data, error } = await admin.from("saved_events").select("id, title, event_date, purpose, window_start, window_end, client_id, remind, created_at")
-      .eq("profile_id", profile.id).gte("event_date", from).order("event_date").limit(100);
-    if (error) throw error;
-    return { items: data ?? [] };
+    const from = DateTime.utc().minus({ days: 2 }).toISODate()!;
+    const { data,error } = await admin.from("saved_events").select(eventCols)
+      .eq("profile_id",profile.id).gte("event_date",from).order("event_date").limit(100);
+    if(error) throw error;
+    return {items:data??[]};
   }
   if (action === "saved_event_save") {
-    const title = safeString(body.title).trim().slice(0, 120);
-    const eventDate = String(body.event_date ?? "");
-    if (!title || !/^\d{4}-\d{2}-\d{2}$/.test(eventDate) || !DateTime.fromISO(eventDate).isValid) {
-      throw new ActionError("invalid_event", "A title and a valid date are needed", 400);
+    const title=safeString(body.title).trim().slice(0,120),eventDate=String(body.event_date??"");
+    if(!title || !/^\d{4}-\d{2}-\d{2}$/.test(eventDate) || !DateTime.fromISO(eventDate,{zone:"UTC"}).isValid) {
+      throw new ActionError("invalid_event","A title and a valid date are needed",400);
     }
-    const t = (v: unknown) => /^\d{1,2}:\d{2}$/.test(String(v ?? "")) ? String(v) : null;
-    const row = {
-      profile_id: profile.id, title, event_date: eventDate,
-      purpose: safeString(body.purpose).slice(0, 40) || null,
-      window_start: t(body.window_start), window_end: t(body.window_end),
-      client_id: safeString(body.client_id).slice(0, 64) || crypto.randomUUID(),
-      remind: body.remind !== false,
+    const t=(v:unknown):string|null=>{
+      if(v==null || v==="") return null;
+      if(typeof v!=="string" || !/^([01]?[0-9]|2[0-3]):[0-5][0-9]$/.test(v)) throw new ActionError("invalid_event_time","Use a valid local HH:mm time",400);
+      const [h,m]=v.split(":");return h.padStart(2,"0")+":"+m;
     };
-    const { data, error } = await admin.from("saved_events").upsert(row, { onConflict: "profile_id,client_id" })
-      .select("id, title, event_date, purpose, window_start, window_end, client_id, remind").single();
-    if (error) throw error;
-    return { item: data };
+    const start=t(body.window_start),end=t(body.window_end);
+    if(!start&&end)throw new ActionError("invalid_event_time","A start time is required",400);
+    if(body.remind_20m!==undefined && typeof body.remind_20m!=="boolean" || body.remind_evening!==undefined && typeof body.remind_evening!=="boolean") throw new ActionError("invalid_reminder","Choose valid reminder settings",400);
+    const explicitFlags=body.remind_20m!==undefined || body.remind_evening!==undefined;
+    const remind20m=explicitFlags?body.remind_20m===true:body.remind===true&&!!start;
+    const remindEvening=explicitFlags&&body.remind_evening===true;
+    if(remind20m&&!start)throw new ActionError("missing_event_time","20-minute reminders need a start time",400);
+    const clientId=safeString(body.client_id).slice(0,64)||crypto.randomUUID();
+    const {data:prior,error:pre}=await admin.from("saved_events").select("timezone").eq("profile_id",profile.id).eq("client_id",clientId).maybeSingle();
+    if(pre)throw pre;
+    if(body.timezone!=null&&!validTimezone(body.timezone))throw new ActionError("timezone_required","Use a valid event timezone",400);
+    const tz=validTimezone(body.timezone)??validTimezone(prior?.timezone)??validTimezone(profile.current_timezone);
+    if((remind20m||remindEvening)&&!tz)throw new ActionError("timezone_required","Set the event timezone before enabling reminders",400);
+    if(tz&&start&&!DateTime.fromISO(eventDate+"T"+start,{zone:tz}).isValid)throw new ActionError("invalid_event_time","This local time is unavailable",400);
+    const row={profile_id:profile.id,title,event_date:eventDate,purpose:safeString(body.purpose).slice(0,40)||null,
+      window_start:start,window_end:end,client_id:clientId,timezone:tz,remind:remind20m||remindEvening,remind_20m:remind20m,remind_evening:remindEvening};
+    const {data,error}=await admin.from("saved_events").upsert(row,{onConflict:"profile_id,client_id"}).select(eventCols).single();
+    if(error)throw error;
+    if(!data)throw new ActionError("event_save_failed","Could not save event",500);
+    return {ok:true,item:data};
   }
   if (action === "saved_event_delete") {
-    let q = admin.from("saved_events").delete().eq("profile_id", profile.id);
-    if (body.id) q = q.eq("id", String(body.id));
-    else if (body.client_id) q = q.eq("client_id", String(body.client_id));
-    else throw new ActionError("missing_id", "id or client_id required", 400);
-    const { error } = await q;
-    if (error) throw error;
-    return { ok: true };
+    let q=admin.from("saved_events").delete().eq("profile_id",profile.id);
+    if(body.id && UUID_RE.test(String(body.id)))q=q.eq("id",String(body.id));
+    else if(body.client_id)q=q.eq("client_id",String(body.client_id));
+    else throw new ActionError("missing_id","Valid id or client_id required",400);
+    const {data,error}=await q.select("id");
+    if(error)throw error;
+    if(!data?.length)throw new ActionError("event_not_found","Saved event not found",404);
+    return {ok:true};
   }
   throw new ActionError("unknown_action", "Unknown action", 400);
 }
@@ -8079,8 +8189,13 @@ export async function pushVerdict(admin: SupabaseClient, profileId: string, date
 }
 
 export async function pushSavedEvents(admin: SupabaseClient, profileId: string, dateStr: string) {
-  const { data, error } = await admin.from("saved_events").select("id, title, event_date, window_start, window_end")
-    .eq("profile_id", profileId).eq("event_date", dateStr).eq("remind", true).limit(10);
-  if (error) return [];
-  return (data ?? []) as { id: string; title: string; event_date: string; window_start: string | null; window_end: string | null }[];
+  // Look one day on either side; the saved event's own IANA timezone determines
+  // the absolute due instant, not the current device or profile location.
+  const date=DateTime.fromISO(dateStr,{zone:"UTC"});
+  if(!date.isValid)return [];
+  const {data,error}=await admin.from("saved_events").select("id,title,event_date,window_start,window_end,timezone,remind_20m,remind_evening")
+    .eq("profile_id",profileId).gte("event_date",date.minus({days:1}).toISODate()!).lte("event_date",date.plus({days:2}).toISODate()!)
+    .or("remind_20m.eq.true,remind_evening.eq.true").not("timezone","is",null).limit(100);
+  if(error)throw error;
+  return (data??[]).filter(e=>validTimezone(e.timezone)) as {id:string;title:string;event_date:string;window_start:string|null;window_end:string|null;timezone:string;remind_20m:boolean;remind_evening:boolean}[];
 }

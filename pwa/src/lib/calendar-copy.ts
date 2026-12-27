@@ -121,11 +121,7 @@ export const CAL_UI = {
   shareSlot: { en: "Share", te: "షేర్ చేయండి", hi: "शेयर करें" },
   cancel: { en: "Close", te: "మూసివేయండి", hi: "बंद करें" },
   yourLocked: { en: "Locked Windows", te: "మీరు లాక్ చేసిన వేళలు", hi: "आपके लॉक समय" },
-  noLockedYet: {
-    en: "Tap any personal window to lock it with a 20-min reminder and .ics invite.",
-    te: "ఏదైనా అనుకూల వేళను ట్యాప్ చేసి 20 ని. అలర్ట్, .ics తో లాక్ చేసుకోండి.",
-    hi: "किसी भी अनुकूल समय पर टैप करके 20 मि. रिमाइंडर और .ics के साथ लॉक करें।",
-  },
+  noLockedYet: { en:"Save a personal window and choose optional reminders.",te:"మీకు సరైన సమయాన్ని సేవ్ చేసి, కావాలంటే గుర్తులు ఎంచుకోండి.",hi:"अनुकूल समय सेव करें और चाहें तो रिमाइंडर चुनें।" },
   vedicSpecs: { en: "How this was calculated", te: "లెక్కింపు వివరాలు", hi: "गणना का विवरण" },
   vedicSpecsHint: { en: "Your chart & today's sky", te: "మీ జాతకం & ఈరోజు ఆకాశ స్థితి", hi: "आपका चार्ट व आज का पंचांग" },
   specsChartSection: { en: "For your chart", te: "మీ జాతకం ప్రకారం", hi: "आपके चार्ट के लिए" },
@@ -156,11 +152,11 @@ export const CAL_UI = {
       hi: `${span} में`,
     };
   },
-  lockedToast: {
-    en: "Window locked · 20-min reminder scheduled",
-    te: "సమయం లాక్ అయింది · 20 ని. ముందు అలర్ట్ వస్తుంది",
-    hi: "समय लॉक हो गया · 20 मि. पहले अलर्ट तय है",
-  },
+  lockedToast: {en:"Window saved",te:"సమయం సేవ్ అయింది",hi:"समय सेव हुआ"},
+  lockedRemindersToast: {en:"Window and selected reminders saved",te:"సమయం, ఎంచుకున్న గుర్తులు సేవ్ అయ్యాయి",hi:"समय और चुने रिमाइंडर सेव हुए"},
+  lockSaveError: {en:"Couldn't confirm save. Try again.",te:"సేవ్ అయిందో నిర్ధారణ కాలేదు. మళ్లీ ప్రయత్నించండి.",hi:"सेव की पुष्टि नहीं हुई। फिर कोशिश करें।"},
+  lockRemoveError: {en:"Couldn't remove the window. Try again.",te:"సమయం తొలగించలేకపోయాం. మళ్లీ ప్రయత్నించండి.",hi:"समय हट नहीं सका। फिर कोशिश करें।"},
+  lockTimezoneError: {en:"Saved time zone is unknown. Save the window again to export.",te:"టైమ్ జోన్ తెలియదు. మళ్లీ సేవ్ చేసి డౌన్‌లోడ్ చేయండి.",hi:"समय क्षेत्र अज्ञात है। फिर सेव कर डाउनलोड करें।"},
   icsReady: {
     en: "Calendar invite (.ics) downloaded",
     te: "క్యాలెండర్ ఇన్వైట్ (.ics) డౌన్‌లోడ్ అయింది",

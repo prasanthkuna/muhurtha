@@ -7,7 +7,9 @@ import type { AskAi, AskAnswerResult } from "@/lib/engine-parsers";
 import { Glyph } from "@/components/ui/glyph";
 import { GRAHA_GLYPHS } from "@/lib/glyphs";
 import { formatTimesInString } from "@/lib/format-time";
-import { clip } from "@/lib/share/builders";
+import { useAppData } from "@/context/app-data-context";
+import { deviceActive, enablePush, pushDeviceStatus } from "@/lib/web-push";
+import { reminderAvailability } from "@/lib/notification-reminders";
 import { AskShareExcerpt } from "@/components/ask/ask-share-excerpt";
 import { useState } from "react";
 import Link from "next/link";
@@ -106,7 +108,25 @@ export function AskAnswerCard({
   const { t, locale } = useLocale();
   const ai = result.ai ?? null;
   const [saved, setSaved] = useState<Record<string, boolean>>({});
-  const [reminded, setReminded] = useState(false);
+  const {userId,profileTimezone}=useAppData();
+  const [savedDates,setSavedDates]=useState<Record<string,string>>({});
+  const [savingDate,setSavingDate]=useState(false);
+  const [dateError,setDateError]=useState(false);
+  const reminderCopy=locale==="te"?{save:"తేదీ మాత్రమే సేవ్",remind:"ముందు రోజు సాయంత్రం 7కి గుర్తు",saved:"సేవ్ అయింది",failed:"సేవ్ లేదా గుర్తు నిర్ధారణ కాలేదు. మళ్లీ ప్రయత్నించండి.",privacy:"లాక్ స్క్రీన్‌పై వివరాలు ఉండవు; నిశ్శబ్ద సమయం వర్తిస్తుంది."}:locale==="hi"?{save:"केवल तारीख सेव करें",remind:"एक दिन पहले शाम 7 बजे याद दिलाएँ",saved:"सेव हुआ",failed:"सेव या रिमाइंडर की पुष्टि नहीं हुई। फिर कोशिश करें।",privacy:"लॉक स्क्रीन पर निजी विवरण नहीं होंगे; शांत घंटे लागू हैं।"}:{save:"Save date only",remind:"Remind me the evening before at 7 PM",saved:"Saved",failed:"Could not confirm save or reminder. Try again.",privacy:"Lock-screen alerts hide private details; quiet hours apply."};
+  async function saveDate(date:string,remind:boolean){
+    if(!userId||savingDate)return;
+    if(remind&&!reminderAvailability(date,undefined,profileTimezone).previousEvening)return;
+    setSavingDate(true);setDateError(false);
+    try{
+      if(remind){
+        await enablePush(locale,profileTimezone,{purpose:"events",userId});
+        const verified=await pushDeviceStatus();
+        if(!deviceActive(verified)||!verified.prefs.events)throw new Error("Unverified notification permission");
+      }
+      await savePlan({purposeType:"ask",purposeLabel:t("ask.answerLabel"),eventDate:date,cityLabel:"",timezone:profileTimezone,remindEvening:remind,remind20m:false},userId);
+      setSavedDates(prev=>({...prev,[date]:remind?"reminder":"saved"}));
+    }catch{setDateError(true);}finally{setSavingDate(false);}
+  }
 
   const best = formatTimesInString(result.bestTime);
   const caution = formatTimesInString(result.cautionTime);
@@ -213,26 +233,19 @@ export function AskAnswerCard({
       {result.chips && result.chips.length > 0 ? (
         <div className="space-y-2 px-1" data-testid="ask-followups">
           <p className="text-xs font-semibold uppercase text-ink-tertiary">{t("live.followUps")}</p>
+          {dateError?<p role="alert" className="text-xs text-danger-ink">{reminderCopy.failed}</p>:null}
           <div className="flex flex-wrap gap-2">
             {result.chips.map((c) =>
               c.kind === "save_event" ? (
-                <button
-                  key={c.label}
-                  type="button"
-                  disabled={reminded}
-                  className="min-h-10 rounded-full border border-success-ink/30 bg-success-wash/40 px-3 py-1.5 text-sm text-success-ink disabled:opacity-70"
-                  onClick={() => {
-                    savePlan({
-                      purposeType: "ask",
-                      purposeLabel: clip(question || result.directAnswer, 80) ?? t("ask.answerLabel"),
-                      eventDate: c.value,
-                      cityLabel: "",
-                    });
-                    setReminded(true);
-                  }}
-                >
-                  {reminded ? t("live.reminderSaved") : c.label}
-                </button>
+                <div key={c.label} className="flex flex-wrap gap-2">
+                  <button type="button" disabled={savingDate||Boolean(savedDates[c.value])} onClick={()=>void saveDate(c.value,false)}
+                    className="min-h-11 rounded-full border border-line bg-paper px-3 py-1.5 text-sm text-ink-secondary disabled:opacity-60">
+                    {savedDates[c.value]?reminderCopy.saved:reminderCopy.save}
+                  </button>
+                  {reminderAvailability(c.value,undefined,profileTimezone).previousEvening&&!savedDates[c.value]?<button type="button" disabled={savingDate} onClick={()=>void saveDate(c.value,true)}
+                    className="min-h-11 rounded-full border border-gold bg-gold-wash px-3 py-1.5 text-sm text-gold-text disabled:opacity-60">{reminderCopy.remind}</button>:null}
+                  <p className="w-full text-xs text-ink-tertiary">{reminderCopy.privacy}</p>
+                </div>
               ) : (
                 <button
                   key={c.label}

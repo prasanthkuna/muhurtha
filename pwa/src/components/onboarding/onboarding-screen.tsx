@@ -20,6 +20,7 @@ import { fill } from "@/lib/messages-bond";
 import { logProduct } from "@/lib/product-events";
 import { clearTeaser, readTeaser } from "@/lib/teaser";
 import { clearEngineCache } from "@/lib/engine-cache";
+import { releasePushOnSignOut } from "@/lib/web-push";
 import { startChartGeneration } from "@/lib/onboarding/pack-generation";
 import {
   initializeChartAfterOnboarding,
@@ -146,9 +147,12 @@ export function OnboardingScreen() {
 
   async function signOut() {
     const supabase = createClient();
+    const { data } = await supabase?.auth.getSession() ?? {data:{session:null}};
+    const retired = await releasePushOnSignOut(data.session?.user.id);
+    clearEngineCache({forgetUser:true});
     if (supabase) await supabase.auth.signOut();
     const next = safeAppNext(new URLSearchParams(window.location.search).get("next"), "/past?welcome=1");
-    window.location.assign("/welcome?next=" + encodeURIComponent(next));
+    window.location.assign("/welcome?next=" + encodeURIComponent(next)+(retired?"":"&notificationCleanup=unconfirmed"));
   }
 
   if (!localeReady) return <LoadingState message={t("common.loading")} />;

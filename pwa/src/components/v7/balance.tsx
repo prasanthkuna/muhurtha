@@ -17,7 +17,7 @@ const COPY: Record<L, Record<string, string>> = {
 };
 const useC = () => { const { locale } = useLocale(); const l = (["en", "te", "hi"].includes(locale) ? locale : "en") as L; return (k: string) => COPY[l][k] ?? COPY.en[k] ?? k; };
 
-function Item({ x, title }: { x: V7RemedyItem; title: string }) {
+function Item({ x }: { x: V7RemedyItem }) {
   return (
     <li className="flex gap-3" data-testid={"remedy-" + x.kind + "-" + x.planet}>
         <IconMedallion kind="force" id={x.planet} size="sm" className="mt-0.5" />
@@ -35,9 +35,9 @@ export function YourBalance({ b }: { b: V7Balance }) {
   return (
     <section className={tile + " space-y-4"} data-testid="v7-balance">
       <h2 className="font-serif text-xl text-ink">{c("balance")}</h2>
-      {b.lifelong.length ? (<div><p className={label}>{c("lifelong")}</p><ul className="mt-2 space-y-3">{b.lifelong.map((x, i) => <Item key={"l" + i} x={x} title={c("balance")} />)}</ul></div>) : null}
-      {b.phase.length ? (<div><p className={label}>{c("phase")}</p><ul className="mt-2 space-y-3">{b.phase.map((x, i) => <Item key={"p" + i} x={x} title={c("phase")} />)}</ul></div>) : null}
-      {b.daily ? (<div><p className={label}>{c("daily")}</p><ul className="mt-2 space-y-3"><Item x={b.daily} title={c("daily")} /></ul></div>) : null}
+      {b.lifelong.length ? (<div><p className={label}>{c("lifelong")}</p><ul className="mt-2 space-y-3">{b.lifelong.map((x, i) => <Item key={"l" + i} x={x} />)}</ul></div>) : null}
+      {b.phase.length ? (<div><p className={label}>{c("phase")}</p><ul className="mt-2 space-y-3">{b.phase.map((x, i) => <Item key={"p" + i} x={x} />)}</ul></div>) : null}
+      {b.daily ? (<div><p className={label}>{c("daily")}</p><ul className="mt-2 space-y-3"><Item x={b.daily} /></ul></div>) : null}
       <div className="border-t border-line/70 pt-3">
         <p className={label}>{c("stone")}</p>
         <p className="mt-1 text-sm leading-relaxed text-ink-secondary">{b.stone ? b.stone.text : b.stone_note}</p>
@@ -103,7 +103,7 @@ export function PhaseSwitcher({ g }: { g: V7Guide4 }) {
       {p.remedies?.length ? (
         <div className="mt-4 border-t border-line/70 pt-3">
           <p className={label}>{c("helps")}</p>
-          <ul className="mt-2 space-y-3">{p.remedies.map((x, i) => <Item key={i} x={x} title={c("helps")} />)}</ul>
+          <ul className="mt-2 space-y-3">{p.remedies.map((x, i) => <Item key={i} x={x} />)}</ul>
         </div>
       ) : null}
     </section>

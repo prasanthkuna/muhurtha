@@ -378,6 +378,7 @@ export function normalizePackResponse(j: Record<string, unknown>): BirthPackPayl
     locationLabel: j.locationLabel?.toString() ?? "",
     status: j.status?.toString() ?? "ready",
     readingVersion: j.readingVersion?.toString() ?? j.readingId?.toString() ?? undefined,
+    readingId: j.readingId?.toString() || undefined,
     content,
     access,
     packMeta:

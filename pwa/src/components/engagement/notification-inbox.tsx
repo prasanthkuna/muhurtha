@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Bell, Check, GearSix, X } from "@phosphor-icons/react";
@@ -9,12 +9,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/components/ui/cn";
 import { useLocale } from "@/context/locale-context";
 import { useAppData } from "@/context/app-data-context";
-import {
-  clearAppBadgeSafe,
-  fetchNotificationInbox,
-  markNotificationsRead,
-  type InboxItem,
-} from "@/lib/web-push";
+import { markAlertRead, notificationOpenPath, readAlertInbox, synchronizeUnreadBadge, type AlertInboxItem } from "@/lib/notification-routing";
 
 type L = "en" | "te" | "hi";
 
@@ -112,26 +107,62 @@ export function NotificationInbox() {
 
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [items, setItems] = useState<InboxItem[]>([]);
-  const [unread, setUnread] = useState(0);
+  const [snapshot, setSnapshot] = useState<{ owner: string; items: AlertInboxItem[]; unread: number } | null>(null);
+  const [error, setError] = useState(false);
+  const [marking, setMarking] = useState(false);
+  const requestId = useRef(0);
+  const ownerRef = useRef(userId);
+  ownerRef.current = userId;
+  const items = snapshot?.owner === userId ? snapshot.items : [];
+  const unread = snapshot?.owner === userId ? snapshot.unread : 0;
+  const errorCopy = {
+    en: { load: "Couldn't refresh alerts. Try again.", retry: "Retry" },
+    te: { load: "అలర్ట్స్ చూడలేకపోయాం. మళ్లీ ప్రయత్నించండి.", retry: "మళ్లీ ప్రయత్నించండి" },
+    hi: { load: "अलर्ट रीफ़्रेश नहीं हुए। फिर कोशिश करें।", retry: "फिर कोशिश करें" },
+  }[l];
 
   const load = useCallback(async () => {
     if (!userId) return;
+    const seq = ++requestId.current;
+    const current = () => seq === requestId.current && ownerRef.current === userId;
     setLoading(true);
     try {
-      const res = await fetchNotificationInbox(30);
-      setItems(res.items);
-      setUnread(res.unreadCount);
-      if (res.unreadCount === 0) clearAppBadgeSafe();
+      const res = await readAlertInbox(40);
+      if (!current()) return;
+      setSnapshot({ owner: userId, items: res.items, unread: res.unreadCount });
+      setError(false);
+      synchronizeUnreadBadge(res.unreadCount);
+    } catch {
+      if (current()) setError(true);
     } finally {
-      setLoading(false);
+      if (current()) setLoading(false);
     }
   }, [userId]);
 
   useEffect(() => {
+    requestId.current++;
+    setSnapshot(null);
+    setError(false);
+    setLoading(false);
+    setMarking(false);
+    setOpen(false);
     if (!userId) return;
-    const t = window.setTimeout(() => void load(), 1200);
-    return () => window.clearTimeout(t);
+    const t = window.setTimeout(() => void load(), 500);
+    const onVisible = () => { if (document.visibilityState === "visible") void load(); };
+    const onWorker = (e:MessageEvent) => { if (e.data?.type === "muh-notification-updated") onVisible(); };
+    const poll = window.setInterval(onVisible,60_000);
+    window.addEventListener("focus",onVisible);
+    window.addEventListener("muh-notification-updated",onVisible);
+    document.addEventListener("visibilitychange",onVisible);
+    navigator.serviceWorker?.addEventListener("message",onWorker);
+    return () => {
+      requestId.current++;
+      window.clearTimeout(t); window.clearInterval(poll);
+      window.removeEventListener("focus",onVisible);
+      window.removeEventListener("muh-notification-updated",onVisible);
+      document.removeEventListener("visibilitychange",onVisible);
+      navigator.serviceWorker?.removeEventListener("message",onWorker);
+    };
   }, [userId, load]);
 
   const handleOpen = () => {
@@ -140,20 +171,23 @@ export function NotificationInbox() {
   };
 
   const handleMarkAllRead = async () => {
-    await markNotificationsRead();
-    const now = new Date().toISOString();
-    setItems((prev) => prev.map((it) => ({ ...it, read_at: it.read_at ?? now })));
-    setUnread(0);
+    if (!userId || marking) return;
+    setMarking(true);
+    try {
+      await markAlertRead();
+      if (ownerRef.current === userId) await load();
+    } catch {
+      if (ownerRef.current === userId) setError(true);
+    } finally {
+      if (ownerRef.current === userId) setMarking(false);
+    }
   };
 
-  const handleTapItem = async (item: InboxItem) => {
-    if (!item.read_at) {
-      void markNotificationsRead([item.id]);
-      setItems((prev) => prev.map((it) => (it.id === item.id ? { ...it, read_at: new Date().toISOString() } : it)));
-      setUnread((n) => Math.max(0, n - 1));
-    }
+  const handleTapItem = (item: AlertInboxItem) => {
+    if (!userId) return;
+    const target = notificationOpenPath(item.id);
+    if (!target) return;
     setOpen(false);
-    const target = item.url && item.url.startsWith("/") ? item.url : "/calendar";
     router.push(target);
   };
 
@@ -162,7 +196,8 @@ export function NotificationInbox() {
       <button
         type="button"
         onClick={handleOpen}
-        aria-label={copy.aria}
+        disabled={!userId}
+        aria-label={unread > 0 ? `${copy.aria} (${unread})` : copy.aria}
         className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-secondary ring-1 ring-line transition-colors hover:bg-paper hover:text-gold-text"
       >
         <Bell size={20} weight={unread > 0 ? "fill" : "light"} className={unread > 0 ? "text-gold-text" : ""} aria-hidden />
@@ -191,6 +226,7 @@ export function NotificationInbox() {
               {unread > 0 ? (
                 <button
                   type="button"
+                  disabled={marking}
                   onClick={handleMarkAllRead}
                   className="inline-flex min-h-11 items-center gap-1 rounded-full border border-line bg-paper px-3 text-xs font-medium text-ink-secondary transition hover:text-gold-text"
                 >
@@ -210,13 +246,17 @@ export function NotificationInbox() {
           }
         />
 
+        {error && <div role="alert" className="my-3 rounded-2xl border border-line p-3 text-sm">
+          <p className="text-ink-secondary">{errorCopy.load}</p>
+          <button type="button" disabled={loading} onClick={() => void load()} className="min-h-11 text-sm font-semibold text-gold-text">{errorCopy.retry}</button>
+        </div>}
         {loading && items.length === 0 ? (
           <div className="space-y-2.5 py-2">
             {[0, 1, 2].map((i) => (
               <div key={i} className="skeleton h-16 w-full rounded-2xl" />
             ))}
           </div>
-        ) : items.length === 0 ? (
+        ) : items.length === 0 && !error ? (
           <EmptyState
             icon={<Bell size={22} weight="light" aria-hidden />}
             title={copy.emptyTitle}
@@ -225,7 +265,7 @@ export function NotificationInbox() {
         ) : (
           <ul className="space-y-2.5 pb-4">
             {items.map((item) => {
-              const isUnread = !item.clicked_at;
+              const isUnread = !item.read_at;
               const catLabel =
                 copy.cats[item.category ?? "general"] ?? copy.cats.general ?? item.category ?? "";
               return (
@@ -233,6 +273,7 @@ export function NotificationInbox() {
                   <button
                     type="button"
                     onClick={() => handleTapItem(item)}
+                    aria-label={`${item.title || copy.fallbackTitle}${isUnread ? ` (${copy.aria})` : ""}`}
                     className={cn(
                       "w-full rounded-2xl border p-3.5 text-left transition-colors",
                       isUnread
@@ -262,7 +303,7 @@ export function NotificationInbox() {
 
         <div className="sticky bottom-0 border-t border-line bg-canvas/95 pt-3 backdrop-blur-sm">
           <Link
-            href="/settings"
+            href="/settings#notifications"
             onClick={() => setOpen(false)}
             className="flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-paper px-4 text-sm font-medium text-ink-secondary ring-1 ring-line transition-colors hover:text-gold-text"
           >

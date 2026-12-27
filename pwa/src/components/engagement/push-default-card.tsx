@@ -1,261 +1,105 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Bell, Check, Loader2 } from "@/components/celestial/muh-icon";
+import { Sheet, SheetHeader } from "@/components/ui/sheet";
 import { useLocale } from "@/context/locale-context";
 import { useAppData } from "@/context/app-data-context";
-import { enablePush, isIosSafariNotStandalone } from "@/lib/web-push";
-import { setPushChoice, shouldOfferPush, snoozePushPrompt } from "@/lib/push-default";
+import { deviceActive, enablePush, isIosSafariNotStandalone, pushDeviceStatus } from "@/lib/web-push";
+import { markPushOfferShown, setPushChoice, shouldOfferPush } from "@/lib/push-default";
+import { isChildStage } from "@/lib/life-stage";
 import { logProduct } from "@/lib/product-events";
 
-type L = "en" | "te" | "hi";
-
-const PRIMER: Record<
-  L,
-  {
-    badge: string;
-    title: string;
-    body: string;
-    bullets: string[];
-    allow: string;
-    later: string;
-    onTitle: string;
-    onBody: string;
-    iosTitle: string;
-    iosBody: string;
-    iosSteps: string[];
-    iosDismiss: string;
+const COPY={
+  en:{
+    title:"A quiet start to your day",body:"Choose one optional daily reminder at 7 AM in your profile's time zone. Open Muhūrta to read your day's guidance.",privacy:"Your lock screen will not show birth details, family names or personal predictions.",more:"Other alerts stay off unless you turn them on. Saved-event reminders are your choice, and quiet hours are 9:30 PM–6:30 AM.",
+    previewTitle:"Muhūrta",preview:"Your daily guidance is ready to view.",allow:"Allow 7 AM reminder",later:"Not now",on:"Daily reminder enabled",onBody:"You can change the time, choose other alerts or turn reminders off in Settings.",blocked:"Notifications are blocked in your browser. You can allow them in browser or phone settings.",failed:"Couldn't enable the reminder. Nothing has been confirmed; please try again.",done:"Done",settings:"Settings",
+    iosTitle:"Add Muhūrta to your Home Screen",iosBody:"On iPhone or iPad, use Safari Share → Add to Home Screen. Then open Muhūrta from there and choose notifications in Settings. Adding it does not turn notifications on.",
+  },
+  te:{
+    title:"మీ రోజు ప్రశాంతంగా మొదలవ్వాలి",body:"మీ ప్రొఫైల్ సమయం ప్రకారం ఉదయం 7 గంటలకు రోజుకు ఒక గుర్తు పెట్టుకోవచ్చు. ఆ రోజు సూచనలు చూడటానికి ముహూర్త తెరవండి.",privacy:"లాక్ స్క్రీన్ మీద జన్మ వివరాలు, కుటుంబ సభ్యుల పేర్లు లేదా వ్యక్తిగత ఫలితాలు కనిపించవు.",more:"మీరు ఆన్ చేస్తేనే ఇతర అలర్ట్లు వస్తాయి. ఈవెంట్ గుర్తులు మీ ఇష్టం. రాత్రి 9:30 నుంచి ఉదయం 6:30 వరకు నిశ్శబ్ద సమయం.",
+    previewTitle:"Muhūrta",preview:"ఈ రోజు సూచనలు చూడండి.",allow:"ఉదయం 7 గంటల గుర్తు పెట్టండి",later:"ఇప్పుడు వద్దు",on:"రోజువారీ గుర్తు ఆన్ అయింది",onBody:"సెట్టింగ్స్‌లో సమయం మార్చవచ్చు, ఇతర అలర్ట్లు ఎంచుకోవచ్చు లేదా గుర్తులు ఆపవచ్చు.",blocked:"బ్రౌజర్‌లో నోటిఫికేషన్లు బ్లాక్ అయ్యాయి. ఫోన్ లేదా బ్రౌజర్ సెట్టింగ్స్‌లో అనుమతి ఇవ్వండి.",failed:"గుర్తు ఆన్ అయిందని నిర్ధారణ కాలేదు. మళ్లీ ప్రయత్నించండి.",done:"పూర్తయింది",settings:"సెట్టింగ్స్",
+    iosTitle:"ముహూర్తను హోమ్ స్క్రీన్‌కు జోడించండి",iosBody:"iPhone లేదా iPad లో Safari Share → Add to Home Screen ఎంచుకోండి. అక్కడి నుంచి ముహూర్త తెరిచి సెట్టింగ్స్‌లో నోటిఫికేషన్లు ఎంచుకోండి. యాప్ జోడించినంత మాత్రాన అలర్ట్లు ఆన్ కావు.",
+  },
+  hi:{
+    title:"दिन की शांत शुरुआत",body:"अपने प्रोफ़ाइल के समय क्षेत्र में सुबह 7 बजे एक वैकल्पिक दैनिक रिमाइंडर चुनें। आज का मार्गदर्शन देखने के लिए मुहूर्त खोलें।",privacy:"लॉक स्क्रीन पर जन्म विवरण, परिवार के नाम या व्यक्तिगत भविष्यवाणियाँ नहीं दिखेंगी।",more:"अन्य अलर्ट तभी आएँगे जब आप उन्हें चालू करें। कार्यक्रम के रिमाइंडर आपकी पसंद हैं। रात 9:30 से सुबह 6:30 तक शांत समय है।",
+    previewTitle:"Muhūrta",preview:"आज का मार्गदर्शन देखने के लिए खोलें।",allow:"सुबह 7 बजे का रिमाइंडर चालू करें",later:"अभी नहीं",on:"दैनिक रिमाइंडर चालू है",onBody:"सेटिंग्स में समय बदलें, अन्य अलर्ट चुनें या रिमाइंडर बंद करें।",blocked:"ब्राउज़र में नोटिफ़िकेशन बंद हैं। फ़ोन या ब्राउज़र सेटिंग्स में अनुमति दें।",failed:"रिमाइंडर चालू होने की पुष्टि नहीं हुई। फिर कोशिश करें।",done:"हो गया",settings:"सेटिंग्स",
+    iosTitle:"मुहूर्त को होम स्क्रीन पर जोड़ें",iosBody:"iPhone या iPad पर Safari Share → Add to Home Screen चुनें। फिर वहाँ से मुहूर्त खोलकर सेटिंग्स में रिमाइंडर चुनें। ऐप जोड़ने से अपने आप अलर्ट चालू नहीं होते।",
   }
-> = {
-  en: {
-    badge: "Quiet by design",
-    title: "Get your personal timing before the day starts",
-    body: "No spam. Only high-signal alerts tailored to your chart — and Smart Silence skips them if you already checked Today.",
-    bullets: [
-      "1 calm morning brief with your peak window & Rahu Kalam",
-      "Night-before Chandrashtama & Ekadashi / sacred day heads-up",
-      "Rare exact transit hits on your Lagna, 7th & 10th house",
-    ],
-    allow: "Turn on smart alerts",
-    later: "Not now",
-    onTitle: "Smart alerts are active ✦",
-    onBody: "You are on the Balanced preset (max 2/day) with Quiet Hours & Smart Silence on. Adjust anytime in Settings.",
-    iosTitle: "Add Muhūrta to your iPhone Home Screen for alerts",
-    iosBody: "iOS delivers Web Push notifications only for apps saved to the Home Screen.",
-    iosSteps: [
-      "Tap the Share icon at the bottom of Safari",
-      "Tap “Add to Home Screen” and then “Add”",
-      "Open Muhūrta from your Home Screen to enable alerts",
-    ],
-    iosDismiss: "Got it",
-  },
-  te: {
-    badge: "నిశ్శబ్దంగా · కచ్చితంగా",
-    title: "రోజు మొదలయ్యే ముందే మీ శుభ సమయం తెలుసుకోండి",
-    body: "అనవసరపు మెసేజ్‌లు ఉండవు. మీ జాతకానికి తగిన ముఖ్య అలర్ట్స్ మాత్రమే — మీరు ఇప్పటికే Today చూసి ఉంటే స్మార్ట్ సైలెన్స్ ఆటోమేటిక్‌గా ఆపుతుంది.",
-    bullets: [
-      "ఉదయం 1 ప్రశాంత బ్రీఫ్ — మీ శుభ సమయం & రాహుకాలం",
-      "ముందు రాత్రే చంద్రాష్టమం & ఏకాదశి / పవిత్ర రోజుల సూచన",
-      "మీ లగ్నం, 7వ & 10వ ఇంటిపై అరుదైన గ్రహ సంచార అలర్ట్స్",
-    ],
-    allow: "స్మార్ట్ అలర్ట్స్ ఆన్ చేయండి",
-    later: "ఇప్పుడు వద్దు",
-    onTitle: "స్మార్ట్ అలర్ట్స్ ఆన్ అయ్యాయి ✦",
-    onBody: "మీరు Balanced ప్రీసెట్ (రోజుకు గరిష్టంగా 2) లో ఉన్నారు. సెట్టింగ్స్‌లో ఎప్పుడైనా మార్చుకోవచ్చు.",
-    iosTitle: "అలర్ట్స్ కోసం ముహూర్తను Home Screen కు యాడ్ చేయండి",
-    iosBody: "iPhone లో హోమ్ స్క్రీన్‌కు యాడ్ చేసిన యాప్‌లకు మాత్రమే నోటిఫికేషన్లు వస్తాయి.",
-    iosSteps: [
-      "Safari అడుగున ఉన్న Share ఐకాన్ పై ట్యాప్ చేయండి",
-      "“Add to Home Screen” ఎంచుకుని “Add” నొక్కండి",
-      "Home Screen నుండి ముహూర్త ఓపెన్ చేసి అలర్ట్స్ ఆన్ చేయండి",
-    ],
-    iosDismiss: "అర్థమైంది",
-  },
-  hi: {
-    badge: "शांत · सटीक",
-    title: "दिन शुरू होने से पहले अपना शुभ समय जानें",
-    body: "कोई फालतू संदेश नहीं। केवल आपकी कुंडली के महत्वपूर्ण अलर्ट — यदि आपने आज का समय पहले ही देख लिया है तो स्मार्ट साइलेंस उन्हें रोक देता है।",
-    bullets: [
-      "सुबह 1 शांत ब्रीफ़ — आपका उत्तम समय व राहुकाल",
-      "एक रात पहले चंद्राष्टम व एकादशी / पर्व की सूचना",
-      "आपके लग्न, सप्तम व दशम भाव पर विशेष गोचर अलर्ट",
-    ],
-    allow: "स्मार्ट अलर्ट चालू करें",
-    later: "अभी नहीं",
-    onTitle: "स्मार्ट अलर्ट सक्रिय हैं ✦",
-    onBody: "आप Balanced प्रीसेट (अधिकतम 2/दिन) पर हैं। सेटिंग्स में कभी भी बदल सकते हैं।",
-    iosTitle: "अलर्ट के लिए मुहूर्त को Home Screen पर जोड़ें",
-    iosBody: "iPhone पर केवल Home Screen पर जोड़े गए ऐप को ही नोटिफ़िकेशन मिलते हैं।",
-    iosSteps: [
-      "Safari में नीचे दिए Share आइकन पर टैप करें",
-      "“Add to Home Screen” चुनें और “Add” दबाएं",
-      "Home Screen से मुहूर्त खोलकर अलर्ट चालू करें",
-    ],
-    iosDismiss: "समझ गया",
-  },
-};
+} as const;
 
 export function PushDefaultCard() {
-  const { t, locale } = useLocale();
-  const { profileTimezone } = useAppData();
-  const l: L = locale === "en" || locale === "hi" ? locale : "te";
-  const copy = PRIMER[l];
-
-  const [state, setState] = useState<"hidden" | "offer" | "ios_guide" | "busy" | "on" | "blocked">("hidden");
-
-  useEffect(() => {
-    let live = true;
-    const id = window.setTimeout(() => {
-      if (isIosSafariNotStandalone()) {
-        try {
-          if (localStorage.getItem("muh_ios_a2hs_dismissed") !== "1" && live) {
-            setState("ios_guide");
-          }
-        } catch {
-          if (live) setState("ios_guide");
-        }
-        return;
-      }
-      void shouldOfferPush().then((ok) => {
-        if (live && ok) {
-          setState("offer");
-          logProduct("push_prompt_view", { surface: "decode" });
-        }
+  const pathname=usePathname(), {locale}=useLocale();
+  const {userId,views,loading,preparing,activeChartProfileId,activeLifeStage,profileTimezone}=useAppData();
+  const lang=locale==="te"||locale==="hi"?locale:"en", c=COPY[lang];
+  const [schedule,setSchedule]=useState({time:"07:00",quietStart:"21:30",quietEnd:"06:30"});
+  const [state,setState]=useState<"hidden"|"offer"|"ios"|"busy"|"on"|"blocked"|"failed">("hidden");
+  useEffect(()=>{ setState("hidden"); },[userId]);
+  useEffect(()=>{
+    if(!userId || !views || loading || preparing || activeChartProfileId || isChildStage(activeLifeStage) ||
+      !["/calendar","/today","/you","/decode","/me"].includes(pathname)) return;
+    let alive=true;
+    const timer=window.setTimeout(()=>{
+      if(document.visibilityState!=="visible" || document.querySelector('[role="dialog"]')) return;
+      void shouldOfferPush(userId).then(async ok=>{
+        if(!alive||!ok) return;
+        const ios=isIosSafariNotStandalone();
+        if(!ios){const status=await pushDeviceStatus();if(!alive||!status.statusKnown||!status.serverConfigured||status.prefs.daily)return;setSchedule({time:status.briefLocalTime.slice(0,5),quietStart:status.quietStart.slice(0,5),quietEnd:status.quietEnd.slice(0,5)});}
+        markPushOfferShown(userId);
+        setState(isIosSafariNotStandalone()?"ios":"offer");
+        logProduct("push_prompt_view",{surface:pathname.slice(1)});
       });
-    }, 3500);
-    return () => {
-      live = false;
-      window.clearTimeout(id);
-    };
-  }, []);
-
-  if (state === "hidden") return null;
-
-  async function allow() {
+    },3500);
+    return ()=>{alive=false;window.clearTimeout(timer);};
+  },[userId,views,loading,preparing,activeChartProfileId,activeLifeStage,pathname]);
+  async function allow(){
+    if(!userId||state==="busy")return;
     setState("busy");
-    try {
-      await enablePush(locale, profileTimezone || "Asia/Kolkata");
-      setPushChoice("on");
-      logProduct("push_prompt_accept", { surface: "decode" });
-      setState("on");
-    } catch (e) {
-      const code = e instanceof Error ? e.message : "";
-      logProduct("push_prompt_fail", { surface: "decode", code });
-      if (code === "denied") setState("blocked");
-      else {
-        snoozePushPrompt();
-        setState("hidden");
-      }
+    try{
+      await enablePush(locale,profileTimezone,{purpose:"daily",userId});
+      const verified=await pushDeviceStatus();
+      if(!deviceActive(verified)||!verified.prefs.daily) throw new Error("save_failed");
+      setPushChoice("on",userId);setState("on");
+      logProduct("push_prompt_accept",{surface:pathname.slice(1)});
+    }catch(e){
+      const code=e instanceof Error?e.message:"failed";
+      setState(code==="denied"?"blocked":"failed");
+      logProduct("push_prompt_fail",{surface:pathname.slice(1),code});
     }
   }
-
-  function later() {
-    snoozePushPrompt();
-    logProduct("push_prompt_later", { surface: "decode" });
+  function close(){
+    if(state==="busy")return;
+    if(state==="offer"||state==="ios"||state==="failed")logProduct("push_prompt_later",{surface:pathname.slice(1)});
     setState("hidden");
   }
-
-  function dismissIos() {
-    try {
-      localStorage.setItem("muh_ios_a2hs_dismissed", "1");
-    } catch {
-      /* ignore */
-    }
-    setState("hidden");
-  }
-
-  if (state === "ios_guide") {
-    return (
-      <section
-        data-testid="push-ios-guide"
-        className="rounded-2xl border border-gold-accent/30 bg-paper px-4 py-4 shadow-sm"
-      >
-        <div className="flex items-start gap-3">
-          <span className="mt-0.5 rounded-full bg-gold-wash p-2 text-gold-text">
-            <Bell className="h-4 w-4" aria-hidden />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-ink">{copy.iosTitle}</p>
-            <p className="mt-1 text-xs leading-relaxed text-ink-secondary">{copy.iosBody}</p>
-            <ol className="mt-2.5 space-y-1.5 text-xs text-ink">
-              {copy.iosSteps.map((step, i) => (
-                <li key={i} className="flex items-start gap-2">
-                  <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-gold-wash text-[0.65rem] font-semibold text-gold-text">
-                    {i + 1}
-                  </span>
-                  <span>{step}</span>
-                </li>
-              ))}
-            </ol>
-            <button
-              type="button"
-              onClick={dismissIos}
-              className="mt-3 text-xs font-medium text-gold-text underline-offset-2 hover:underline"
-            >
-              {copy.iosDismiss}
-            </button>
-          </div>
+  if(state==="hidden")return null;
+  const standard=schedule.time==="07:00"&&schedule.quietStart==="21:30"&&schedule.quietEnd==="06:30";
+  const body=standard?c.body:lang==="te"?`రోజుకు ఒక గుర్తు: మీ ప్రొఫైల్ సమయం ${schedule.time}. ఆ రోజు సూచనలు చూడటానికి ముహూర్త తెరవండి.`:lang==="hi"?`प्रोफ़ाइल समय में रोज़ ${schedule.time} पर एक रिमाइंडर। मार्गदर्शन देखने के लिए मुहूर्त खोलें।`:`One optional daily reminder at ${schedule.time} in your profile time zone. Open Muhūrta for guidance.`;
+  const more=standard?c.more:lang==="te"?`ఇతర అలర్ట్లు మీరు ఎంచుకుంటేనే వస్తాయి. నిశ్శబ్ద సమయం ${schedule.quietStart}–${schedule.quietEnd}.`:lang==="hi"?`बाकी अलर्ट आपकी पसंद से। शांत समय ${schedule.quietStart}–${schedule.quietEnd}।`:`Other alerts are opt-in. Quiet hours: ${schedule.quietStart}–${schedule.quietEnd}.`;
+  const allowLabel=standard?c.allow:lang==="te"?"రోజువారీ గుర్తు పెట్టండి":lang==="hi"?"दैनिक रिमाइंडर चालू करें":"Allow daily reminder";
+  return <Sheet open onClose={close} testId="push-default-card" labelledBy="push-consent-title" lang={lang} tone="canvas">
+    <SheetHeader id="push-consent-title" title={state==="on"?c.on:state==="ios"?c.iosTitle:c.title}
+      eyebrow={<span className="inline-flex items-center gap-2"><Bell className="h-4 w-4" aria-hidden /> Muhūrta</span>}/>
+    <div className="space-y-4">
+      <p className="text-sm leading-relaxed text-ink-secondary">{state==="on"?c.onBody:state==="ios"?c.iosBody:body}</p>
+      {state!=="on"&&state!=="ios"?<>
+        <div className="rounded-2xl border border-line bg-paper p-3.5" aria-label={c.preview}>
+          <p className="text-xs font-semibold text-ink-tertiary">{c.previewTitle} · {schedule.time}</p>
+          <p className="mt-1 text-sm font-medium text-ink">{c.preview}</p>
         </div>
-      </section>
-    );
-  }
-
-  return (
-    <section
-      data-testid="push-default-card"
-      className="rounded-2xl border border-gold-accent/30 bg-paper px-4 py-4 shadow-sm"
-    >
-      <div className="flex items-start gap-3">
-        <span className="mt-0.5 rounded-full bg-gold-wash p-2 text-gold-text">
-          {state === "on" ? <Check className="h-4 w-4" aria-hidden /> : <Bell className="h-4 w-4" aria-hidden />}
-        </span>
-        <div className="min-w-0 flex-1">
-          <span className="inline-block rounded-full bg-gold-wash px-2 py-0.5 text-[0.68rem] font-medium text-gold-text">
-            {copy.badge}
-          </span>
-          <p className="mt-1.5 text-sm font-semibold text-ink">
-            {state === "on" ? copy.onTitle : copy.title}
-          </p>
-          <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
-            {state === "on"
-              ? copy.onBody
-              : state === "blocked"
-                ? t("settings.pushBlockedHelp")
-                : copy.body}
-          </p>
-          {state === "offer" || state === "busy" ? (
-            <>
-              <ul className="mt-2.5 space-y-1 text-xs text-ink-secondary">
-                {copy.bullets.map((b, i) => (
-                  <li key={i} className="flex items-start gap-1.5">
-                    <span className="text-gold-accent">✦</span>
-                    <span>{b}</span>
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-3.5 flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  disabled={state === "busy"}
-                  onClick={() => void allow()}
-                  className="inline-flex min-h-10 items-center gap-2 rounded-full bg-gold-button px-4 text-sm font-semibold text-white disabled:opacity-60"
-                  data-testid="push-default-allow"
-                >
-                  {state === "busy" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
-                  {copy.allow}
-                </button>
-                <button
-                  type="button"
-                  onClick={later}
-                  className="min-h-10 px-1 text-sm font-medium text-ink-tertiary underline-offset-2 hover:underline"
-                >
-                  {copy.later}
-                </button>
-              </div>
-            </>
-          ) : null}
-        </div>
-      </div>
-    </section>
-  );
+        <p className="text-xs leading-relaxed text-ink-secondary">{c.privacy}</p>
+        <p className="text-xs leading-relaxed text-ink-secondary">{more}</p>
+      </>:null}
+      {state==="failed"||state==="blocked"?<p role="alert" className="rounded-lg bg-warning-wash/50 p-3 text-sm text-warning-ink">{state==="blocked"?c.blocked:c.failed}</p>:null}
+      {state==="on"?<div role="status" className="flex gap-2 items-center text-sm font-medium text-success-ink"><Check className="h-4 w-4" aria-hidden/>{c.on}</div>:null}
+      {state==="offer"||state==="failed"||state==="busy"?<button type="button" disabled={state==="busy"} onClick={()=>void allow()} data-testid="push-default-allow"
+        className="flex w-full min-h-12 items-center justify-center gap-2 rounded-full bg-gold-button px-4 py-3 text-center text-sm font-semibold text-white disabled:opacity-60">
+        {state==="busy"?<Loader2 className="h-4 w-4 animate-spin" aria-hidden/>:null}{allowLabel}
+      </button>:null}
+      {state==="on"||state==="blocked"||state==="ios"?<Link href="/settings#notifications" onClick={close} className="flex min-h-11 items-center justify-center rounded-xl border border-line bg-paper px-3 text-sm font-semibold text-gold-text">{c.settings}</Link>:null}
+      <button type="button" disabled={state==="busy"} onClick={close} className="flex min-h-11 w-full items-center justify-center rounded-xl text-sm font-semibold text-ink-secondary">{state==="on"||state==="blocked"?c.done:c.later}</button>
+    </div>
+  </Sheet>;
 }

@@ -4,8 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocale } from "@/context/locale-context";
 import { useAppData, type PackPreparing } from "@/context/app-data-context";
 import { MYTH_COUNT } from "@/lib/messages-reading";
-import { currentSubscription, enablePush, permissionState, pushSupported } from "@/lib/web-push";
-import { autoEnablePush, pushWantedByDefault, setPushChoice } from "@/lib/push-default";
+import { enablePush, permissionState, pushDeviceStatus, pushSupported } from "@/lib/web-push";
 import { GrahaOrbShape, type GrahaId } from "@/components/celestial/graha-icon";
 import { ChartFactsCard } from "@/components/v5/states";
 
@@ -151,11 +150,12 @@ function stageKey(p: PackPreparing): string {
 
 export function NavagrahaLoader({ preparing, name }: { preparing: PackPreparing; name: string | null }) {
   const { t, locale } = useLocale();
-  const { retryPreparing, profileTimezone } = useAppData();
+  const { retryPreparing, profileTimezone,userId,activeChartProfileId } = useAppData();
   const reduced = usePrefersReducedMotion();
   const [tick, setTick] = useState(0);
   const [myth, setMyth] = useState(() => Math.floor(Math.random() * MYTH_COUNT));
-  const [notify, setNotify] = useState<"hidden" | "offer" | "on" | "busy">("hidden");
+  const [notify, setNotify] = useState<"hidden" | "offer" | "on" | "busy" | "failed" | "complete">("hidden");
+  const notifyCopy=locale==="te"?{sub:"ఈ రీడింగ్ పూర్తయ్యాక ఒకసారి మాత్రమే గుర్తు చేస్తాం. రోజువారీ అలర్ట్లు ఆన్ కావు.",failed:"గుర్తు సేవ్ అయిందని నిర్ధారణ కాలేదు. మళ్లీ ప్రయత్నించండి.",complete:"రీడింగ్ సిద్ధంగా ఉంది. తెరిచి చూడండి."}:locale==="hi"?{sub:"इस रीडिंग के तैयार होने की एक बार सूचना मिलेगी। दैनिक अलर्ट चालू नहीं होंगे।",failed:"रिमाइंडर की पुष्टि नहीं हुई। फिर कोशिश करें।",complete:"रीडिंग तैयार है। खोलकर देखें।"}:{sub:"One notification for this reading only. Daily alerts will not be enabled.",failed:"Couldn't confirm the request. Try again.",complete:"Your reading is already ready to view."};
 
   useEffect(() => {
     const a = window.setInterval(() => setTick((n) => n + 1), reduced ? 6000 : 3200);
@@ -166,19 +166,15 @@ export function NavagrahaLoader({ preparing, name }: { preparing: PackPreparing;
     };
   }, [reduced]);
 
-  useEffect(() => {
-    let active = true;
-    void (async () => {
-      if (!pushSupported() || permissionState() === "denied") return;
-      let sub = await currentSubscription().catch(() => null);
-      // On by default: permission already granted → subscribe without another tap.
-      if (active && !sub && permissionState() === "granted" && pushWantedByDefault()) {
-        if (await autoEnablePush(locale, profileTimezone || "Asia/Kolkata")) sub = await currentSubscription().catch(() => null);
-      }
-      if (active) setNotify(sub && permissionState() === "granted" ? "on" : "offer");
-    })();
-    return () => { active = false; };
-  }, [locale, profileTimezone]);
+  useEffect(()=>{
+    let alive=true;
+    setNotify("hidden");
+    if(!userId||!pushSupported()||permissionState()==="denied")return;
+    void pushDeviceStatus({chartProfileId:activeChartProfileId,locale}).then(s=>{
+      if(alive&&s.statusKnown&&s.serverConfigured)setNotify(s.readyRequested?"on":"offer");
+    });
+    return ()=>{alive=false;};
+  },[locale,userId,activeChartProfileId,preparing.startedAt]);
 
   const pct = useMemo(() => {
     if (preparing.pct != null) return preparing.pct;
@@ -189,14 +185,14 @@ export function NavagrahaLoader({ preparing, name }: { preparing: PackPreparing;
   const slow = !failed && (preparing.slow || preparing.stalled);
 
   async function turnOnNotify() {
+    if(!userId||notify==="busy")return;
     setNotify("busy");
     try {
-      await enablePush(locale, profileTimezone || "Asia/Kolkata");
-      setPushChoice("on");
-      setNotify("on");
-    } catch {
-      setNotify("offer");
-    }
+      const r=await enablePush(locale,profileTimezone,{purpose:"ready",userId,chartProfileId:activeChartProfileId});
+      if(r.readyAlreadyComplete)setNotify("complete");
+      else if(r.readyRequested)setNotify("on");
+      else setNotify("failed");
+    } catch { setNotify("failed"); }
   }
 
   return (
@@ -248,7 +244,8 @@ export function NavagrahaLoader({ preparing, name }: { preparing: PackPreparing;
           >
             {t("loader.retry")}
           </button>
-        ) : notify === "offer" || notify === "busy" ? (
+        ) : notify === "offer" || notify === "busy" || notify === "failed" ? (
+          <div className="space-y-2">
           <button
             type="button"
             disabled={notify === "busy"}
@@ -257,9 +254,12 @@ export function NavagrahaLoader({ preparing, name }: { preparing: PackPreparing;
           >
             {t("loader.notify")}
           </button>
+          <p className="text-xs text-ink-secondary">{notifyCopy.sub}</p>
+          {notify==="failed"?<p role="alert" className="text-xs text-warning-ink">{notifyCopy.failed}</p>:null}
+          </div>
         ) : notify === "on" ? (
-          <p className="mt-3 text-xs text-success-ink">{t("loader.notifyOn")}</p>
-        ) : null}
+          <p role="status" className="mt-3 text-xs text-success-ink">{t("loader.notifyOn")}</p>
+        ) : notify==="complete"?<p role="status" className="mt-3 text-xs text-success-ink">{notifyCopy.complete}</p>:null}
       </div>
 
       {!failed && preparing.chart && !preparing.preview?.profile ? <ChartFactsCard chart={preparing.chart} className="mt-6 w-full max-w-sm rounded-2xl border border-gold-accent/30 bg-paper px-4 py-4 text-left" /> : null}

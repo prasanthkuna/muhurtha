@@ -3,7 +3,7 @@
 export const APP_PATHS = [
   "/you", "/decode", "/me", "/past", "/forecast", "/glossary", "/today",
   "/life", "/timing", "/ask", "/settings", "/traditions", "/plans", "/share",
-  "/bond", "/calendar", "/family",
+  "/bond", "/calendar", "/family", "/notifications",
 ] as const;
 
 export function isAppDestination(pathname: string): boolean {

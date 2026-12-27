@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { chromium } from "@playwright/test";
 const base = process.env.SHARE_TEST_URL ?? "http://localhost:3100/share-fixture";
 const browser = await chromium.launch({ ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : { channel: "chrome" }), args: ["--no-sandbox"] });
-const tiny = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jg0UAAAAASUVORK5CYII=", "base64");
+const tiny = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAMAAAAECAIAAADETxJQAAAAGElEQVR4nGN8dvs4AwMDAwMDEwMMYGMBAGEXApB75MPKAAAAAElFTkSuQmCC", "base64");
 const id = "e50df000-0000-4000-8000-000000000001";
 let publishes = 0, previews = 0, revokeFails = true;
 try {

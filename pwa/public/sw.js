@@ -6,7 +6,7 @@
  *   updates App Badge API, handles "quiet_today" directly from the notification shade,
  *   and deep-links taps into the exact screen while reusing an open app window.
  */
-const VERSION = "v6";
+const VERSION = "v7";
 const SHELL_CACHE = `muh-shell-${VERSION}`;
 const PAGE_CACHE = `muh-pages-${VERSION}`;
 const ASSET_CACHE = `muh-assets-${VERSION}`;
@@ -20,7 +20,7 @@ const PRECACHE = [
   "/icons/badge-96.png",
   "/icons/badge-mono-96.png",
 ];
-const APP_PAGES = ["/today", "/me", "/decode", "/life", "/timing", "/forecast", "/past", "/ask", "/bond", "/settings", "/traditions", "/plans"];
+const APP_PAGES = ["/calendar", "/you", "/today", "/me", "/decode", "/life", "/timing", "/forecast", "/past", "/ask", "/bond", "/settings", "/traditions", "/plans", "/notifications"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -61,19 +61,18 @@ async function networkFirstPage(request) {
   const url = new URL(request.url);
   try {
     const response = await fetch(request);
-    if (response.ok && !response.redirected && isAppPage(url.pathname)) {
+    // Protected HTML, especially notification targets, must never be replayed
+    // across accounts or for a different query/date from a pathname-only cache.
+    if (response.ok && !response.redirected && url.pathname === "/welcome" && !url.search) {
       const cache = await caches.open(PAGE_CACHE);
       cache.put(url.pathname, response.clone());
     }
     return response;
   } catch {
     const cache = await caches.open(PAGE_CACHE);
-    const exact = await cache.match(url.pathname);
-    if (exact) return exact;
-    if (isAppPage(url.pathname)) {
-      const shell =
-        (await cache.match("/me")) || (await cache.match("/decode")) || (await cache.match("/today"));
-      if (shell) return shell;
+    if (url.pathname === "/welcome" && !url.search) {
+      const exact = await cache.match("/welcome");
+      if (exact) return exact;
     }
     return (await caches.match(OFFLINE_URL)) || Response.error();
   }
@@ -95,7 +94,7 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/auth")) return;
+  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/auth") || url.pathname.startsWith("/notifications/")) return;
 
   if (request.mode === "navigate") {
     event.respondWith(networkFirstPage(request));
@@ -112,60 +111,84 @@ self.addEventListener("fetch", (event) => {
 
 // ---------- Web Push ----------
 const PUSH_FALLBACK = {
-  title: "Muhūrta",
-  body: "Open today's timing.",
-  url: "/today",
+  en: { title: "Muhūrta", body: "Open Muhūrta to check your alerts.", quiet: "Quiet today" },
+  te: { title: "ముహూర్త", body: "మీ అలర్ట్స్ చూడటానికి ముహూర్త తెరవండి.", quiet: "ఈరోజు అలర్ట్స్ వద్దు" },
+  hi: { title: "मुहूर्त", body: "अपने अलर्ट देखने के लिए मुहूर्त खोलें।", quiet: "आज शांत रखें" },
 };
-
-function sameOriginPath(raw) {
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function capability(data) {
+  const id = data.delivery_id || data.nid;
+  const token = data.click_token || data.clickToken;
+  return typeof id === "string" && UUID.test(id) && typeof token === "string" && UUID.test(token)
+    ? { delivery_id: id, click_token: token }
+    : null;
+}
+function noticeText(value, fallback, length) {
+  if (typeof value !== "string") return fallback;
+  const text = value.replace(/[\u0000-\u001f\u007f]/g, " ").trim();
+  // Lock-screen strings must not include links or bearer-like IDs.
+  if (!text || /https?:\/\/|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[\w.+-]+@[\w.-]+\.[a-z]{2,}/i.test(text)) return fallback;
+  return Array.from(text).slice(0, length).join("");
+}
+function canUseAppWindow(client) {
   try {
-    const u = new URL(raw || "/today", self.location.origin);
-    return u.origin === self.location.origin ? u.pathname + u.search + u.hash : "/today";
-  } catch {
-    return "/today";
+    const url = new URL(client.url);
+    return url.origin === self.location.origin && isAppPage(url.pathname) && url.pathname !== "/welcome";
+  } catch { return false; }
+}
+async function openTarget(target) {
+  const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  for (const client of all.filter(canUseAppWindow)) {
+    try {
+      // Navigate OR open; do not use both a postMessage and document navigation.
+      const navigated = "navigate" in client ? await client.navigate(target) : null;
+      if (navigated) { await navigated.focus(); return; }
+    } catch { /* fall through */ }
   }
+  await self.clients.openWindow(target);
 }
 
 self.addEventListener("push", (event) => {
   let data = {};
   try {
     data = event.data ? event.data.json() : {};
-  } catch {
-    data = { body: event.data ? event.data.text() : "" };
-  }
-  const title = data.title || PUSH_FALLBACK.title;
-  const url = sameOriginPath(data.url || PUSH_FALLBACK.url);
-  const actions = Array.isArray(data.actions) ? data.actions.slice(0, 2) : [];
+  } catch { /* malformed push cannot select arbitrary content or destination */ }
+  if (!data || typeof data !== "object" || Array.isArray(data)) data = {};
+  const lang = data.lang === "te" || data.lang === "hi" ? data.lang : "en";
+  const fallback = PUSH_FALLBACK[lang];
+  const cap = capability(data);
+  const expiry = typeof data.expiresAt === "number" ? data.expiresAt : Date.parse(data.expiresAt || data.expires_at || "");
+  const expired = !Number.isFinite(expiry) || expiry <= Date.now();
+  const trusted = cap && !expired;
+  const title = trusted ? noticeText(data.title, fallback.title, 65) : fallback.title;
+  const actions = trusted && Array.isArray(data.actions) && data.actions.some(a => a && a.action === "quiet_today")
+    ? [{ action: "quiet_today", title: fallback.quiet }] : [];
   const options = {
-    body: data.body || PUSH_FALLBACK.body,
-    icon: data.icon || "/icons/icon-192.png",
-    badge: data.badge || "/icons/badge-mono-96.png",
-    tag: data.tag || "muh-daily",
-    renotify: Boolean(data.renotify),
-    lang: data.lang || "en",
-    timestamp: data.timestamp || Date.now(),
-    vibrate: [80, 40, 80],
-    data: {
-      url,
-      kind: data.kind || "",
-      nid: typeof data.nid === "string" ? data.nid : "",
-      sid: typeof data.sid === "string" ? data.sid : "",
-      actions: Object.fromEntries(actions.map((a) => [a.action, sameOriginPath(a.url)])),
-    },
-    actions: actions.map((a) => ({ action: a.action, title: a.title })),
+    body: trusted ? noticeText(data.body, fallback.body, 170) : fallback.body,
+    icon: "/icons/icon-192.png",
+    badge: "/icons/badge-mono-96.png",
+    tag: cap ? "muh-" + cap.delivery_id : "muh-legacy",
+    renotify: false,
+    lang,
+    timestamp: typeof data.timestamp === "number" && Number.isFinite(data.timestamp) ? data.timestamp : Date.now(),
+    data: cap ? { ...cap, expired } : {},
+    actions,
   };
-  if (typeof data.image === "string" && data.image) options.image = data.image;
 
   event.waitUntil(
     (async () => {
       if (self.navigator && typeof self.navigator.setAppBadge === "function") {
         try {
-          await self.navigator.setAppBadge(1);
+          // Unknown exact count in the worker; use a dot. The authenticated
+          // inbox synchronizes the authoritative unread count on next focus.
+          await self.navigator.setAppBadge();
         } catch {
           /* ignore unsupported badge */
         }
       }
       await self.registration.showNotification(title, options);
+      const openClients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      for (const client of openClients.filter(canUseAppWindow)) client.postMessage({ type: "muh-notification-updated" });
     })(),
   );
 });
@@ -173,47 +196,36 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const d = event.notification.data || {};
-  const action = event.action || "open";
-  const target = (event.action && d.actions && d.actions[event.action]) || d.url || "/today";
-
-  const track = d.nid && d.sid
-    ? fetch("/api/public/push-click", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sid: d.sid, nid: d.nid, action }),
-      keepalive: true,
-    }).catch(() => {})
-    : Promise.resolve();
-
-  const clearBadge = self.navigator && typeof self.navigator.clearAppBadge === "function"
-    ? self.navigator.clearAppBadge().catch(() => {})
-    : Promise.resolve();
-
-  // "Quiet today" snoozes the subscription server-side right from the shade — no need to open the app.
-  if (action === "quiet_today") {
-    event.waitUntil(Promise.all([track, clearBadge]));
-    return;
-  }
-
+  const cap = capability(d);
+  const action = event.action === "quiet_today" ? "quiet_today" : "open";
   event.waitUntil(
     (async () => {
-      await Promise.all([
-        clearBadge,
-        Promise.race([track, new Promise((r) => setTimeout(r, 1500))]),
-      ]);
-      const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      for (const client of all) {
-        if (new URL(client.url).origin !== self.location.origin) continue;
+      let accepted = false;
+      if (cap && !d.expired) {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 3000);
         try {
-          await client.focus();
-          client.postMessage({ type: "muh-navigate", url: target });
-          if ("navigate" in client) return await client.navigate(target);
-          return;
-        } catch {
-          /* fall through to openWindow */
-        }
+          const res = await fetch("/api/public/push-click", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...cap, click_action: action }), signal: controller.signal, cache: "no-store",
+          });
+          accepted = res.ok && (await res.json()).ok === true;
+        } catch { /* no false mute or read success */ }
+        finally { clearTimeout(timeout); }
       }
-      await self.clients.openWindow(target);
+      // A successful mute needs no app launch. If it could not be confirmed,
+      // open the alert settings instead of silently claiming it took effect.
+      if (action === "quiet_today") {
+        if (!accepted) await openTarget("/settings?notificationMuteFailed=1#notifications");
+        return;
+      }
+      // Never use arbitrary URLs or a token in URL. Authentication + server
+      // ownership and expiry checks decide what the real destination is.
+      if (cap) {
+        await openTarget("/notifications/open?id=" + encodeURIComponent(cap.delivery_id));
+      } else {
+        await openTarget("/calendar?src=push_legacy");
+      }
     })(),
   );
 });
@@ -222,14 +234,10 @@ self.addEventListener("notificationclick", (event) => {
 self.addEventListener("pushsubscriptionchange", (event) => {
   event.waitUntil(
     (async () => {
-      const options = event.oldSubscription && event.oldSubscription.options;
-      if (!options || !options.applicationServerKey) return;
-      const sub = await self.registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: options.applicationServerKey,
-      });
+      // The worker cannot establish the signed-in owner or current consent.
+      // The UI offers explicit re-enable when the subscription is lost.
       const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      for (const client of all) client.postMessage({ type: "muh-push-resubscribed", subscription: sub.toJSON() });
+      for (const client of all) client.postMessage({ type: "muh-push-needs-repair" });
     })(),
   );
 });

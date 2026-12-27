@@ -247,7 +247,7 @@ function renderModern(ctx: Ctx,p: CardPayload,w: number,h: number) {
     const eyebrow=block(ctx,cardEyebrow(p),og?width*.46:width,og?23:31,SANS_BOLD,C.gold,12);
     if (og) {
       const size=Math.min(available,width*.42);
-      let y=paint(ctx,eyebrow,pad,start+20);
+      const y=paint(ctx,eyebrow,pad,start+20);
       paint(ctx,heading,pad,y);
       chartGrid(ctx,p,w-pad-size,start+(available-size)/2,size);
     } else {
