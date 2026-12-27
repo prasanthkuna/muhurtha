@@ -11,6 +11,7 @@ import { pick } from "@/lib/forecast-types";
 import { v7MonthYear } from "@/lib/v7";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Surface } from "@/components/ui/surface";
+import { DeepSwitch } from "@/components/story/deep-screens";
 import { storyOf } from "@/lib/story";
 import { StoryPast } from "@/components/story/story-screens";
 import { ShareCardButton } from "@/components/share/share-button";
@@ -33,7 +34,7 @@ export default function PastPage() {
 
 
   const story = storyOf(views?.v7?.story, locale);
-  if (story) return <StoryPast story={story} />;
+  if (story) return <DeepSwitch v7={views?.v7} screen="past"><StoryPast story={story} /></DeepSwitch>;
   if (loading && !forecast) return <LoadingState message={t("fc.loading")} />;
   if (error || !forecast) return <EmptyState title={t("fc.pastTitle")} body={t("fc.unavailable")} testId="past-loaded" />;
 

@@ -444,12 +444,13 @@ export type LifeGuide = ReturnType<typeof assemble>;
 
 // ---------------------------------------------------------------- run
 type Row = { id: string; profile_id: string; locale: ReadingLocale; status: string; content: Record<string, unknown> | null; birth_input_id: string | null; updated_at: string };
-export async function chartForReading(admin: SupabaseClient, birthInputId: string) {
+export async function chartForReading(admin: SupabaseClient, birthInputId: string, horizonFor?: (birth: number) => number) {
   const { data: bi } = await admin.from("birth_inputs").select("*").eq("id", birthInputId).maybeSingle();
   if (!bi) return null;
   // Audit P0: one canonical resolution (entered star respected, conflicts surfaced, Lagna only with time + place).
   const { natal: n, exact, res } = resolveBirth(bi as never, (bi as BioRow).birth_timezone ?? "Asia/Kolkata");
-  const c = buildChart({ grahas: n.grahas, lagnaLon: exact ? n.lagna?.lon ?? null : null, exact, birth: Date.parse(n.at) });
+  const birth = Date.parse(n.at);
+  const c = buildChart({ grahas: n.grahas, lagnaLon: exact ? n.lagna?.lon ?? null : null, exact, birth }, horizonFor ? horizonFor(birth) : 90);
   c.resolution = res;
   setGuideZone((bi as BioRow).birth_timezone ?? "Asia/Kolkata");
   return c;

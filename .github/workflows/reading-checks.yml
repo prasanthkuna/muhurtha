@@ -57,7 +57,7 @@ jobs:
           deno-version: v2.x
       - run: deno check ask_ai.ts engine.ts index.ts push.ts
         working-directory: supabase/functions/muhurtha-api
-      - run: deno test --allow-env ask_ai_test.ts v7_test.ts v7_queue_audit_test.ts consultation_test.ts screens_pro_test.ts editorial_test.ts story_test.ts push_delivery_test.ts notification_controls_test.ts plan_moments_test.ts reading_shards_test.ts reading_v5_test.ts
+      - run: deno test --allow-env ask_ai_test.ts v7_test.ts v7_queue_audit_test.ts consultation_test.ts screens_pro_test.ts editorial_test.ts story_test.ts push_delivery_test.ts notification_controls_test.ts plan_moments_test.ts reading_shards_test.ts reading_v5_test.ts deep_test.ts
         working-directory: supabase/functions/muhurtha-api
 
   database-regressions:

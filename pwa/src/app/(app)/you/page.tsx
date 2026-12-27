@@ -27,6 +27,7 @@ import { edition, isCardBook, type Chip } from "@/lib/consultation";
 import { buildChartModelFromBook, extractChartModel, type ChartPlanet } from "@/lib/kundli-engine";
 import { isChildStage } from "@/lib/life-stage";
 import { currentPeriod, v7User } from "@/lib/v7";
+import { DeepSwitch } from "@/components/story/deep-screens";
 import { storyOf } from "@/lib/story";
 import { StoryYou } from "@/components/story/story-screens";
 import { NOTIFICATION_UUID } from "@/lib/notification-routing";
@@ -192,7 +193,7 @@ function YouInner() {
     return <EmptyState title={t("nav.me")} body={unavailable}/>;
   }
 
-  if (story) return <StoryYou story={story} v7={v7} focusHouse={focusHouse} focusLens={focusLens} />;
+  if (story) return <DeepSwitch v7={v7} screen="you" focusHouse={focusHouse} focusLens={focusLens}><StoryYou story={story} v7={v7} focusHouse={focusHouse} focusLens={focusLens} /></DeepSwitch>;
   if (loading && !forecast) return <LoadingState message={t("fc.loading")} />;
   if (error || !forecast) {
     return (

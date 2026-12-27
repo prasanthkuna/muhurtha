@@ -47,6 +47,7 @@ export type ResponseObject = {
   usage: ResponseUsage | null;
   error: string | null;
   incomplete_reason: string | null;
+  metadata?: Record<string, string>;
 };
 
 export type LlmProvider = "openai";
@@ -144,6 +145,7 @@ export function parseResponse(raw: any): ResponseObject {
     usage: parseUsage(raw?.usage),
     error: raw?.error?.message ?? raw?.error?.code ?? null,
     incomplete_reason: raw?.incomplete_details?.reason ?? null,
+    ...(raw?.metadata && typeof raw.metadata === "object" ? { metadata: raw.metadata as Record<string, string> } : {}),
   };
 }
 
@@ -173,6 +175,8 @@ export type CreateResponseInput = {
    * prompts (a reading part is never re-sent) writes cost 1.25x and are never read back.
    */
   promptCacheMode?: "explicit" | "implicit";
+  /** Defaults to low. */
+  verbosity?: "low" | "medium" | "high";
 };
 
 /** Set false after the API rejects prompt_cache_options once (then requests omit it). */
@@ -191,8 +195,8 @@ function requestBody(input: CreateResponseInput, model: string, stream: boolean)
     reasoning: { effort: input.reasoningEffort === "minimal" ? "none" : (input.reasoningEffort ?? "none") },
   };
   body.text = input.schema
-    ? { format: { type: "json_schema", name: input.schemaName ?? "out", strict: true, schema: input.schema }, verbosity: "low" }
-    : { format: { type: input.jsonObject ? "json_object" : "text" }, verbosity: "low" };
+    ? { format: { type: "json_schema", name: input.schemaName ?? "out", strict: true, schema: input.schema }, verbosity: input.verbosity ?? "low" }
+    : { format: { type: input.jsonObject ? "json_object" : "text" }, verbosity: input.verbosity ?? "low" };
   if (input.background) body.background = true;
   if (stream) body.stream = true;
   if (input.previousResponseId) body.previous_response_id = input.previousResponseId;

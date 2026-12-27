@@ -19,6 +19,7 @@ import { currentPeriod, v7MonthYear } from "@/lib/v7";
 import { cn } from "@/components/ui/cn";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Surface } from "@/components/ui/surface";
+import { DeepSwitch } from "@/components/story/deep-screens";
 import { storyOf } from "@/lib/story";
 import { StoryForecast } from "@/components/story/story-screens";
 import { ShareCardButton } from "@/components/share/share-button";
@@ -71,7 +72,7 @@ function ForecastInner() {
       return()=>cancelAnimationFrame(frame);
     }
   },[story,forecast,actualFocus]);
-  if (story) return <StoryForecast story={story} isPro={isPro} onUnlock={() => openPaywall("calendar")} focusPeriod={focusPeriod} />;
+  if (story) return <DeepSwitch v7={views?.v7} screen="future" isPro={isPro} onUnlock={() => openPaywall("calendar")} focusPeriod={focusPeriod}><StoryForecast story={story} isPro={isPro} onUnlock={() => openPaywall("calendar")} focusPeriod={focusPeriod} /></DeepSwitch>;
   if (loading && !forecast) return <LoadingState message={t("fc.loading")} />;
   if (error || !forecast) return <EmptyState title={t("nav.forecast")} body={t("fc.unavailable")} testId="forecast-loaded" />;
 

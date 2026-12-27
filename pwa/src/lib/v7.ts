@@ -46,6 +46,7 @@ export type V7BondPro = { version: string; locale: string; rows: { h: number; st
 export type V7View = {
   book?: import("./consultation").Consultation;
   story?: import("./story").StoryView;
+  deep?: import("./deep").DeepView;
   version: string;
   locale: "en" | "te" | "hi";
   decode?: {
