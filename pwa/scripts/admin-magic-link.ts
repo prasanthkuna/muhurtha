@@ -2,13 +2,17 @@
  * Dev-only: mint a one-time magic link for an existing user (no Google OAuth required).
  * Requires SUPABASE_SERVICE_ROLE_KEY (never commit). Example:
  *   $env:SUPABASE_SERVICE_ROLE_KEY = (supabase projects api-keys --project-ref kdngizqrybkrckvphyin | ...)
- *   bun run scripts/admin-magic-link.ts prasanthkuna@gmail.com
+ *   bun run scripts/admin-magic-link.ts <email>
  */
 import { createClient } from "@supabase/supabase-js";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "https://kdngizqrybkrckvphyin.supabase.co";
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const email = process.argv[2] ?? "prasanthkuna@gmail.com";
+const email = process.argv[2];
+if (!email) {
+  console.error("Usage: bun run scripts/admin-magic-link.ts <email>");
+  process.exit(1);
+}
 const redirectTo =
   process.env.PWA_AUTH_REDIRECT ??
   "https://muhurtha-app.vercel.app/auth/finish?next=/today";

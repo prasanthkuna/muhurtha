@@ -761,7 +761,7 @@ When user taps WhatsApp icon:
 Muhūrta said this about my 2021–2022 phase 👀
 
 Check yours:
-https://muhurta.app/r/kuna123
+https://muhurta.app/r/ravi123
 ```
 
 Or:
@@ -960,7 +960,7 @@ This matters because WhatsApp sharing without a landing preview leaks conversion
 When a friend opens the link:
 
 ```text id="xaavb8"
-Kuna shared this Muhūrta card:
+Ravi shared this Muhūrta card:
 
 “2021–2022 was not a growth phase. It was a reset phase.”
 

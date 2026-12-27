@@ -1,6 +1,6 @@
-# Pro screen audit — 2026-10-16 (I2401, kuna / Hyderabad)
+# Pro screen audit — 2026-10-16 (test device, signed-in test account)
 
-Captures: this folder (`01-*` … `10-*`). Re-run: `.\scripts\capture-pro-audit.ps1`
+Captures: kept locally in this folder and not committed, because they show a real account. Re-run: `.\scripts\capture-pro-audit.ps1`
 
 ## P0 — Trust / correctness
 
@@ -11,7 +11,7 @@ Captures: this folder (`01-*` … `10-*`). Re-run: `.\scripts\capture-pro-audit.
 | Life Map | **Duplicate prose**: transition line repeated under “Ease up on”. |
 | Life Map | **Chapter body** still reads like planner metadata (“Mercury tone”, “Saturn tone”) — needs editorial pass. |
 | Timing | **No purpose selected** by default; “Check timing” needs chip + CTA state (disabled until selected). |
-| Profile | **Birth place “gudivada”** very low contrast (grey on white). |
+| Profile | **Birth place value** very low contrast (grey on white). |
 
 ## P1 — UX / editorial
 
@@ -30,7 +30,7 @@ Captures: this folder (`01-*` … `10-*`). Re-run: `.\scripts\capture-pro-audit.
 
 | Screen | Issue |
 |--------|--------|
-| All | Name **“kuna”** lowercase in headers — product decision (display name vs brand). |
+| All | User's display name shown lowercase in headers — product decision (display name vs brand). |
 | Life Map | Period rail **2018-2…** truncated — expected scroll; add fade hint. |
 | Profile | Long form — scroll capture OK; birth time bucket section cut off in first viewport. |
 

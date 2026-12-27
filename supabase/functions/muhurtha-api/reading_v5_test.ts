@@ -236,7 +236,7 @@ Deno.test("small fixes: no past best dates in the current month; partner names d
   const place = personFrom(BI as never, "", { zone: "Asia/Kolkata", lat: 17.385, lng: 78.4867 }).place;
   const months = yearMonths("2026-11", place, () => ({ ad: "Venus" }), 2, "2026-11-20");
   assert(months[0].best_dates.every((b) => b.date >= "2026-11-20"), JSON.stringify(months[0].best_dates));
-  assertEquals(firstName("sweety", "Partner"), "Sweety");
+  assertEquals(firstName("meera", "Partner"), "Meera");
   assertEquals(firstName("RAVI KUMAR", "Partner"), "Ravi");
   assertEquals(firstName("McKenzie", "Partner"), "McKenzie");
   assertEquals(firstName("", "Partner"), "Partner");
