@@ -2,9 +2,10 @@ import { assert, assertEquals } from "jsr:@std/assert@1";
 import { natalGrahas } from "./grahas.ts";
 import { buildChart } from "./vedic_core.ts";
 import {
-  buildStoryPlan, composeStory, composeStoryResult, scrubStoryNote, storyAllowed, storyChecks, storyReady, storyWriterBriefs, textIssue, STORY_TRIAL_DEFAULT, STORY_VERSION,
+  buildStoryPlan, composeStory, composeStoryResult, meaningDrift, scrubStoryNote, storyAllowed, storyChecks, storyReady, storyWriterBriefs, textIssue, STORY_TRIAL_DEFAULT, STORY_VERSION,
   type Story,
 } from "./story.ts";
+import { cleanText } from "./v7.ts";
 
 const birth = Date.parse("1996-03-10T01:00:00Z");
 const n = natalGrahas(new Date(birth), 28.6, 77.2, true);
@@ -57,13 +58,13 @@ function fake(lang: "en" | "te" | "hi") {
     if (name === "story_you") {
       return {
         portrait: { title: lang === "te" ? "మొదట నిశ్శబ్దంగా కనిపిస్తారు" : lang === "hi" ? "पहले शांत दिखते हैं" : "Quiet at first, steady after", paragraphs: [prose(lang, "portrait-a"), prose(lang, "portrait-b")] },
-        areas: (data.areas ?? []).slice(0, 5).map((a, i) => ({ id: a.id, title: (lang === "en" ? "Area " : lang === "te" ? "రంగం " : "क्षेत्र ") + (lang === "en" ? "abcde"[i] : lang === "te" ? "అఆఇఈఉ"[i] : "अआइईउ"[i]), text: prose(lang, "you" + i) })),
+        areas: (data.areas ?? []).map((a, i) => ({ id: a.id, title: (lang === "en" ? "Area " : lang === "te" ? "రంగం " : "क्षेत्र ") + (lang === "en" ? "abcdefg"[i] : lang === "te" ? "అఆఇఈఉఊఋ"[i] : "अआइईउऊऋ"[i]), text: prose(lang, "you" + i) })),
       };
     }
     if (name === "story_past") {
       const felt = lang === "te" ? "ఆ కాలంలో ఇంటి బాధ్యతలు ఎక్కువగా అనిపించాయి. సాయంత్రం ఇల్లు కాస్త నిశ్శబ్దంగా ఉంటేనే మనసు కుదుటపడేది." : lang === "hi" ? "उस दौर में घर की ज़िम्मेदारी भारी लगी। शाम को घर थोड़ा शांत होता तभी मन बैठता था।" : "Those years felt heavier at home than they looked from outside. A quiet evening was often the only time the day seemed to settle.";
       const left = lang === "te" ? "ఆ అనుభవం ఇప్పటికీ మీకు ఓపికను ఇస్తోంది. ఇప్పుడు కూడా ఇంట్లో ఒక పని మిగిలితే మనసు అక్కడే ఉంటుంది." : lang === "hi" ? "वह दौर आज भी आपको धैर्य देता है। अब भी घर का कोई काम बाकी हो तो मन वहीं अटकता है।" : "That stretch still gives you more patience than you had before. An unfinished job at home still stays on the mind.";
-      const tag = (i: number) => lang === "en" ? "abcdxyzq"[i] : lang === "te" ? "అఆఇఈఉఊఋఎ"[i] : "अआइईउऊऋए"[i];
+      const tag = (i: number) => lang === "en" ? "abcdxyzqrstu"[i] : lang === "te" ? "అఆఇఈఉఊఋఎఏఐఒఓ"[i] : "अआइईउऊऋएऐओऔअं"[i];
       return { phases: (data.phases ?? []).map((p, i) => ({ id: p.id, title: (lang === "en" ? "A quieter stretch " : lang === "te" ? "నిశ్శబ్ద దశ " : "शांत दौर ") + tag(i), felt: felt + " " + tag(i) + (lang === "en" ? " stayed with the house." : lang === "te" ? " ఇంట్లో నిలిచింది." : " घर में रहा।"), left: left + " " + tag(i) + (lang === "en" ? " in ordinary weeks." : lang === "te" ? " సాధారణ వారాల్లో." : " आम हफ़्तों में।") })) };
     }
     return {
@@ -86,10 +87,16 @@ Deno.test("trial gate defaults to one profile and can open later", () => {
   assert(storyAllowed("anyone", env({ STORY_USERS: "all" })));
 });
 
-Deno.test("the plan has three or four themes and no house numbers", () => {
+Deno.test("the plan has distinct life categories and no house numbers", () => {
   const plan = buildStoryPlan(chart, now);
   assert(plan.themes.length >= 3 && plan.themes.length <= 4);
-  assert(plan.youAreas.length >= 4 && plan.youAreas.length <= 5);
+  assert(plan.youAreas.length >= 8);
+  const topics = plan.youAreas.map((a) => a.area).join(" ");
+  for (const need of ["work", "money", "relationships", "family", "children", "learning", "travel"]) {
+    assert(topics.includes(need), topics);
+  }
+  assert(plan.youAreas.find((a) => a.id === "ycareer")?.notes.some((n) => /favours|kinds of work/.test(n)));
+  assert(!plan.youAreas.find((a) => a.id === "ycareer")?.notes.some((n) => /contribution is seen/.test(n)));
   assert(plan.past.length >= 1);
   assert(plan.yearAreas.length >= 2);
   const blob = JSON.stringify(plan);
@@ -125,26 +132,31 @@ Deno.test("ordinary Telugu words pass, house numbers and Tamil letters fail", ()
   assertEquals(textIssue("You could wait for a better week.", "en", "you"), "hedge");
   assertEquals(textIssue("ప్లాన్ మార్చి ముందుకు వెళ్లిన రోజులు గుర్తున్నాయి. ఇంట్లో మాట స్పష్టంగా ఉండేది.", "te", "past"), null);
   assertEquals(textIssue("మార్చి 2027 నుంచి పని కనిపిస్తుంది. ఇంటి లెక్కలు కూడా మారతాయి.", "te", "forecast"), "dates");
+  assertEquals(textIssue("Until October the emphasis stays on steadiness. After that learning comes forward.", "en", "forecast"), null);
   assertEquals(textIssue("ఆ వయసులో ఇల్లు, ఆటలు ముఖ్యంగా అనిపించేవి. సాయంత్రం కాస్త ప్రశాంతంగా ఉండేది.", "te", "past"), null);
   assertEquals(textIssue("ఇంటి సంరక్షణ ఆ రోజుల్లో ముఖ్యంగా అనిపించింది. సాయంత్రాలు ప్రశాంతంగా గడిచాయి.", "te", "past"), "stiff");
 });
 
-Deno.test("past covers recent years and splits long stretches by life stage", () => {
+Deno.test("past covers recent years on antardasha boundaries, not giant adult blobs", () => {
   for (const sample of [chart, hyd, vizag]) {
     const plan = buildStoryPlan(sample, now);
     assert(plan.past.length >= 3, "expected several life phases");
     const newest = plan.past[0];
     assert(newest.end >= now - 40 * 86400000, newest.years);
     assert(plan.past.some((p) => p.ageEnd >= 18), "expected an adult phase");
-    assert(!plan.past.some((p) => p.age < 16 && p.ageEnd >= 22 && /school years/.test(p.stage) && !/youth|building/.test(p.stage)));
-    const secondary = plan.past.map((p) => p.areas[1]).filter(Boolean);
-    assert(new Set(secondary).size >= 2 || plan.past.length < 3);
+    const adult = plan.past.filter((p) => p.age >= 18);
+    const recentAdult = adult.filter((p) => p.end >= now - 12 * 365 * 86400000);
+    assert(recentAdult.every((p) => p.end - p.start < 5 * 365 * 86400000), recentAdult.map((p) => p.years).join(","));
+    assert(plan.past.every((p) => p.notes.some((n) => /unlike the previous stretch|early stretch|compare this stretch/.test(n))));
     assert(plan.themes.every((t) => t.notes.length >= 1));
     assert(plan.youAreas.every((t) => t.notes.length >= 1));
   }
   const young = buildStoryPlan(chart, now);
   assert(young.past.length > 1);
   assert(!young.past.every((p) => p.years === "1996–2010"));
+  const hydPlan = buildStoryPlan(hyd, now);
+  assert(hydPlan.past.some((p) => p.age >= 18 && p.age < 28), hydPlan.past.map((p) => p.years + ":" + p.ages).join(","));
+  assert(!hydPlan.past.some((p) => p.age >= 18 && p.end >= now - 12 * 365 * 86400000 && p.end - p.start >= 6 * 365 * 86400000));
 });
 
 Deno.test("you areas and forecast windows differ by chart and stay inside the coming year", () => {
@@ -153,9 +165,14 @@ Deno.test("you areas and forecast windows differ by chart and stay inside the co
   assert(a.youAreas.map((x) => x.area).join("|") !== b.youAreas.map((x) => x.area).join("|") || a.youAreas.map((x) => x.notes.join()).join("|") !== b.youAreas.map((x) => x.notes.join()).join("|"));
   for (const plan of [a, b, buildStoryPlan(vizag, now)]) {
     const months = plan.yearAreas.map((x) => x.months);
-    assert(new Set(months).size >= 2, months.join(" | "));
-    assert(!/2028|2029|2030|2031/.test(plan.now.months + " " + plan.next.months), plan.now.months + " / " + plan.next.months);
+    const topics = plan.yearAreas.map((x) => x.area);
+    assert(new Set(topics).size >= 2, topics.join(" | "));
+    assert(plan.yearAreas.every((x) => x.notes.join(" ").includes(x.area) || /what helps/.test(x.notes.join(" "))));
     assert(plan.now.months !== plan.next.months);
+    assert(plan.next.change || !plan.datesExact);
+    assert(plan.now.notes.some((n) => /continues until|birth time is not exact/.test(n)));
+    assert(!plan.now.notes.some((n) => /early stretch/.test(n)));
+    if (plan.datesExact) assert(months.some((m) => m !== plan.now.months) || plan.next.change);
   }
 });
 
@@ -214,38 +231,33 @@ Deno.test("a missing forecast id is not filled from another window or from Engli
   assertEquals(made.fail?.error, "forecast_area_missing");
 });
 
-Deno.test("a problem on you.y10 does not rewrite you.y1", async () => {
+Deno.test("a problem on you.ycareer does not rewrite you.ymoney", async () => {
   const seen: string[] = [];
   const story = await composeStory(hyd, "en", async (name, sys, payload) => {
     const out = await fake("en")(name, sys, payload);
     if (name === "story_you") {
       const areas = (out as { areas: { id: string; title: string; text: string }[] }).areas;
-      const y1 = areas.find((a) => a.id === "y1");
-      const y10 = areas.find((a) => a.id === "y10");
-      if (y1 && y10) y10.title = y1.title;
+      const money = areas.find((a) => a.id === "ymoney");
+      const career = areas.find((a) => a.id === "ycareer");
+      if (money && career) career.title = money.title;
       return { ...out, areas };
     }
     if (name.startsWith("story_fix_repeat_")) seen.push(name);
     return out;
   }, now);
   assert(story);
-  assert(seen.some((n) => n.includes("you_y10")), seen.join(","));
-  assert(!seen.some((n) => n.includes("you_y1") && !n.includes("you_y10")), seen.join(","));
-  const y1 = story.you.areas.find((a) => a.id === "y1");
-  const y10 = story.you.areas.find((a) => a.id === "y10");
-  assert(y1 && y10 && y1.title !== y10.title);
+  assert(seen.some((n) => n.includes("you_ymoney") || n.includes("you_ycareer")), seen.join(","));
+  assert(!seen.some((n) => n.includes("you_yfamily")), seen.join(","));
+  const money = story.you.areas.find((a) => a.id === "ymoney");
+  const career = story.you.areas.find((a) => a.id === "ycareer");
+  assert(money && career && money.title !== career.title);
 });
 
-Deno.test("a hidden theme problem is repaired instead of failing the reading", async () => {
-  const story = await composeStory(chart, "en", async (name, sys, payload) => {
-    const out = await fake("en")(name, sys, payload);
-    if (name === "story_themes") {
-      const themes = (out as { themes: { id: string; title: string; gist: string }[] }).themes;
-      themes[0] = { ...themes[0], gist: "Your 10th house gives structure. People notice the work, and the days feel heavier than they look." };
-      return { themes };
-    }
-    return out;
-  }, now);
+Deno.test("themes stay on the plan and are not rotated onto unrelated cards", async () => {
+  const briefs = storyWriterBriefs(buildStoryPlan(chart, now));
+  assert(!("theme" in (briefs.you.areas[0] as object)));
+  assert(!("theme" in (briefs.forecast.areas[0] as object)));
+  const story = await composeStory(chart, "en", fake("en"), now);
   assert(story);
   assertEquals(storyChecks(story), []);
 });
@@ -293,10 +305,9 @@ Deno.test("each screen receives only its own brief", async () => {
   }, now);
   assert(story);
   const briefs = storyWriterBriefs(buildStoryPlan(chart, now), [{ id: "t1", title: "Steady work", gist: "You finish what you start, even when the first week is slow and nobody is watching." }]);
-  assertEquals(Object.keys(briefs.you).sort(), ["age_now", "areas", "birth_time", "portrait_notes", "themes"]);
-  assert(Array.isArray(briefs.you.themes) && briefs.you.themes.length >= 1);
-  assert(Array.isArray(briefs.forecast.themes) && briefs.forecast.themes.length >= 1);
-  assert(!JSON.stringify(briefs.past).includes("2023"));
+  assertEquals(Object.keys(briefs.you).sort(), ["age_now", "areas", "birth_time", "meaning", "portrait_claims", "portrait_notes"]);
+  assert(Array.isArray(briefs.you.areas) && briefs.you.areas.length >= 7);
+  assert(!JSON.stringify(briefs.you).includes("2023"));
 });
 
 Deno.test("childhood notes differ by chart and forecast notes are period notes", () => {
@@ -309,11 +320,12 @@ Deno.test("childhood notes differ by chart and forecast notes are period notes",
   const childPhases = a.past.filter((p) => p.ageEnd < 16);
   if (childPhases.length >= 2) assert(childPhases[0].notes.join("|") !== childPhases[1].notes.join("|"));
   for (const area of a.yearAreas) {
-    assert(area.notes.some((n) => /coming stretch|what is likely|what helps/.test(n)), area.notes.join(" | "));
-    const you = a.youAreas.find((y) => y.id === "y" + area.id.slice(1));
-    if (you) assert(area.notes.join("|") !== you.notes.join("|"));
+    assert(area.notes.some((n) => /what helps|sub-period|unlike the previous/.test(n)), area.notes.join(" | "));
   }
-  assert(a.now.notes.some((n) => /coming stretch|what is likely|what helps/.test(n)));
+  assert(a.now.notes.some((n) => /what helps|continues until/.test(n)));
+  assert(new Set(a.yearAreas.map((x) => x.help)).size >= 2);
+  assert(a.yearAreas[0].notes.join("|") !== a.yearAreas[1]?.notes.join("|") || a.yearAreas.length < 2);
+  assert(a.yearAreas.every((x) => /current sub-period|following sub-period|birth time/.test(x.notes.join(" ")) || !a.datesExact));
 });
 
 Deno.test("plan notes drop health warnings and childhood phases stay child-safe", () => {
@@ -324,7 +336,7 @@ Deno.test("plan notes drop health warnings and childhood phases stay child-safe"
     const blob = JSON.stringify(plan);
     assert(!/inflammation|overwork|mixed tone/i.test(blob), blob);
     for (const phase of plan.past) {
-      assert(phase.end - phase.start >= 300 * 86400000, phase.years);
+      assert(phase.end - phase.start >= 80 * 86400000, phase.years);
       if (phase.ageEnd < 18) {
         assert(!phase.notes.some((n) => /career|salary|marriage|romance|shared money|reputation|creative work come naturally/i.test(n)), phase.notes.join(" | "));
       }
@@ -336,4 +348,47 @@ Deno.test("storyReady hides a partial or wrong-locale record", () => {
   const partial = { version: STORY_VERSION, locale: "en", you: { portrait: { title: "x", paragraphs: ["y"] }, areas: [] }, past: { phases: [] }, forecast: { now: {}, next: {}, areas: [] } } as unknown as Story;
   assert(!storyReady(partial, "en"));
   assert(!storyReady(partial, "te"));
+});
+
+Deno.test("scrub does not restore a removed note, Telugu joiners stay, and short lines are not an 88-character fail", () => {
+  assertEquals(scrubStoryNote("Learning"), null);
+  assertEquals(cleanText("మీరు కాస్త సీరియస్‌గా ఉంటారు.", "te"), "మీరు కాస్త సీరియస్‌గా ఉంటారు.");
+  assert(cleanText("hello\u200cworld", "en") === "helloworld");
+  const story = {
+    version: STORY_VERSION, locale: "en", exact: true, dates_exact: true, themes: [],
+    you: { portrait: { title: "Quiet after a knock", paragraphs: ["People find you steady once the first week is over, and you finish what you start.", "You would rather do one job properly than leave three half done."] }, areas: [1, 2, 3, 4].map((i) => ({ id: "y" + i, title: "Area " + i, text: "This card is long enough to pass the shorter floor without needing eighty-eight characters of filler." })) },
+    past: { phases: [{ id: "p1", years: "2018–2020", title: "A heavier stretch", felt: "Those years asked more at home than people outside could see.", left: "That stretch left more patience in ordinary weeks." }] },
+    forecast: { now: { title: "Now", text: "Work asks for patience through this stretch, and home wants a clearer routine.", months: "Dec 2026" }, next: { title: "Next", text: "After the change, learning and explaining your work come forward.", months: "Oct 2027" }, areas: [1, 2].map((i) => ({ id: "f" + i, title: "Year " + i, months: "2027", text: "This year card stays specific to its own dated stretch of work.", action: "Finish one pending job first.", practice: "Write the first job on Sunday." })) },
+    chart: { lagna: 1, moon: 1, star: 1, pada: 1, planets: [] },
+  } as unknown as Story;
+  assert(!storyChecks(story).some((f) => f.reason === "short"));
+});
+
+Deno.test("English and Telugu meaning drift catches a missing topic or an extra money promise", async () => {
+  const en = await composeStory(chart, "en", fake("en"), now);
+  const te = await composeStory(chart, "te", fake("te"), now);
+  assert(en && te);
+  const same = meaningDrift(en, te);
+  assert(!same.some((f) => f.reason === "ids" || f.reason === "dates"), JSON.stringify(same));
+  assert(!same.some((f) => f.reason === "promise_mismatch"), JSON.stringify(same));
+  const drifted = { ...te, you: { ...te.you, areas: te.you.areas.map((a) => a.id === "ymoney" ? { ...a, text: a.text + " ఉమ్మడి డబ్బు పెరుగుతుంది." } : a) } };
+  assert(meaningDrift(en, drifted).some((f) => f.reason === "promise_mismatch"));
+  const missingWork = { ...te, you: { ...te.you, areas: te.you.areas.map((a) => a.id === "ycareer" ? { ...a, title: "నిలకడ", text: "మీరు నిలకడగా ఉంటారు. ఇంట్లో ఒక విషయం మిగిలినా వదిలేయరు." } : a) } };
+  const enWork = { ...en, you: { ...en.you, areas: en.you.areas.map((a) => a.id === "ycareer" ? { ...a, text: a.text + " The chart favours careful work." } : a) } };
+  assert(meaningDrift(enWork, missingWork).some((f) => f.reason === "te_missing_topic"));
+});
+
+Deno.test("a failed check still returns the draft text", async () => {
+  const made = await composeStoryResult(chart, "en", async (name, sys, payload) => {
+    const out = await fake("en")(name, sys, payload);
+    if (name === "story_you") {
+      const areas = (out as { areas: { id: string; title: string; text: string }[] }).areas;
+      areas[0] = { ...areas[0], text: "Too short." };
+      return { ...out, areas };
+    }
+    if (name.startsWith("story_fix_")) return { title: "Work that people can lean on", text: "Too short." };
+    return out;
+  }, now);
+  assert(made.story, "draft text should still come back");
+  assertEquals(made.fail?.error, "checks_failed");
 });

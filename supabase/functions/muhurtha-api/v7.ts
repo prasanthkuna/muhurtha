@@ -155,9 +155,12 @@ function factsList(c: Cards): string {
 export type Ctx = { admin: SupabaseClient | null; profileId: string; readingId: string; L: ReadingLocale; tot: { cost: number; calls: number }; ids: string[] };
 // "id"/"src" are code keys: the Telugu script guard must never rewrite them (it turned sub-phase ids into Telugu, so stories went unmatched).
 const NO_CLEAN = new Set(["basis", "topic_id", "planet", "house", "variant", "chapter_id", "id", "src", "key"]);
-/** Free code-side cleanup: whitespace and stray joiners, a semicolon becomes a sentence break. Never changes words. */
+/** Free code-side cleanup: whitespace, a semicolon becomes a sentence break. Never changes words.
+ * Telugu keeps ZWNJ/ZWJ so spoken forms such as సీరియస్‌గా stay intact. Other locales still drop stray joiners. */
 export function cleanText(t: string, L: ReadingLocale): string {
-  let x = String(t ?? "").replace(/[\u200c\u200d]/g, "").replace(/\s+/g, " ").trim();
+  let x = String(t ?? "");
+  if (L !== "te") x = x.replace(/[\u200c\u200d]/g, "");
+  x = x.replace(/\s+/g, " ").trim();
   x = x.replace(/\s*;\s*/g, ". ").replace(/\s+([.,!?।])/g, "$1").replace(/\.{2,}/g, ".").replace(/^[.,\s]+/, "");
   if (L === "en") x = x.replace(/([.!?]\s+)([a-z])/g, (_m, a: string, b: string) => a + b.toUpperCase());
   return x.trim();
