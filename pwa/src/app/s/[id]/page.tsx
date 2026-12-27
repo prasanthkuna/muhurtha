@@ -2,40 +2,33 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Glyph } from "@/components/ui/glyph";
 import { AttributionCapture } from "@/components/share/attribution-capture";
-import { CARD_LABELS, DEFAULT_GLYPH } from "@/lib/share/card-types";
+import { cardCTA, cardEyebrow, cardSource, DEFAULT_GLYPH } from "@/lib/share/card-types";
 import { SITE_URL, loadSharedCard } from "@/lib/share/server";
 import { LocaleProvider } from "@/context/locale-context";
-import { ShareLanding } from "./share-landing";
+import { ShareLanding, SharedImage } from "./share-landing";
 
-export const revalidate = 3600;
-
+// Shared links are revocable. Never statically cache their page or metadata.
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 type Props = { params: Promise<{ id: string }> };
-
 const COPY = {
-  en: { lead: "Shared from Muhūrta", cta: "See your own day", sub: "Free · personal timing from your birth details", alt: "Shared Muhūrta card" },
-  te: { lead: "ముహూర్త నుండి పంచుకున్నది", cta: "మీ రోజు చూడండి", sub: "ఉచితం · మీ జన్మ వివరాలతో వ్యక్తిగత సమయాలు", alt: "ముహూర్త కార్డు" },
-  hi: { lead: "मुहूर्त से साझा किया गया", cta: "अपना दिन देखें", sub: "मुफ़्त · आपके जन्म विवरण से व्यक्तिगत समय", alt: "मुहूर्त कार्ड" },
+  en: { lead: "Shared from Muhūrta", alt: "Shared Muhūrta card" },
+  te: { lead: "ముహూర్త నుండి షేర్ చేశారు", alt: "ముహూర్త కార్డ్" },
+  hi: { lead: "मुहूर्त से साझा किया गया", alt: "मुहूर्त कार्ड" },
 } as const;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const card = await loadSharedCard(id);
-  if (!card) return { title: "Muhūrta", robots: { index: false } };
-  const L = CARD_LABELS[card.locale];
-  const title = `${card.data.title} · ${L.brand}`;
-  const description = [card.data.value, card.data.body].filter(Boolean).join(" — ").slice(0, 200) || L.cta;
+  if (!card) return { title: "Muhūrta", robots: { index: false, follow: false }, referrer: "no-referrer" };
+  const title = `${card.data.title} · Muhūrta`;
+  const description = [card.data.value, card.data.body].filter(Boolean).join(" — ").slice(0, 200) || cardCTA(card);
   const image = `${SITE_URL}/api/card/${id}?size=og`;
   return {
-    title,
-    description,
-    robots: { index: false, follow: false },
+    title, description, referrer: "no-referrer", robots: { index: false, follow: false },
     alternates: { canonical: `${SITE_URL}/s/${id}` },
     openGraph: {
-      type: "article",
-      siteName: "Muhūrta",
-      title,
-      description,
-      url: `${SITE_URL}/s/${id}`,
+      type: "article", siteName: "Muhūrta", title, description, url: `${SITE_URL}/s/${id}`,
       locale: card.locale === "te" ? "te_IN" : card.locale === "hi" ? "hi_IN" : "en_IN",
       images: [{ url: image, width: 1200, height: 630, type: "image/png", alt: card.data.title }],
     },
@@ -48,33 +41,17 @@ export default async function SharedCardPage({ params }: Props) {
   const card = await loadSharedCard(id);
   if (!card) notFound();
   const c = COPY[card.locale];
-  const L = CARD_LABELS[card.locale];
-  const src = `share_${card.type}`;
   return (
-    <main
-      lang={card.locale}
-      className="mx-auto flex min-h-dvh w-full max-w-lg flex-col bg-canvas px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(2rem,env(safe-area-inset-top))]"
-    >
-      <AttributionCapture src={src} refId={id} />
-      <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-gold-text">
-        <Glyph name={DEFAULT_GLYPH[card.type]} size={16} />
-        {c.lead} · {L.eyebrow[card.type]}
+    <main lang={card.locale} className="mx-auto flex min-h-dvh w-full max-w-lg flex-col bg-canvas px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(1.5rem,env(safe-area-inset-top))]">
+      <AttributionCapture src={`share_${cardSource(card)}`} refId={id} />
+      <p className="flex items-center gap-2 text-xs font-semibold text-gold-text">
+        <Glyph name={card.data.glyph ?? DEFAULT_GLYPH[card.type]} size={16} />
+        {c.lead} · {cardEyebrow(card)}
       </p>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={`/api/card/${id}?size=feed`}
-        width={1080}
-        height={1350}
-        alt={`${c.alt}: ${card.data.title}`}
-        className="mt-4 h-auto w-full rounded-2xl border border-gold-accent/30 shadow-[0_12px_36px_rgba(119,84,31,0.12)]"
-      />
+      <h1 className="sr-only">{card.data.title}</h1>
+      <SharedImage card={card} id={id} alt={c.alt} />
       <LocaleProvider>
-        <ShareLanding
-          id={id}
-          type={card.type}
-          cardLocale={card.locale}
-          shareUrl={`${SITE_URL}/s/${id}`}
-        />
+        <ShareLanding id={id} card={card} shareUrl={`${SITE_URL}/s/${id}`} />
       </LocaleProvider>
     </main>
   );

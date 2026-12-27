@@ -68,7 +68,6 @@ export function DecodeV7({ v, chapterTitle, footer, sign }: { v: V7View; chapter
           <p className="mt-1 text-lead font-medium leading-relaxed text-ink">{d.misread.really}</p>
         </section>
 
-        <ShareUnit source="decode" title={c("gift")} line={d.gift.text} planet="Sun" sheet={{ type: "decode", build: buildFull }}>
         <section className={`${tile} space-y-3`} data-testid="v7-gift-trap">
           <div>
             <div className="flex items-center justify-between gap-2">
@@ -82,7 +81,6 @@ export function DecodeV7({ v, chapterTitle, footer, sign }: { v: V7View; chapter
             <p className="mt-1 text-sm leading-relaxed text-ink"><span className="font-semibold text-gold-text">{c("fix")}: </span>{d.trap.fix}</p>
           </div>
         </section>
-        </ShareUnit>
 
         <Topics v={v} />
         <Link className="reading-link" href="/traditions">

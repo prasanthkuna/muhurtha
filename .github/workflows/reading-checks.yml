@@ -6,12 +6,15 @@ on:
     paths:
       - "pwa/**"
       - "supabase/functions/muhurtha-api/**"
+      - "supabase/migrations/**"
+      - "supabase/tests/**"
+      - ".github/workflows/reading-checks.yml"
 permissions:
   contents: read
 jobs:
   reader:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: pwa
@@ -24,9 +27,14 @@ jobs:
           bun-version: 1.3.4
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
-      - run: bun test scripts/reading.test.ts
+      - run: bun test scripts/reading.test.ts scripts/share-privacy.test.ts scripts/share-recipient.test.ts scripts/notifications-ui.test.ts scripts/notification-routing.test.ts
+      - run: node scripts/check-share-cards.cjs
+      - run: node --test scripts/notification-worker.test.cjs
       # Mount the fixture only inside this temporary CI checkout.
-      - run: mkdir -p src/app/reading-check && cp scripts/reading-fixture.tsx src/app/reading-check/page.tsx
+      - run: |
+          mkdir -p src/app/reading-check src/app/share-fixture
+          cp scripts/reading-fixture.tsx src/app/reading-check/page.tsx
+          cp scripts/share-fixture.tsx src/app/share-fixture/page.tsx
       - run: bun run build
         env:
           NEXT_TELEMETRY_DISABLED: "1"
@@ -36,6 +44,7 @@ jobs:
           trap 'kill "$server"' EXIT
           curl --retry 12 --retry-connrefused --retry-delay 1 --fail -sS http://127.0.0.1:3100/reading-check -o /dev/null
           node scripts/reading-smoke.mjs
+          SHARE_TEST_URL=http://127.0.0.1:3100/share-fixture node scripts/share-smoke.mjs
   writer:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -46,7 +55,20 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - run: deno check ask_ai.ts
+      - run: deno check ask_ai.ts engine.ts index.ts push.ts
         working-directory: supabase/functions/muhurtha-api
-      - run: deno test --allow-env ask_ai_test.ts v7_test.ts v7_queue_audit_test.ts consultation_test.ts screens_pro_test.ts editorial_test.ts story_test.ts
+      - run: deno test --allow-env ask_ai_test.ts v7_test.ts v7_queue_audit_test.ts consultation_test.ts screens_pro_test.ts editorial_test.ts story_test.ts push_delivery_test.ts notification_controls_test.ts plan_moments_test.ts reading_shards_test.ts reading_v5_test.ts
         working-directory: supabase/functions/muhurtha-api
+
+  database-regressions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: npm install --no-save --package-lock=false --prefix supabase @electric-sql/pglite@0.6.4
+      - run: |
+          for test in supabase/tests/*guardrails.mjs; do
+            node "$test" || exit 1
+          done

@@ -5,9 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAppData } from "@/context/app-data-context";
 import { useLocale } from "@/context/locale-context";
 import { clearScheduledNotifications, setNotificationsEnabled } from "@/lib/timing-notifications";
-import { clearAppBadgeSafe, pingTodayOpened, resubscribed, syncPushSubscription } from "@/lib/web-push";
-import { autoEnablePush } from "@/lib/push-default";
-import { logProduct } from "@/lib/product-events";
+import { pingTodayOpened, syncPushSubscription } from "@/lib/web-push";
+import { notificationOpenPath } from "@/lib/notification-routing";
 import { claimAttribution } from "@/lib/share/attribution";
 
 const LEGACY_KEY = "muh_timing_notifications_v1";
@@ -43,11 +42,10 @@ export function TimingNotificationsSync() {
 
   useEffect(() => {
     applyChartParam(window.location.search);
-    clearAppBadgeSafe();
-    if (userId && (pathname?.startsWith("/calendar") || pathname?.startsWith("/today"))) {
+    if (userId && !activeChartProfileId && (pathname?.startsWith("/calendar") || pathname?.startsWith("/today"))) {
       void pingTodayOpened();
     }
-  }, [pathname, userId, applyChartParam]);
+  }, [pathname, userId, activeChartProfileId, applyChartParam]);
 
   useEffect(() => {
     if (userId) void claimAttribution();
@@ -66,33 +64,27 @@ export function TimingNotificationsSync() {
   }, []);
 
   useEffect(() => {
-    void syncPushSubscription(locale, profileTimezone || "Asia/Kolkata");
-  }, [locale, profileTimezone]);
-
-  // Notifications are on by default: a phone that already allowed them gets subscribed
-  // (once per app load) unless the user turned them off in Settings.
-  useEffect(() => {
-    if (!userId) return;
-    void autoEnablePush(locale, profileTimezone || "Asia/Kolkata").then((ok) => {
-      if (ok) logProduct("push_auto_enabled", {});
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId]);
+    if (userId) void syncPushSubscription(locale, profileTimezone || "Asia/Kolkata", userId);
+  }, [locale, profileTimezone,userId]);
 
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
     const onMessage = (event: MessageEvent) => {
-      const data = event.data as { type?: string; url?: string; subscription?: PushSubscriptionJSON };
-      if (data?.type === "muh-navigate" && typeof data.url === "string" && data.url.startsWith("/")) {
-        applyChartParam(data.url.includes("?") ? data.url.slice(data.url.indexOf("?")) : "");
-        router.push(data.url);
-      } else if (data?.type === "muh-push-resubscribed" && data.subscription) {
-        void resubscribed(data.subscription, locale, profileTimezone || "Asia/Kolkata");
+      const data = event.data as { type?: string; url?: string };
+      // Older workers may emit messages. Only an opaque authenticated alert
+      // resolver path may navigate; never trust arbitrary action URLs.
+      if (data?.type === "muh-navigate" && typeof data.url === "string" &&
+          /^\/notifications\/open\?id=[0-9a-f-]+$/i.test(data.url)) {
+        const id = new URLSearchParams(data.url.split("?")[1]).get("id") ?? "";
+        const route = notificationOpenPath(id);
+        if (route) router.push(route);
+      } else if (data?.type === "muh-push-needs-repair") {
+        window.dispatchEvent(new Event("muh-push-status-changed"));
       }
     };
     navigator.serviceWorker.addEventListener("message", onMessage);
     return () => navigator.serviceWorker.removeEventListener("message", onMessage);
-  }, [router, locale, profileTimezone, applyChartParam]);
+  }, [router]);
 
   return null;
 }

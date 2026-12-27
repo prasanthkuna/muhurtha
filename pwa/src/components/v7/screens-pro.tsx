@@ -5,7 +5,6 @@ import { cn } from "@/components/ui/cn";
 import { grahaName } from "@/design-system/graha";
 import type { V7View } from "@/lib/v7";
 import { useV7Label, v7Tile } from "./why";
-import { ShareUnit } from "@/components/share/share-unit";
 
 /** MUH-16 pro1 (owner-only keys): Today / Calendar / Bond on the shared Life-map engine. Rendered only when the key exists. */
 type Lg = "en" | "te" | "hi";
@@ -57,7 +56,6 @@ export function CalendarPro({ v, month }: { v: V7View; month: string }) {
   const rows = cp.days.filter((d) => d.date.startsWith(month) && d.best);
   if (!m && !rows.length) return null;
   return (
-    <ShareUnit source="calendar" title={t.cal} line={m?.gist || t.cal}>
     <section className={v7Tile} data-testid="pro-calendar">
       <p className={label}>{t.cal}</p>
       {m?.gist ? <p className="mt-2 text-body leading-relaxed text-ink">{m.gist}</p> : null}
@@ -71,7 +69,6 @@ export function CalendarPro({ v, month }: { v: V7View; month: string }) {
         ))}</tbody>
       </table>
     </section>
-    </ShareUnit>
   );
 }
 

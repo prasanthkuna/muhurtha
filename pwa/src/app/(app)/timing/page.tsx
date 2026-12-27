@@ -38,11 +38,13 @@ function TimingInner() {
   const [result, setResult] = useState<PurposeCheckResult | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [savingPlan,setSavingPlan]=useState(false);
+  const [saveFailed,setSaveFailed]=useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const { t, locale } = useLocale();
   const { openPaywall } = usePaywall();
   const engineBody = useEngineBody();
-  const { views, loading, error, pack, profileTimezone, activeLifeStage } = useAppData();
+  const { views, loading, error, pack, profileTimezone, activeLifeStage,userId } = useAppData();
   const childChart = isChildStage(activeLifeStage);
   const purposeOptions = localizedPurposeOptions(locale, activeLifeStage);
   const resultRef = useRef<HTMLDivElement>(null);
@@ -143,19 +145,21 @@ function TimingInner() {
     void runCheck();
   }, [purpose, loading, views, mode, runCheck]);
 
-  function onSavePlan() {
-    if (!result || !purpose) return;
+  async function onSavePlan() {
+    if (!result || !purpose || savingPlan) return;
+    setSavingPlan(true);setSaveFailed(false);setSavedMsg(null);
     const win = result.bestWindows[0];
-    savePlan({
+    try { await savePlan({
       purposeType: purpose,
       purposeLabel: localizedPurposeLabel(locale, purpose),
       eventDate: result.targetDate ?? targetDate,
       cityLabel: result.locationLabel ?? "",
       windowStart: win?.start,
       windowEnd: win?.end,
-      method: result.method,
-    });
+      method: result.method,timezone:result.timezone||profileTimezone,
+    },userId);
     setSavedMsg(t("timing.planSaved"));
+    } catch {setSaveFailed(true);setSavedMsg(locale==="te"?"సేవ్ కాలేదు. మళ్లీ ప్రయత్నించండి.":locale==="hi"?"सेव नहीं हुआ। फिर कोशिश करें।":"Could not confirm save. Try again.");}finally{setSavingPlan(false); }
   }
 
   if (loading && !views) return <LoadingState message={t("timing.loading")} />;
@@ -317,14 +321,14 @@ function TimingInner() {
             </ProseBlock>
           ) : null}
           <div className="flex flex-col gap-2 sm:flex-row">
-            <PrimaryButton type="button" onClick={onSavePlan} className="flex-1">
+            <PrimaryButton type="button" onClick={onSavePlan} disabled={savingPlan} className="flex-1">
               {t("timing.savePlan")}
             </PrimaryButton>
             <PrimaryButton href="/plans" className="flex-1 !bg-paper text-gold-text ring-1 ring-line">
               {t("timing.viewPlans")}
             </PrimaryButton>
           </div>
-          {savedMsg ? <p className="text-sm text-success-ink">{savedMsg}</p> : null}
+          {savedMsg ? <p role="status" className={saveFailed?"text-sm text-danger-ink":"text-sm text-success-ink"}>{savedMsg}</p> : null}
         </div>
       ) : null}
 

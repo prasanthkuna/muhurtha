@@ -76,6 +76,6 @@ Deno.test("eval set: 30 profiles, 150 questions, 50 per language", () => {
 });
 
 Deno.test("push prefs: saved-event reminders default on, explicit mute respected", () => {
-  assertEquals(normalizePrefs({}).events, true);
+  assertEquals(normalizePrefs({}).events, false);
   assertEquals(normalizePrefs({ events: false }).events, false);
 });

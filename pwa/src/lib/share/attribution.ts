@@ -14,6 +14,15 @@ function read(): Attr | null {
   }
 }
 
+export function activeShareAttribution(): { ref_card_id?: string; acquisition_src?: string } {
+  const a = read();
+  if (!a || Date.now() - a.at > 30 * 86400_000) return {};
+  return {
+    ref_card_id: a.ref && UUID_RE.test(a.ref) ? a.ref : undefined,
+    acquisition_src: a.src && /^[a-z0-9_:-]{1,64}$/i.test(a.src) ? a.src : undefined,
+  };
+}
+
 /** First touch wins for src; a shared-card ref is kept until claimed. */
 export function rememberAttribution(src: string | null | undefined, ref: string | null | undefined) {
   if (typeof window === "undefined") return;
@@ -46,9 +55,9 @@ export async function claimAttribution(): Promise<void> {
   if (!supabase) return;
   const { data } = await supabase.auth.getSession();
   if (!data.session) return;
-  const { error } = await supabase.rpc("claim_share_referral", {
+  const { data: claimed, error } = await supabase.rpc("claim_share_referral", {
     p_share_id: a.ref ?? null,
     p_src: a.src ?? null,
   });
-  if (!error) localStorage.setItem(KEY, JSON.stringify({ ...a, claimed: true }));
+  if (!error && claimed === true) localStorage.setItem(KEY, JSON.stringify({ ...a, claimed: true }));
 }

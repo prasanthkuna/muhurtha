@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/config/legal_urls.dart';
+import '../../core/config/marketing_urls.dart';
 import '../../core/data/engine_cache_invalidate.dart';
 import '../../core/data/muhurtha_engine_api.dart';
 import '../../core/data/profile_repository.dart';
@@ -476,6 +477,19 @@ class _ProfileTuneScreenState extends ConsumerState<ProfileTuneScreen> {
                       ),
                     ],
                   ],
+                ),
+              ),
+              const SizedBox(height: MuhSpace.lg),
+              _ProfileSection(
+                title: _draft.languageCode == 'te' ? 'అలర్ట్‌లు' : _draft.languageCode == 'hi' ? 'अलर्ट' : 'Alerts',
+                subtitle: _draft.languageCode == 'te'
+                    ? 'ప్రస్తుతం రోజువారీ అలర్ట్‌లు వెబ్ యాప్‌లో మాత్రమే అందుబాటులో ఉన్నాయి.'
+                    : _draft.languageCode == 'hi'
+                        ? 'अभी दैनिक अलर्ट केवल वेब ऐप में उपलब्ध हैं।'
+                        : 'Daily alerts are currently available only in the web app.',
+                child: OutlinedButton(
+                  onPressed: () => openExternalUrl('${MarketingUrls.publicSiteBase}/settings#notifications'),
+                  child: Text(_draft.languageCode == 'te' ? 'వెబ్ అలర్ట్ సెట్టింగ్స్' : _draft.languageCode == 'hi' ? 'वेब अलर्ट सेटिंग्स' : 'Open web alert settings'),
                 ),
               ),
               const SizedBox(height: MuhSpace.lg),

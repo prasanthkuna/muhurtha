@@ -142,7 +142,7 @@ Deno.test("v5 view: arcs, life story, action and stage reach the client; no chap
 });
 
 Deno.test("cross-screen: one day verdict across Today/Calendar, reading days, Ask and push (45 days x 5 charts)", () => {
-  const prefs = normalizePrefs({ good: true, rahu: true });
+  const prefs = normalizePrefs({ daily: true, good: true, rahu: true });
   let checked = 0;
   for (const bi of CHARTS) {
     // deno-lint-ignore no-explicit-any
@@ -167,9 +167,10 @@ Deno.test("cross-screen: one day verdict across Today/Calendar, reading days, As
       const goods = ev.filter((e) => e.payload.kind === "good_window");
       assert(goods.length <= 1);
       if (cal.tone === "rest") assertEquals(goods.length, 0);
-      else if (cal.best) assertEquals(goods[0]?.key, `good:${d.date}:${cal.best.start}`);
+      else if (cal.best && cal.best_kind === "go") assertEquals(goods[0]?.key, `good:${d.date}:${cal.best.start}`);
       const brief = ev.find((e) => e.payload.kind === "daily_brief");
-      if (brief && cal.best) assert(brief.payload.body.includes(clock12(cal.best.start)), "brief names the best window");
+      assert(brief, "daily brief is scheduled when opted in");
+      if (cal.best) assert(brief.payload.body.includes(`${clock12(cal.best.start)}–${clock12(cal.best.end)}`), "brief names the best window");
       assert(ev.length <= 3, "max 3 a day");
       // Ask: the grounded fallback for "today" states the same verdict.
       const fb = groundedFallback("Should I do it today?", "en", f, d.date, null)!;
@@ -184,7 +185,8 @@ Deno.test("cross-screen: one day verdict across Today/Calendar, reading days, As
 
 const clock12 = (hhmm: string) => {
   const [h, m] = hhmm.split(":").map(Number);
-  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
+  const ap = h >= 12 ? "PM" : "AM";
+  return m === 0 ? `${h % 12 || 12} ${ap}` : `${h % 12 || 12}:${String(m).padStart(2, "0")} ${ap}`;
 };
 
 Deno.test("Ask fallback answers the question asked, in all three languages", () => {
@@ -217,7 +219,7 @@ Deno.test("Ask fallback answers the question asked, in all three languages", () 
 });
 
 Deno.test("push copy: verdict-driven brief in three languages, no good alert on keep-light days", () => {
-  const prefs = normalizePrefs({ good: true });
+  const prefs = normalizePrefs({ daily: true, good: true });
   const { good } = todayWindows(PROF as never, DATE);
   for (const l of ["en", "te", "hi"]) {
     const rest = eventsForDay(DATE, "Asia/Kolkata", 17.385, 78.4867, l, prefs, { tone: "rest", best: good[0] ?? null, best_kind: "calm" });

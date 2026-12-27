@@ -363,7 +363,7 @@ export async function startReading(
     status: "queued",
     stage: "queued",
     model: readingModel(),
-    notify: args.notify !== false,
+    notify: args.notify === true,
   }).select("*").single();
   if (jobErr) throw jobErr;
   const job = shardedEnabled()

@@ -2,97 +2,50 @@ import 'dart:io';
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:timezone/data/latest.dart' as tzdata;
-import 'package:timezone/timezone.dart' as tz;
-
-import '../data/muhurtha_engine_api.dart';
-import '../locale/locale_provider.dart';
-import '../subscription/subscription_access.dart';
 
 final muhurthaNotificationServiceProvider =
-    Provider<MuhurthaNotificationService>((ref) {
-  return MuhurthaNotificationService(ref);
-});
+    Provider<MuhurthaNotificationService>((ref) => MuhurthaNotificationService());
 
+/// Legacy scheduling is retired. Don't recreate stale alerts or ask for
+/// permission until native delivery is available.
 class MuhurthaNotificationService {
-  MuhurthaNotificationService(this._ref);
-
-  final Ref _ref;
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
-  bool _initialized = false;
+  Future<void>? _retirement;
 
-  Future<void> syncNextWeek() async {
-    final api = _ref.read(muhurthaEngineApiProvider);
-    if (api == null) return;
-    await _ensureInitialized();
-    if (!await _notificationsEnabled()) return;
-    final access = _ref.read(subscriptionAccessProvider);
-    await _plugin.cancelAll();
-    final locale = _ref.read(localeProvider).languageCode;
-    final rows = await api.notificationScheduleGet(locale: locale);
-    for (final row in rows) {
-      if (!access.isPlus && row.type != 'today_ready') {
-        continue;
-      }
-      if (!access.isPro &&
-          const {'weekly_ready', 'monthly_ready', 'phase_change'}
-              .contains(row.type)) {
-        continue;
-      }
-      if (row.title.trim().isEmpty || row.body.trim().isEmpty) continue;
-      if (row.scheduledAt
-          .isBefore(DateTime.now().add(const Duration(minutes: 1)))) {
-        continue;
-      }
-      await _plugin.zonedSchedule(
-        id: row.key.hashCode & 0x7fffffff,
-        title: row.title,
-        body: row.body,
-        scheduledDate: tz.TZDateTime.from(row.scheduledAt.toLocal(), tz.local),
-        notificationDetails: const NotificationDetails(
-          android: AndroidNotificationDetails(
-            'muhurta_timing',
-            'Muhurta timing',
-            channelDescription:
-                'Daily card, good time, and caution time alerts',
-            importance: Importance.high,
-            priority: Priority.high,
-          ),
-        ),
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        payload: row.deepLink,
-      );
-    }
+  Future<void> retireLegacyAlerts() async {
+    if (!Platform.isAndroid && !Platform.isIOS) return;
+    return _retirement ??= _cancelLegacy().whenComplete(() => _retirement = null);
   }
 
-  Future<void> _ensureInitialized() async {
-    if (_initialized) return;
-    tzdata.initializeTimeZones();
+  Future<void> _cancelLegacy() async {
     await _plugin.initialize(
       settings: const InitializationSettings(
         android: AndroidInitializationSettings('@drawable/notification_icon'),
+        iOS: DarwinInitializationSettings(
+          requestAlertPermission: false,
+          requestBadgePermission: false,
+          requestSoundPermission: false,
+        ),
       ),
     );
-    _initialized = true;
+    // Only app-owned retired scheduled payloads; preserve other reminders.
+    const legacy = {'muhurtha://today', 'muhurtha://timing'};
+    final pending = await _plugin.pendingNotificationRequests();
+    for (final item in pending) {
+      if (legacy.contains(item.payload)) await _plugin.cancel(id: item.id);
+    }
+    if (Platform.isAndroid) {
+      final active = await _plugin.getActiveNotifications();
+      for (final item in active) {
+        final id = item.id;
+        if (item.channelId == 'muhurta_timing' && id != null) {
+          await _plugin.cancel(id: id);
+        }
+      }
+    }
   }
 
-  /// Call only from an explicit user action (saved plan reminder, settings).
-  Future<bool> requestNotificationPermission() async {
-    if (!Platform.isAndroid) return true;
-    final android = _plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
-    if (android == null) return true;
-    final granted = await android.requestNotificationsPermission();
-    return granted ?? false;
-  }
-
-  Future<bool> _notificationsEnabled() async {
-    if (!Platform.isAndroid) return true;
-    final android = _plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
-    if (android == null) return true;
-    final enabled = await android.areNotificationsEnabled();
-    return enabled ?? false;
-  }
+  Future<void> syncNextWeek() => retireLegacyAlerts();
+  Future<bool> requestNotificationPermission() async => false;
 }

@@ -1,6 +1,5 @@
 "use client";
 
-import { ShareUnit } from "@/components/share/share-unit";
 import { readingForDate, v7AddDays, type V7View } from "@/lib/v7";
 import { DayFactors } from "./screens-pro";
 
@@ -11,8 +10,7 @@ export function TodayV7({ v, date, isToday, onTomorrow }: {
   if (!entry) return null;
   const te = v.locale === "te", hi = v.locale === "hi";
   return (
-    <ShareUnit source="today" title={entry.title} line={entry.text}>
-      <article className="reading-day" lang={v.locale} data-testid="v7-today">
+    <article className="reading-day" lang={v.locale} data-testid="v7-today">
         <h1 >{entry.title}</h1>
         <p>{entry.text}</p>
         {entry.tip && entry.tip !== entry.text ? (
@@ -25,6 +23,5 @@ export function TodayV7({ v, date, isToday, onTomorrow }: {
           </button>
         ) : null}
       </article>
-    </ShareUnit>
   );
 }

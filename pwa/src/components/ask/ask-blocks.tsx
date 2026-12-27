@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Check, ChevronDown, ChevronUp, Clock, Copy, Share2, Sparkles } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Clock, Sparkles } from "lucide-react";
 import type { AskBlocks as AskBlocksType, AskSlotBlock } from "@/lib/ask-stream";
+import { AskShareExcerpt } from "@/components/ask/ask-share-excerpt";
+import { useAppData } from "@/context/app-data-context";
 import { savePlan } from "@/lib/saved-plans";
 
 type CopyPack = {
@@ -90,51 +92,32 @@ export function AskBlocksView({
   cityLabel: string;
   onFollowup: (q: string) => void;
 }) {
+  const {userId,profileTimezone}=useAppData();
+  const [saving,setSaving]=useState(false);
+  const [saveFailed,setSaveFailed]=useState(false);
   const c = COPY[locale] ?? COPY.en;
   const [lockedKeys, setLockedKeys] = useState<Record<string, boolean>>({});
   const [proofOpen, setProofOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [shared, setShared] = useState(false);
 
-  const handleLockSlot = (slot: AskSlotBlock) => {
+  const handleLockSlot = async (slot: AskSlotBlock) => {
     const key = `${slot.date}-${slot.start}-${slot.end}`;
-    savePlan({
+    if(saving)return;setSaving(true);setSaveFailed(false);
+    try{await savePlan({
       purposeType: slot.code,
       purposeLabel: slot.label,
       eventDate: slot.date,
       cityLabel: cityLabel || "Local",
       windowStart: slot.start,
       windowEnd: slot.end,
-      method: "ask_pro_slot",
-    });
+      method: "ask_pro_slot",timezone:profileTimezone,
+    },userId);
     setLockedKeys((prev) => ({ ...prev, [key]: true }));
-  };
-
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(answerText);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch { /* ignore */ }
-  };
-
-  const handleShare = async () => {
-    const clean = answerText.replace(/[#*_\`]+/g, "").slice(0, 1200);
-    try {
-      if (typeof navigator !== "undefined" && navigator.share) {
-        await navigator.share({ title: "Muhūrta", text: `${clean}\n\n— Muhūrta` });
-        setShared(true);
-        setTimeout(() => setShared(false), 1800);
-        return;
-      }
-      await navigator.clipboard.writeText(`${clean}\n\n— Muhūrta`);
-      setShared(true);
-      setTimeout(() => setShared(false), 1800);
-    } catch { /* user cancelled */ }
+    }catch{setSaveFailed(true);}finally{setSaving(false);}
   };
 
   return (
     <div className="mt-3 space-y-3">
+      {saveFailed?<p role="alert" className="text-xs text-danger-ink">{locale==="te"?"సేవ్ కాలేదు. మళ్లీ ప్రయత్నించండి.":locale==="hi"?"सेव नहीं हुआ। फिर कोशिश करें।":"Could not confirm save. Try again."}</p>:null}
       {blocks.slots.length > 0 ? (
         <div className="rounded-2xl border border-line bg-paper p-3">
           <p className="t-eyebrow mb-2 flex items-center gap-1.5 text-gold-text">
@@ -172,7 +155,7 @@ export function AskBlocksView({
                   <button
                     type="button"
                     onClick={() => handleLockSlot(slot)}
-                    disabled={isLocked}
+                    disabled={isLocked||saving}
                     className={
                       isLocked
                         ? "inline-flex items-center gap-1 rounded-full border border-cal-good-border bg-cal-good-bg px-3 py-1.5 text-xs font-semibold text-cal-good-ink"
@@ -249,24 +232,7 @@ export function AskBlocksView({
         </div>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={handleCopy}
-          className="inline-flex items-center gap-1.5 rounded-full border border-line bg-paper px-2.5 py-1 text-xs font-medium text-muted transition hover:border-line-strong hover:text-ink"
-        >
-          {copied ? <Check className="h-3.5 w-3.5 text-cal-good-ink" /> : <Copy className="h-3.5 w-3.5" />}
-          {copied ? c.copied : c.copy}
-        </button>
-        <button
-          type="button"
-          onClick={handleShare}
-          className="btn-share inline-flex items-center gap-1.5 rounded-full border border-line bg-paper px-2.5 py-1 text-xs font-medium text-muted transition hover:border-line-strong hover:text-ink"
-        >
-          {shared ? <Check className="h-3.5 w-3.5 text-cal-good-ink" /> : <Share2 className="h-3.5 w-3.5" />}
-          {shared ? c.shared : c.share}
-        </button>
-      </div>
+      <AskShareExcerpt answer={answerText} />
 
       {blocks.followups.length > 0 ? (
         <div className="flex flex-wrap gap-1.5 pt-0.5">

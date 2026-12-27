@@ -12,7 +12,7 @@ export async function POST(req: Request) {
   try {
     const r = await invokeEngine(undefined, {
       action: "star_quick_public",
-      date_of_birth: b.date_of_birth, time: b.time, time_bucket: b.time_bucket, timezone: b.timezone, locale: b.locale,
+      date_of_birth: b.date_of_birth, time: b.time, time_bucket: b.time_bucket, timezone: b.timezone, nakshatra: b.nakshatra, locale: b.locale,
     });
     return NextResponse.json(r);
   } catch (e) {

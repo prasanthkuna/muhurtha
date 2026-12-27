@@ -86,7 +86,6 @@ export function usePwaInstall() {
       const choice = await ev.userChoice;
       window.__muhBip = null;
       setPromptEvent(null);
-      if (choice.outcome === "accepted") setInstalled(true);
       return choice.outcome;
     } catch {
       return "unavailable";

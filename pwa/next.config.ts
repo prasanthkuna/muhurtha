@@ -23,6 +23,9 @@ const nextConfig: NextConfig = {
       { source: "/today", destination: "/calendar", permanent: true },
     ];
   },
+  async rewrites() {
+    return [{ source: "/.well-known/assetlinks.json", destination: "/api/android-assetlinks" }];
+  },
   async headers() {
     return [
       {

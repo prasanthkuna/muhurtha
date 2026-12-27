@@ -44,6 +44,6 @@ Deno.test("plan pushes: monthly outlook on the 1st, caution the evening before, 
   assert(purposes >= 1, `purposes ${purposes}`);
   // Lighter defaults for new subscriptions.
   const p = normalizePrefs({});
-  assertEquals([p.daily, p.good, p.rahu, p.monthly, p.purpose, p.caution], [true, false, false, true, true, true]);
+  assertEquals([p.daily, p.good, p.rahu, p.monthly, p.purpose, p.caution], [false, false, false, false, false, false]);
   assertEquals(normalizePrefs({ good: true, rahu: true }).good, true);
 });

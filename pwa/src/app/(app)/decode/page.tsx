@@ -14,7 +14,6 @@ import { isChildStage } from "@/lib/life-stage";
 import { ShareUnit } from "@/components/share/share-unit";
 import type { CardData } from "@/lib/share/card-types";
 import { AfterReadingInstall } from "@/components/pwa/after-reading-install";
-import { PushDefaultCard } from "@/components/engagement/push-default-card";
 import { clip, rashiGlyph } from "@/lib/share/builders";
 import { fill, nakLabel } from "@/lib/messages-bond";
 import { formatWindowRange } from "@/lib/format-time";
@@ -134,7 +133,6 @@ export default function DecodePage() {
         ) : null}
       </div>
 
-      {!isChildStage(activeLifeStage) ? <PushDefaultCard /> : null}
 
       <section className="space-y-3">
         <h2 className="text-sm font-semibold text-gold-text">{t("decode.strengths")}</h2>

@@ -14,7 +14,6 @@ import { useAppData, useEngineBody } from "@/context/app-data-context";
 import { v7User } from "@/lib/v7";
 import { ChapterSheetV7, ChapterWhyV7, LifeMovesV7 } from "@/components/v7/life-v7";
 import { useLocale } from "@/context/locale-context";
-import { grahaName } from "@/design-system/graha";
 import { chapterPeriod } from "@/lib/format-date";
 import { fill } from "@/lib/messages-bond";
 import { ShareUnit } from "@/components/share/share-unit";
@@ -121,8 +120,8 @@ export default function LifeChapterPage() {
 
   const buildFull = (): CardData | null => ({
             title: chapter.title,
-            value: period,
-            subtitle: [chapter.mahadashaLord, chapter.antardashaLord].filter(Boolean).map((l) => grahaName(l, locale)).join(" · ") || undefined,
+            subtitle: chapter.approxDates || chapter.themeOnly ? undefined : period,
+            approximate: chapter.approxDates || chapter.themeOnly,
             body: clip(chapter.highlight || chapter.shareHook || (chapter.proLocked ? "" : chapter.body), 230),
             chips: areas.filter((x) => x.length <= 28).slice(0, 2),
             glyph: grahaGlyph(chapter.mahadashaLord),
@@ -138,7 +137,7 @@ export default function LifeChapterPage() {
         {t("life.backIndex")}
       </Link>
 
-      <ShareUnit source="life" title={chapter.title} line={chapter.highlight || chapter.shareHook || chapter.title} planet={chapter.mahadashaLord} sheet={{ type: "chapter", build: buildFull }}>
+      <ShareUnit source={chapter.tense === "past" ? "past" : "life"} title={chapter.title} line={chapter.highlight || chapter.shareHook || chapter.title} planet={chapter.mahadashaLord} sheet={{ type: "chapter", build: buildFull }}>
       <header className="flex gap-4">
         <GrahaMedallion lord={chapter.mahadashaLord} size="lg" shimmer={chapter.tense === "current"} />
         <div className="min-w-0 flex-1">

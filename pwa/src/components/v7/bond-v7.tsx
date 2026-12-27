@@ -2,7 +2,6 @@
 
 import type { V7View } from "@/lib/v7";
 import { Dot } from "@/components/celestial/marks";
-import { ShareUnit } from "@/components/share/share-unit";
 import { BondPro } from "./screens-pro";
 import { useV7Copy, useV7Label, v7Tile } from "./why";
 
@@ -15,14 +14,12 @@ export function BondV7({ v }: { v: V7View }) {
   return (
     <>
       <section className="space-y-4" data-testid="v7-bond">
-        <ShareUnit source="bond" title={c("bondTitle")} line={b.headline.text}>
         <div className="rounded-3xl border border-gold-accent/35 bg-gradient-to-br from-paper via-paper to-gold-wash/30 px-4 py-4">
           <p className={`${label}`}>{c("bondTitle")}</p>
           <h2 className="mt-1 font-serif text-xl leading-snug text-ink">{b.headline.text}</h2>
           <p className="mt-3 text-small font-semibold text-ink-tertiary">{c("needs")}</p>
           <p className="mt-0.5 text-body leading-relaxed text-ink-secondary">{b.needs.text}</p>
         </div>
-        </ShareUnit>
         <div className={v7Tile}>
           <p className={label}>{c("click")}</p>
           <ul className="mt-2 space-y-2.5">
@@ -34,14 +31,12 @@ export function BondV7({ v }: { v: V7View }) {
             ))}
           </ul>
         </div>
-        <ShareUnit source="bond" title={c("rub")} line={`${b.rub.text} ${b.rub.fix}`}>
         <div className={v7Tile}>
           <p className={`${label}`}>{c("rub")}</p>
           <p className="mt-1 flex items-center gap-2 text-sm font-semibold text-ink"><Dot tone="weak" />{b.rub.label}</p>
           <p className="text-body leading-relaxed text-ink-secondary">{b.rub.text}</p>
           <p className="mt-1 text-sm text-ink"><span className="font-semibold text-gold-text">{c("fix")}: </span>{b.rub.fix}</p>
         </div>
-        </ShareUnit>
         <BondPro v={v} />
       </section>
     </>

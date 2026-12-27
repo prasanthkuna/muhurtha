@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
@@ -11,6 +13,7 @@ import 'core/config/env.dart';
 import 'core/data/muhurtha_engine_api.dart';
 import 'core/engagement/ask_conversation_store.dart';
 import 'core/engagement/user_engagement_store.dart';
+import 'core/notifications/muhurtha_notification_service.dart';
 
 Future<void> main() async {
   final binding = WidgetsFlutterBinding.ensureInitialized();
@@ -32,6 +35,10 @@ Future<void> main() async {
   }
 
   final container = ProviderContainer();
+  // Retire only app-owned legacy schedules on startup, even signed out.
+  unawaited(container.read(muhurthaNotificationServiceProvider)
+      .retireLegacyAlerts()
+      .catchError((Object error) => debugPrint('Legacy alert cleanup failed')));
 
   // 1. Capture Flutter framework errors
   FlutterError.onError = (details) {

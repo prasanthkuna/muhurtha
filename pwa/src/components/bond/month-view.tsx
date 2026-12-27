@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocale } from "@/context/locale-context";
 import { cn } from "@/components/ui/cn";
 import { DAY_STYLE, type DayType, type MonthFactsView, type MonthText, shortDate } from "@/lib/bond";
@@ -10,9 +10,9 @@ import { Dot } from "@/components/celestial/marks";
 const WEEK_START = 1; // Monday-first grid
 
 /** Couple month: colour-coded calendar, the guide text, key days, weekly lines. */
-export function MonthView({ facts, text, today }: { facts: MonthFactsView; text: MonthText | null; today: string }) {
+export function MonthView({ facts, text, today, requestedDate }: { facts: MonthFactsView; text: MonthText | null; today: string; requestedDate?:string|null }) {
   const { t, locale } = useLocale();
-  const [picked, setPicked] = useState<string | null>(() => facts.days.find((d) => d.date >= today)?.date ?? null);
+  const [picked, setPicked] = useState<string | null>(() => requestedDate??facts.days.find((d) => d.date >= today)?.date ?? null);
   const byDate = useMemo(() => new Map(facts.days.map((d) => [d.date, d])), [facts.days]);
   const actions = useMemo(() => new Map((text?.key_days ?? []).map((k) => [k.date, k.action])), [text]);
   const weekLines = useMemo(() => new Map((text?.weeks ?? []).map((w) => [w.week_key, w.line])), [text]);
@@ -20,6 +20,14 @@ export function MonthView({ facts, text, today }: { facts: MonthFactsView; text:
   const lead = first ? (first.weekday - WEEK_START + 7) % 7 : 0;
   const wd = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(locale === "te" ? "te-IN" : locale === "hi" ? "hi-IN" : "en-IN", { weekday: "narrow" }));
   const pickedDay = picked ? byDate.get(picked) : null;
+  useEffect(()=>{
+    if(!requestedDate)return;
+    setPicked(requestedDate);
+    if(byDate.has(requestedDate)){
+      const frame=requestAnimationFrame(()=>document.getElementById("bond-day-detail")?.scrollIntoView({block:"start"}));
+      return()=>cancelAnimationFrame(frame);
+    }
+  },[requestedDate,byDate]);
   const legend: DayType[] = ["warm", "talk", "soft", "support_b", "support_a"];
   const nameVars = { name: facts.b_name };
 
@@ -70,7 +78,7 @@ export function MonthView({ facts, text, today }: { facts: MonthFactsView; text:
           ))}
         </div>
         {pickedDay ? (
-          <div className="mx-1 mt-3 rounded-2xl bg-canvas px-4 py-3" data-testid="mday-detail">
+          <div id="bond-day-detail" className="mx-1 mt-3 rounded-2xl bg-canvas px-4 py-3 scroll-mt-20" data-testid="mday-detail">
             <div className="flex items-center justify-between gap-2">
               <p className="text-sm font-semibold text-ink">{shortDate(pickedDay.date, locale)}</p>
               <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", DAY_STYLE[pickedDay.type].chip)}>{t(`bond.day.${pickedDay.type}`)}</span>
@@ -79,7 +87,7 @@ export function MonthView({ facts, text, today }: { facts: MonthFactsView; text:
             {actions.get(pickedDay.date) ? <p className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-medium text-ink"><Dot tone="gold" />{actions.get(pickedDay.date)}</p> : null}
           </div>
         ) : (
-          <p className="mt-2 text-center text-xs text-ink-tertiary">{t("bond.month.legend")}</p>
+          <p className="mt-2 text-center text-xs text-ink-tertiary">{requestedDate&&!byDate.has(requestedDate)?(locale==="te"?"ఆ తేదీ ఇప్పుడు అందుబాటులో లేదు.":locale==="hi"?"वह तारीख अब उपलब्ध नहीं है।":"That exact date is unavailable."):t("bond.month.legend")}</p>
         )}
       </section>
 

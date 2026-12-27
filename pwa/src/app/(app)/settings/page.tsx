@@ -22,6 +22,7 @@ import { accountDeletionMailto, LegalUrls } from "@/lib/legal-urls";
 import { APP_LOCALES, localeLabel, type AppLocale } from "@/lib/locale";
 import { LocationPicker } from "@/components/location/location-picker";
 import { clearEngineCache } from "@/lib/engine-cache";
+import { releasePushOnSignOut } from "@/lib/web-push";
 import type { ResolvedPlace } from "@/lib/location/resolved-place";
 import { saveProfileCurrentPlace } from "@/lib/onboarding/save-onboarding";
 import { loadBirthProfileResult, type BirthProfileSummary } from "@/lib/profile-bundle";
@@ -125,10 +126,12 @@ export default function SettingsPage() {
   }, []);
 
   async function signOut() {
-    clearEngineCache({ forgetUser: true });
     const supabase = createClient();
+    const { data } = await supabase?.auth.getSession() ?? {data:{session:null}};
+    const retired = await releasePushOnSignOut(data.session?.user.id);
+    clearEngineCache({ forgetUser: true });
     if (supabase) await supabase.auth.signOut();
-    window.location.assign("/welcome");
+    window.location.assign(retired ? "/welcome" : "/welcome?notificationCleanup=unconfirmed");
   }
 
   async function changeLanguage(next: AppLocale) {
@@ -321,7 +324,7 @@ export default function SettingsPage() {
           <SettingsRow
             href="/share"
             icon={<Share2 className="h-4 w-4" />}
-            title={t("settings.share")}
+            title={locale === "te" ? "నేను షేర్ చేసిన కార్డులు" : locale === "hi" ? "मेरे शेयर किए कार्ड" : "My shared cards"}
           />
         </SettingsGroup>
       </Section>
