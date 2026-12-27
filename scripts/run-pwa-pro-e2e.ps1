@@ -5,13 +5,14 @@
 #   ..\scripts\run-pwa-pro-e2e.ps1
 
 param(
-  [string] $Phone = "9008393030",
+  [string] $Phone = $env:MUHURTA_E2E_PHONE,
   [string] $Otp = $env:MUHURTA_E2E_OTP,
   [string] $BaseUrl = "http://localhost:3000",
   [switch] $SkipServer
 )
 
 $ErrorActionPreference = "Stop"
+if (-not $Phone) { throw "Pass -Phone <10-digit-phone> or set MUHURTA_E2E_PHONE." }
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $PwaDir = Join-Path $RepoRoot "pwa"
 

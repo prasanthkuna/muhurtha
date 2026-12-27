@@ -151,7 +151,7 @@ function randomToken(): string {
   return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-/** First name, display-cased: "sweety" / "SWEETY" -> "Sweety" (non-Latin names untouched). */
+/** First name, display-cased: "meera" / "MEERA" -> "Meera" (non-Latin names untouched). */
 export const firstName = (s: string | null | undefined, fallback: string) => {
   const w = (String(s ?? "").trim().split(/\s+/)[0] || fallback).slice(0, 24);
   return /^[a-z][a-z'.-]*$/i.test(w) && (w === w.toLowerCase() || w === w.toUpperCase()) ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w;

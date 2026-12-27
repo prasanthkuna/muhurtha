@@ -65,9 +65,9 @@ Then enable iOS icons/splash, add `Info.plist` permission strings, fix notificat
 
 ## iPhone testing checklist (when TestFlight is live)
 
-1. Sign in with `+919008393030` + OTP  
+1. Sign in with `+91XXXXXXXXXX` + OTP  
 2. Onboarding → home tabs load  
-3. Telugu + Niharika chart profile  
+3. Telugu + a saved family chart profile  
 4. Pro paywall → sandbox purchase (sandbox Apple ID)  
 5. Notifications permission + schedule  
 

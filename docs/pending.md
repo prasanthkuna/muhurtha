@@ -14,7 +14,7 @@ Last updated: **2026-07-11** after Play Console sprint + paywall alignment.
 - [x] Internal testing: **v1.0.0 AAB published**
 - [x] Testers list: **Internal testers** (`prasanthkuna@gmail.com`)
 - [x] **8 policy changes submitted for review** (Changes in review)
-- [x] Reviewer sign-in: +919008393030 (OTP SMS)
+- [x] Reviewer sign-in: owner's phone (OTP SMS)
 
 **Internal test opt-in:** https://play.google.com/apps/internaltest/4701457374159644978
 

@@ -234,13 +234,6 @@ Fixtures are **snapshots of your live `birth_intelligence_packs`** — full `con
 | 2. Render PNGs | `.\scripts\capture-store-screenshots-maestro.ps1` (bilingual: te-IN then en-IN) |
 | Fallback (adb) | `.\scripts\capture-store-screenshots-adb.ps1` if Maestro cannot read UI |
 
-**Your packs today (via MCP):**
-
-| Locale | Pack ID | Provider |
-|--------|---------|----------|
-| `en` | `658d2ce1-45fb-44e4-837b-0e25a2a67c3a` | gemini-3.5-flash |
-| `te` | `9ed64f06-f818-48f4-9dab-80a590e0b3fa` | gemini-3.5-flash |
-
 Output: `app/test/fixtures/store_demo_pack_{en,te}.json` + `store_demo_today_{en,te}.json` (today derived from pack `today_cards`).  
 **Gitignore these** — they contain your name and birth copy.
 

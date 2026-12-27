@@ -46,7 +46,7 @@ export const TIME_BUCKETS = [
   { value: "unknown", key: "bucket.unknown" },
 ] as const;
 
-/** "20 May 2025 · 11:46 PM · Hyderabad" (time bucket label when no exact time). */
+/** "12 Apr 1991 · 9:20 AM · Vijayawada" (time bucket label when no exact time). */
 export function chartBirthLine(
   p: Pick<ChartProfileSummary, "dateOfBirth" | "exactBirthTime" | "timeBucket" | "birthPlace">,
   locale: AppLocale,
