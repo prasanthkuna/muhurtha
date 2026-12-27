@@ -29,6 +29,8 @@ try {
       await r.fulfill(revokeFails ? {status:503,json:{error:"unavailable"}} : {json:{ok:true}});
     } else await r.fulfill({json:{cards:[],nextOffset:null}});
   });
+  // The app defaults to Telugu; this fixture asserts the English labels.
+  await page.addInitScript(() => localStorage.setItem("muh_locale_v2", "en"));
   await page.goto(base);
   const open = page.getByTestId("share-decode");
   await open.click();

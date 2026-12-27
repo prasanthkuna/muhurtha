@@ -3565,7 +3565,7 @@ async function deliverPushReadyJob(admin:SupabaseClient,jobId:string):Promise<nu
   if(ce) throw ce;
   const chartId=chart?.id??"self";
   const current=await currentPushReading(admin,p as ProfRow,chartId,normalizeLocale(read.locale));
-  if(current?.id!==read.id || current.status!=="ready"){await cancel();return 0;}
+  if(!current || current.id!==read.id || current.status!=="ready"){await cancel();return 0;}
   const {data:attempt,error:de}=await admin.from("push_deliveries").select("status").eq("profile_id",job.profile_id).eq("notification_key",key).eq("status","unknown").limit(1).maybeSingle();
   if(de) throw de;
   if(attempt){await cancel();return 0;}

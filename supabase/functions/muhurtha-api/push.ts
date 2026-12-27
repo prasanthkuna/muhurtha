@@ -805,7 +805,8 @@ function weeklyEvent(dateStr: string, tz: string, lat: number, lng: number, l: P
   if (day.weekday !== 7) return null;
   const monday = day.plus({ days: 1 });
   const sun = sunriseSunset(monday.set({ hour: 12 }).toJSDate(), lat, lng);
-  const { caution } = goodAndCautionWindows(divideDaylight(sun, 1), tz);
+  if (!Number.isFinite(sun.sunrise.getTime()) || !Number.isFinite(sun.sunset.getTime()) || sun.sunset <= sun.sunrise) return null;
+  const { caution } = dayWindows(sun, monday.weekday % 7, tz);
   const rahu = caution.find((w) => w.label === "Rahu Kalam");
   const c = COPY[l];
   return {

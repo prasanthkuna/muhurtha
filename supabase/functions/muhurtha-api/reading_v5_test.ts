@@ -169,7 +169,8 @@ Deno.test("cross-screen: one day verdict across Today/Calendar, reading days, As
       if (cal.tone === "rest") assertEquals(goods.length, 0);
       else if (cal.best && cal.best_kind === "go") assertEquals(goods[0]?.key, `good:${d.date}:${cal.best.start}`);
       const brief = ev.find((e) => e.payload.kind === "daily_brief");
-      if (brief && cal.best) assert(brief.payload.body.includes(clock12(cal.best.start)), "brief names the best window");
+      assert(brief, "daily brief is scheduled when opted in");
+      if (cal.best) assert(brief.payload.body.includes(`${clock12(cal.best.start)}–${clock12(cal.best.end)}`), "brief names the best window");
       assert(ev.length <= 3, "max 3 a day");
       // Ask: the grounded fallback for "today" states the same verdict.
       const fb = groundedFallback("Should I do it today?", "en", f, d.date, null)!;
@@ -184,7 +185,8 @@ Deno.test("cross-screen: one day verdict across Today/Calendar, reading days, As
 
 const clock12 = (hhmm: string) => {
   const [h, m] = hhmm.split(":").map(Number);
-  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
+  const ap = h >= 12 ? "PM" : "AM";
+  return m === 0 ? `${h % 12 || 12} ${ap}` : `${h % 12 || 12}:${String(m).padStart(2, "0")} ${ap}`;
 };
 
 Deno.test("Ask fallback answers the question asked, in all three languages", () => {
