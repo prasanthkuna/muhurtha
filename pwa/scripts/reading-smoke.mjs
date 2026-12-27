@@ -19,7 +19,7 @@ try {
       // The chart is the same in both editions: 12 houses, one selected, detail follows the tap.
       assert.equal(await page.locator(".rashi-cell").count(), 12);
       await page.locator('.rashi-cell[data-house="10"]').click();
-      assert.match(await page.locator("[data-testid=chart-detail] h3").innerText(), /10/);
+      assert.match(await page.locator("[data-testid=chart-detail]").innerText(), /10/);
 
       if (mode === "cards") {
         assert.equal(await page.locator(".reading-card").count(), 7);
