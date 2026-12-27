@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { currentPeriod, readingForDate, type V7View } from "../src/lib/v7";
 import { edition, type Consultation } from "../src/lib/consultation";
+import { storyOf, type StoryView } from "../src/lib/story";
 
 const dates = ["2026-12-30","2026-12-31","2027-01-01"];
 const day = {
@@ -48,4 +49,17 @@ test("card editions need every verdict field; essays do not", () => {
   expect(edition(cards,"te")).toBe(cards);
   expect(edition({ ...cards, chapters: cards.chapters.map((c, i) => i === 2 ? { ...c, watch: "" } : c) },"te")).toBeUndefined();
   expect(edition({ ...cards, chapters: cards.chapters.map(c => ({ ...c, paragraphs: ["ఒకటి"] })) },"te")).toBeUndefined();
+});
+
+test("story screens stay hidden until a complete matching record exists", () => {
+  const story = {
+    version: "story1", locale: "te", exact: true, dates_exact: true, themes: [],
+    you: { portrait: { title: "మీరు", paragraphs: ["ఒకటి"] }, areas: [1,2,3,4].map(i => ({ id: "y"+i, title: "శీర్షిక", text: "పాఠం" })) },
+    past: { phases: [{ id: "p1", years: "2018–2020", title: "దశ", felt: "అనిపించింది", left: "మిగిలింది" }] },
+    forecast: { now: { title: "ఇప్పుడు", text: "ఇప్పుడు", months: "Jan 2026" }, next: { title: "తర్వాత", text: "తర్వాత", months: "Jun 2026" },
+      areas: [1,2].map(i => ({ id: "f"+i, title: "రంగం", months: "Jan – Jun", text: "పాఠం", action: "చేయండి", practice: "రాయండి" })) },
+  } as StoryView;
+  expect(storyOf(story, "te")).toBe(story);
+  expect(storyOf(story, "en")).toBeUndefined();
+  expect(storyOf({ ...story, you: { ...story.you, areas: story.you.areas.slice(0, 2) } }, "te")).toBeUndefined();
 });

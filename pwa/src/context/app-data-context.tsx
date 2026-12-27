@@ -872,6 +872,11 @@ export function useAppData() {
   return ctx;
 }
 
+/** Chart screens outside the signed-in shell, such as the reading fixture, can render without app data. */
+export function useOptionalAppData() {
+  return useContext(AppDataContext);
+}
+
 /** Engine POST body with locale + active chart profile. */
 export function useEngineBody() {
   const { locale } = useLocale();

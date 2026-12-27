@@ -45,6 +45,7 @@ export type V7CalendarPro = { version: string; locale: string; days: V7ProDay[];
 export type V7BondPro = { version: string; locale: string; rows: { h: number; strength: string; on: string | null; line: string; next: { start_iso: string; end_iso: string; outcome: string; md: string; ad: string }[] }[] };
 export type V7View = {
   book?: import("./consultation").Consultation;
+  story?: import("./story").StoryView;
   version: string;
   locale: "en" | "te" | "hi";
   decode?: {

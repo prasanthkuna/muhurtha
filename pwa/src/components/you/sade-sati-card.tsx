@@ -68,7 +68,7 @@ const UI: Record<
   },
   te: {
     eyebrow: "ఏలినాటి శని · 7.5 ఏళ్ల చక్రం",
-    title: "శని యొక్క దీర్ఘ పరీక్ష",
+    title: "శని పెద్ద పరీక్ష",
     activeBadge: "ఇప్పుడు నడుస్తోంది",
     clearBadge: "ప్రశాంత కాలం",
     clearRunway: (y, from) =>

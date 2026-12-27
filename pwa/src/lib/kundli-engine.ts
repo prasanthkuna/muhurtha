@@ -833,7 +833,7 @@ export function synthesizePlanetStory(model: ChartModel, graha: GrahaId, lang: G
   if (ownedNames.length > 0) {
     const ownStr = joinTokens(ownedNames, lang);
     job =
-      lang === "te" ? `మీ ${ownStr} గదులకు అధిపతి—ఇప్పుడు ${sitRoom} గది నుంచి పనిచేస్తోంది.` :
+      lang === "te" ? `మీ ${ownStr} విషయాలు చూసుకుంటుంది. ఇప్పుడు ${sitRoom} నుంచి పనిచేస్తోంది.` :
       lang === "hi" ? `आपके ${ownStr} कमरों का स्वामी—अभी ${sitRoom} कमरे से काम कर रहा है।` :
       `Runs your ${ownStr} ${ownedNames.length > 1 ? "rooms" : "room"}, operating from ${sitRoom}.`;
   } else {
