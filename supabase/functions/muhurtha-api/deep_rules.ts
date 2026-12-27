@@ -1,6 +1,6 @@
 /** Concise traditional rules given to the deep1 interpreter. Rules, not sentences to copy. */
 import { GRAHA_KARAKA, HOUSE_MEANING } from "./jyotisha.ts";
-import { NAK_MEANING } from "./meanings.ts";
+
 import { REMEDY_TABLE } from "./remedy_tables.ts";
 import { GRAHA_KEYS } from "./grahas.ts";
 import { NAK_EN, type P } from "./vedic_core.ts";
@@ -13,9 +13,9 @@ export const RULES = [
   `Houses — ${HOUSES}.`,
   `Grahas — ${GRAHAS}.`,
   "Synthesis: read a life area from its house, the house lord's placement and strength, occupants, aspects and the natural significator together. A single placement is never a conclusion.",
-  "Lordship: a planet carries the matters of the houses it rules into the house it occupies. Functional nature for the Lagna outranks natural benefic or malefic.",
+  "Lordship: a planet carries the matters of the houses it rules into the house it occupies. Functional nature for the Lagna outranks natural benefic or malefic. Functional roles exist only for an exact Lagna; houses counted from the Moon (M1..M12) describe the mind and experience, not Lagna lordship.",
   "Dignity and strength: exalted, moolatrikona and own signs give results readily; enemy and debilitated signs give them with friction unless cancelled. Combustion, affliction and low bindus reduce delivery.",
-  "Nakshatra: colours how a planet expresses itself; the nakshatra lord's placement shows where that expression leads. Pada is a fine nuance only.",
+  "Nakshatra: colours how a planet expresses itself; the nakshatra lord's placement and dignity show where that expression leads. Read the presiding deity, symbol and nature of the star together with the planet. Pada: each pada is one navamsa. Traditionally pada 1 leans to dharma (purpose), 2 to artha (material security), 3 to kama (desire and relationships), 4 to moksha (release and inner life). Use pada as a nuance, with the navamsa sign it falls in.",
   "D9 (Navamsa) refines the D1 promise, shows inner strength and marriage, and how results mature with age. Vargottama strengthens a planet. D10 (Dasamsa) refines work and public standing only. Neither replaces D1.",
   "Yogas: weigh by grade and weaknesses. Merge yogas that promise the same thing.",
   "Jaimini: Atmakaraka shows the soul's drive, Amatyakaraka the career helper, Darakaraka the spouse, Putrakaraka children. Arudha Lagna is how the world sees the person; Upapada concerns marriage.",
@@ -24,10 +24,41 @@ export const RULES = [
   "Never discuss longevity, death or maraka. Never invent a rule or a chart fact.",
 ].join("\n");
 
+/** Presiding deity, symbol, nature and gana of each nakshatra, with its traditional themes. */
+export const STAR_RULES: Record<string, string> = {
+  Ashwini: "Ashwini Kumaras; horse's head; swift; Deva. Initiative, healing, speed, helping others start.",
+  Bharani: "Yama; yoni; fierce; Manushya. Restraint, endurance, carrying burdens, transformation.",
+  Krittika: "Agni; razor; mixed; Rakshasa. Purification, sharp discernment, courage, cutting away excess.",
+  Rohini: "Prajapati; ox cart; fixed; Manushya. Growth, fertility, comfort, beauty, material steadiness.",
+  Mrigashira: "Soma; deer's head; soft; Deva. Searching, curiosity, gentle inquiry, restlessness.",
+  Ardra: "Rudra; teardrop; sharp; Manushya. Storm and renewal, intense feeling, effort after upheaval.",
+  Punarvasu: "Aditi; quiver of arrows; movable; Deva. Return, renewal, generosity, contentment.",
+  Pushya: "Brihaspati; cow's udder; swift; Deva. Nourishment, teaching, care, protection.",
+  Ashlesha: "Nagas; coiled serpent; sharp; Rakshasa. Insight, strategy, holding on, guarded intensity.",
+  Magha: "Pitris; throne; fierce; Rakshasa. Ancestry, lineage, authority, pride in tradition.",
+  "Purva Phalguni": "Bhaga; front legs of a bed; fierce; Manushya. Pleasure, creativity, romance, rest.",
+  "Uttara Phalguni": "Aryaman; back legs of a bed; fixed; Manushya. Patronage, contracts, friendship, reliability.",
+  Hasta: "Savitar; hand; swift; Deva. Skill of the hands, craft, resourcefulness, cleverness.",
+  Chitra: "Tvashtar; bright jewel; soft; Rakshasa. Design, craftsmanship, appearance, building.",
+  Swati: "Vayu; young shoot in the wind; movable; Deva. Independence, flexibility, trade, self-reliance.",
+  Vishakha: "Indra and Agni; triumphal arch; mixed; Rakshasa. Focused ambition, determination, rivalry.",
+  Anuradha: "Mitra; lotus; soft; Deva. Friendship, devotion, cooperation, loyalty.",
+  Jyeshtha: "Indra; earring; sharp; Rakshasa. Seniority, protection, responsibility, control.",
+  Mula: "Nirriti; tied roots; sharp; Rakshasa. Getting to the root, uprooting, inquiry, letting go.",
+  "Purva Ashadha": "Apas; fan; fierce; Manushya. Invigoration, conviction, persuasion, pride.",
+  "Uttara Ashadha": "Vishvadevas; elephant tusk; fixed; Manushya. Lasting victory, integrity, principled effort.",
+  Shravana: "Vishnu; ear; movable; Deva. Listening, learning, preserving knowledge, connection.",
+  Dhanishta: "Vasus; drum; movable; Rakshasa. Rhythm, wealth, group effort, music.",
+  Shatabhisha: "Varuna; empty circle; movable; Rakshasa. Healing, secrecy, independence, research.",
+  "Purva Bhadrapada": "Aja Ekapada; sword; fierce; Manushya. Intensity, idealism, austerity, extremes.",
+  "Uttara Bhadrapada": "Ahirbudhnya; twins; fixed; Manushya. Depth, patience, wisdom, steadiness.",
+  Revati: "Pushan; fish; soft; Deva. Safe passage, nourishment, compassion, guidance.",
+};
+
 /** Only the nakshatras this chart actually uses. */
 export function starRules(f: DeepFacts) {
   const used = NAK_EN.filter((n) => f.facts.some((x) => (x.kind === "nakshatra" || x.kind === "lagna") && x.text.includes(n)));
-  return used.map((n) => `${n}: ${NAK_MEANING[n]?.meaning.en ?? ""}`).join("; ");
+  return used.map((n) => `- ${n}: ${STAR_RULES[n] ?? ""}`).join("\n");
 }
 
 /** Safe, free traditional practices per planet. No gemstones. */

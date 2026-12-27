@@ -460,7 +460,7 @@ async function serveRequest(req: Request): Promise<Response> {
         ? await removeDeep(adminSupabase, ids[0] ?? "")
         : await writeDeep(adminSupabase, ids, {
           dryRun: body.dry_run !== false, now: typeof body.now === "string" ? body.now : undefined,
-          stage: typeof body.stage === "string" ? body.stage : undefined, plan: body.plan, preview: body.preview, issues: body.issues, locales: body.locales,
+          stage: typeof body.stage === "string" ? body.stage : undefined, plan: body.plan, preview: body.preview, issues: body.issues, locales: body.locales, jobs: body.jobs,
         });
       console.log("[deep]", body.action, ids.map((x: string) => x.slice(0, 8)).join(","), JSON.stringify({ ok: result.ok, error: (result as { error?: string }).error }));
       return new Response(JSON.stringify(result), { headers: { ...cors, "Content-Type": "application/json" } });

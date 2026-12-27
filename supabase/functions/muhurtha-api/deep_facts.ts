@@ -53,7 +53,7 @@ const list = (xs: (string | number)[]) => xs.length ? xs.join(", ") : "none";
 const deg = (d: number) => `${Math.floor(d)}°${String(Math.floor((d % 1) * 60)).padStart(2, "0")}'`;
 
 export function isoDay(t: number, zone = "Asia/Kolkata") { return DateTime.fromMillis(t, { zone }).toISODate()!; }
-export function ageAt(birth: number, t: number) { return Math.max(0, Math.floor((t - birth) / YR)); }
+export function ageAt(birth: number, t: number) { return Math.max(0, Math.floor((t - birth) / YR + 1e-9)); }
 const stamp = (t: number, zone: string) => isoDay(t, zone).replace(/-/g, "");
 
 /** Dignity inside a divisional chart, by sign only. */
@@ -120,9 +120,40 @@ export function dashaSpread(c: Chart, ts: number[]) {
   return { sameSequence: same, shift: hi - lo };
 }
 
-function transitStays(p: P, from: number, to: number, stepDays: number) {
-  const at = (t: number) => signOf(siderealLon(p, new Date(t)));
-  const out: { sign: number; s: number; e: number }[] = [];
+type Stay = { sign: number; s: number; e: number; openS?: boolean; openE?: boolean };
+const transitSign = (p: P, t: number) => signOf(siderealLon(p, new Date(t)));
+
+/** Walks outward from a search edge to the real sign change. Null when none is found nearby. */
+export function ingressBeyond(p: P, t: number, dir: 1 | -1, stepDays: number, maxDays: number, sign = transitSign(p, t)): number | null {
+  if (transitSign(p, t) !== sign) return t;
+  let a = t;
+  for (let k = stepDays; k <= maxDays; k += stepDays) {
+    let b = t + dir * k * DAY;
+    if (transitSign(p, b) !== sign) {
+      while (Math.abs(b - a) > 3600000) { const m = (a + b) / 2; if (transitSign(p, m) === sign) a = m; else b = m; }
+      return dir > 0 ? b : a;
+    }
+    a = b;
+  }
+  return null;
+}
+
+/** Replaces search-range edges with the real ingress dates, or flags them as open. */
+export function closeEdges(p: P, stays: Stay[], stepDays: number, maxDays: number): Stay[] {
+  if (!stays.length) return stays;
+  const out = stays.map((x) => ({ ...x }));
+  const first = out[0], last = out[out.length - 1];
+  // An end that is already an ingress has the next sign at or just after it.
+  const s = transitSign(p, first.s - 2 * 3600000) !== first.sign ? first.s : ingressBeyond(p, first.s, -1, stepDays, maxDays, first.sign);
+  if (s == null) first.openS = true; else first.s = s;
+  const e = transitSign(p, last.e + 2 * 3600000) !== last.sign ? last.e : ingressBeyond(p, last.e, 1, stepDays, maxDays, last.sign);
+  if (e == null) last.openE = true; else last.e = e;
+  return out;
+}
+
+function transitStays(p: P, from: number, to: number, stepDays: number, maxDays: number) {
+  const at = (t: number) => transitSign(p, t);
+  const out: Stay[] = [];
   let t = from, cur = at(t), s0 = from;
   while (t < to) {
     const t2 = Math.min(to, t + stepDays * DAY), s2 = at(t2);
@@ -134,8 +165,27 @@ function transitStays(p: P, from: number, to: number, stepDays: number) {
     t = t2;
   }
   out.push({ sign: cur, s: s0, e: to });
-  return out;
+  return closeEdges(p, out, stepDays, maxDays);
 }
+
+/** Traditional aim of each pada. */
+export const PADA_AIM = ["dharma", "artha", "kama", "moksha"];
+
+/** Broad life stages used when the dasha timeline cannot be pinned down. */
+export const LIFE_STAGES = [
+  { from: 0, key: "childhood" }, { from: 12, key: "teens" }, { from: 18, key: "early_adult" }, { from: 25, key: "settling" },
+  { from: 35, key: "middle" }, { from: 50, key: "later_middle" }, { from: 65, key: "later" },
+] as const;
+export type LifeStage = typeof LIFE_STAGES[number]["key"];
+export function lifeStage(age: number): LifeStage {
+  let k: LifeStage = "childhood";
+  for (const s of LIFE_STAGES) if (age >= s.from) k = s.key;
+  return k;
+}
+export const STAGE_EN: Record<LifeStage, string> = {
+  childhood: "childhood", teens: "the teenage years", early_adult: "early adulthood", settling: "the settling-down years",
+  middle: "the middle years", later_middle: "the later middle years", later: "later life",
+};
 
 const FUNC: Record<string, string> = {
   lagna: "functional benefic (Lagna lord)", yogakaraka: "Yogakaraka (rules a kendra and a trikona)", trikona: "functional benefic (trikona lord)",
@@ -156,6 +206,60 @@ const YOGA_RULE: Record<string, string> = {
   kemadruma: "feeling one has to stand on one's own",
 };
 
+/** Named weaknesses and the cancelling or spoiling conditions actually checked for one yoga. */
+export function yogaQuality(c: Chart, y: Chart["yogas"][number], d9Varies: (p: P) => boolean = () => false) {
+  const base = y.key.split(":")[0];
+  const weak: string[] = [];
+  const checked: string[] = [];
+  const found: string[] = [];
+  const check = (name: string, hit: string | false) => { checked.push(name); if (hit) found.push(hit); };
+  const KENDRA = [1, 4, 7, 10];
+  const withP = (p: P) => GRAHA_KEYS.filter((q) => q !== p && c.planets[q].sign === c.planets[p].sign);
+  for (const p of y.planets) {
+    const x = c.planets[p];
+    if (x.dignity === "debilitated" && !x.neechaBhanga.length) weak.push(`${p} debilitated`);
+    if (x.combust) weak.push(`${p} combust`);
+    if (x.dignity === "enemy") weak.push(`${p} in enemy sign`);
+    if (x.d9Dig === "debilitated" && !d9Varies(p)) weak.push(`${p} debilitated in D9`);
+    if (c.exact && [6, 8, 12].includes(x.house) && base !== "vipareeta") weak.push(`${p} in dusthana H${x.house}`);
+  }
+  const [a, b] = y.planets;
+  if (base === "gajakesari") {
+    const j = c.planets.Jupiter;
+    check("Jupiter debilitated, combust or in an enemy sign", (j.dignity === "debilitated" && !j.neechaBhanga.length) || j.combust || j.dignity === "enemy" ? "Jupiter's poor condition weakens Gajakesari" : false);
+  } else if (base === "mahapurusha") {
+    const lum = withP(a).filter((q) => q === "Sun" || q === "Moon");
+    check("joined by the Sun or Moon", lum.length ? `${a} joined by ${lum.join(" and ")}` : false);
+  } else if (base === "raja" || base === "dhana") {
+    const bad = y.planets.filter((p) => c.planets[p].rules.some((h) => h === 8 || h === 6 || h === 12) && !c.planets[p].rules.includes(1));
+    check("a participant also ruling 6, 8 or 12", bad.length ? `${bad.join(" and ")} also rule${bad.length > 1 ? "" : "s"} a dusthana` : false);
+  } else if (base === "vipareeta") {
+    const spoil = withP(a).filter((q) => SEVEN.includes(q) && c.planets[q].rules.some((h) => [1, 4, 5, 7, 9, 10].includes(h)) && !c.planets[q].rules.some((h) => [6, 8, 12].includes(h)));
+    check("joined by a kendra or trikona lord", spoil.length ? `${a} joined by ${spoil.join(" and ")}` : false);
+  } else if (base === "parivartana" && b) {
+    const hs = [c.planets[a].house, c.planets[b].house];
+    check("exchange involving 6, 8 or 12", hs.some((h) => [6, 8, 12].includes(h)) ? "Dainya exchange involving a dusthana" : false);
+  } else if (base === "kemadruma") {
+    const m = c.planets.Moon;
+    check("a planet in a kendra from the Moon", false);
+    check("Jupiter aspecting the Moon", m.aspectedBy.includes("Jupiter") ? "Jupiter aspects the Moon" : false);
+    if (c.exact) {
+      const lk = SEVEN.filter((q) => q !== "Moon" && KENDRA.includes(c.planets[q].house));
+      check("planets in a kendra from the Lagna", lk.length ? `${lk.join(", ")} in a kendra from the Lagna` : false);
+      check("Moon in a kendra from the Lagna", KENDRA.includes(m.house) ? "Moon in a kendra from the Lagna" : false);
+    }
+  }
+  const all = [...new Set([...weak, ...found.filter((f) => base !== "gajakesari")])];
+  const support = y.planets.filter((p) => ["exalted", "own", "moolatrikona"].includes(c.planets[p].dignity) || (!d9Varies(p) && (c.planets[p].vargottama || ["exalted", "own"].includes(c.planets[p].d9Dig))));
+  const cancelled = base === "kemadruma" && found.length > 0;
+  const grade = cancelled ? "largely cancelled" : all.length >= 2 ? "partly supported" : all.length ? "qualified" : support.length ? "strong" : "present";
+  let note: string;
+  if (base === "neecha_bhanga") note = "This yoga is itself the cancellation of a debility.";
+  else if (checked.length) note = `Checked conditions: ${checked.join("; ")}. ${found.length ? `Found: ${found.join("; ")}.` : "None of these applies."}`;
+  else note = "No separate cancellation rule was checked; judge by the weaknesses listed.";
+  return { grade, weak: all, checked: note };
+}
+
 export function buildFacts(c: Chart, now: number): DeepFacts {
   const zone = c.resolution?.zone ?? "Asia/Kolkata";
   const mode = birthMode(c);
@@ -175,7 +279,7 @@ export function buildFacts(c: Chart, now: number): DeepFacts {
 
   if (c.exact) {
     const ll = c.lagna * 30 + c.lagnaDeg;
-    add("lagna", "lagna", "certain", `Lagna ${SIGN_EN[c.lagna]} ${deg(c.lagnaDeg)}, ${NAK_EN[nakOf(ll)]} pada ${padaOf(ll)} (star lord ${DASHA_ORDER[nakOf(ll) % 9]}). Lagna lord ${c.lords[1]} in H${c.planets[c.lords[1]].house}. D9 Lagna ${SIGN_EN[vargaSign(ll, "D9")]}, D10 Lagna ${SIGN_EN[vargaSign(ll, "D10")]}.`);
+    add("lagna", "lagna", "certain", `Lagna ${SIGN_EN[c.lagna]} ${deg(c.lagnaDeg)}, ${NAK_EN[nakOf(ll)]} pada ${padaOf(ll)} (${PADA_AIM[padaOf(ll) - 1]} pada, star lord ${DASHA_ORDER[nakOf(ll) % 9]}). Lagna lord ${c.lords[1]} in H${c.planets[c.lords[1]].house}. D9 Lagna ${SIGN_EN[vargaSign(ll, "D9")]}, D10 Lagna ${SIGN_EN[vargaSign(ll, "D10")]}.`);
   } else {
     const signs = c.resolution?.plausibleSigns ?? sp.Moon?.signs ?? [c.moonSign];
     const naks = c.resolution?.plausibleNaks ?? sp.Moon?.naks ?? [c.moonNak];
@@ -194,8 +298,8 @@ export function buildFacts(c: Chart, now: number): DeepFacts {
     add(`${k}.place`, "placement", varies(p, "sign") ? "uncertain" : "certain",
       `${p} in ${signTxt}${degTxt}${x.retro && p !== "Rahu" && p !== "Ketu" ? ", retrograde" : ""}${x.combust ? ", combust" : ""}${x.edge && c.exact ? `, at the ${x.edge} edge of the sign` : ""}. Sign lord ${x.dispositor}. With: ${list(conjuncts(c, p))}.`);
     add(`${k}.house`, "house", varies(p, "sign") ? "uncertain" : houseC,
-      `${p} in ${H(x.house)}${c.exact ? `, ${x.fromMoon} from Moon` : ""}. Rules ${list(x.rules.map(H))}. ${FUNC[x.funcRule] ?? x.funcRule}. Aspects ${list(x.aspects.map(H))}. Aspected by ${list(x.aspectedBy)}.`);
-    const nakTxt = s?.nak ? s.naks.map((q) => NAK_EN[q]).join(" or ") : `${NAK_EN[x.nak]}${varies(p, "pada") ? " (pada unknown)" : ` pada ${x.pada}`} (star lord ${x.nakLord} in ${H(c.planets[x.nakLord].house)})`;
+      `${p} in ${H(x.house)}${c.exact ? `, ${x.fromMoon} from Moon` : ""}. Rules ${list(x.rules.map(H))}. ${c.exact ? `${FUNC[x.funcRule] ?? x.funcRule}.` : "Lordship is from the Moon only; no Lagna functional role."} Aspects ${list(x.aspects.map(H))}. Aspected by ${list(x.aspectedBy)}.`);
+    const nakTxt = s?.nak ? s.naks.map((q) => NAK_EN[q]).join(" or ") : `${NAK_EN[x.nak]}${varies(p, "pada") ? " (pada unknown)" : ` pada ${x.pada}, ${PADA_AIM[x.pada - 1]} pada in the ${SIGN_EN[vargaSign(x.lon, "D9")]} navamsa`} (star lord ${x.nakLord} in ${H(c.planets[x.nakLord].house)}, ${c.planets[x.nakLord].dignity || "node"})`;
     add(`${k}.star`, "nakshatra", varies(p, "nak") ? "uncertain" : varies(p, "pada") ? "approximate" : "certain", `${p} nakshatra ${nakTxt}.`);
     if (SEVEN.includes(p)) {
       const aff = affliction(c, p).filter((a) => c.exact || !["dusthana", "sandhi"].includes(a));
@@ -238,19 +342,9 @@ export function buildFacts(c: Chart, now: number): DeepFacts {
 
   for (const y of c.yogas) {
     const base = y.key.split(":")[0];
-    const qual: string[] = [];
-    if (y.weak) qual.push(y.weak);
-    for (const p of y.planets) {
-      const x = c.planets[p];
-      if (x.d9Dig === "debilitated" && !varies(p, "d9")) qual.push(`${p} debilitated in D9`);
-      if (c.exact && [6, 8, 12].includes(x.house) && base !== "vipareeta") qual.push(`${p} in dusthana H${x.house}`);
-      if (x.dignity === "enemy" && !y.weak.includes("enemy")) qual.push(`${p} in enemy sign`);
-    }
-    const support = y.planets.filter((p) => ["exalted", "own", "moolatrikona"].includes(c.planets[p].dignity) || c.planets[p].vargottama || ["exalted", "own"].includes(c.planets[p].d9Dig));
-    const cancel = base === "neecha_bhanga" ? " Cancellation: this yoga is itself the cancellation of a debility." : base === "kemadruma" ? " Cancellation: none, no kendra planet from the Moon." : " Cancellation: none found.";
-    const yc: Certainty = y.planets.some((p) => varies(p, "sign")) ? "uncertain" : c.exact ? "certain" : "approximate";
-    const grade = qual.length >= 2 ? "partly supported" : qual.length ? "qualified" : support.length ? "strong" : "present";
-    add(`yoga.${slug(y.key)}`, "yoga", yc, `${y.name} (${grade}) via ${y.planets.join(" + ")}: ${y.cond}. Traditional meaning: ${YOGA_RULE[base] ?? "see condition"}. Weaknesses: ${list([...new Set(qual)])}.${cancel}`);
+    const q = yogaQuality(c, y, (p) => varies(p, "d9"));
+    const yc: Certainty = y.planets.some((p) => varies(p, "sign")) || (["gajakesari", "kemadruma", "chandra_mangala"].includes(base) && moonVaries) ? "uncertain" : c.exact ? "certain" : "approximate";
+    add(`yoga.${slug(y.key)}`, "yoga", yc, `${y.name} (${q.grade}) via ${y.planets.join(" + ")}: ${y.cond}. Traditional meaning: ${YOGA_RULE[base] ?? "see condition"}. Weaknesses: ${list(q.weak)}. ${q.checked}`);
   }
 
   // ---------------------------------------------------------------- timing
@@ -258,7 +352,11 @@ export function buildFacts(c: Chart, now: number): DeepFacts {
   const shiftDays = Math.round(ds.shift / DAY);
   const dates: DatePrecision = ts.length < 2 ? "month" : !ds.sameSequence || shiftDays > 900 ? "stage" : "year";
   const dc: Certainty = dates === "month" ? "certain" : dates === "year" ? "approximate" : "uncertain";
-  const dlabel = (t: number) => dates === "month" ? day(t) : dates === "year" ? `~${DateTime.fromMillis(t, { zone }).year}` : `age ~${ageAt(c.birth, t)}`;
+  const stageOf = (t: number) => STAGE_EN[lifeStage(ageAt(c.birth, t))];
+  const dlabel = (t: number) => dates === "month" ? day(t) : dates === "year" ? `~${DateTime.fromMillis(t, { zone }).year}` : stageOf(t);
+  const ageTxt = (s: number, e: number) => dates === "month" ? `age ${ageAt(c.birth, s)}-${ageAt(c.birth, Math.max(s, e - DAY))}`
+    : dates === "year" ? `roughly age ${ageAt(c.birth, s)}-${ageAt(c.birth, Math.max(s, e - DAY))}, may shift by up to ${Math.max(1, Math.ceil(shiftDays / 365))} year(s)`
+    : `${stageOf(s)} to ${stageOf(Math.max(s, e - DAY))}`;
   const horizonEnd = now + 6 * YR;
   const ads = c.mds.flatMap((m) => m.ads.map((a) => ({ md: m.lord, ad: a.lord, s: a.s, e: a.e, pds: a.pds })));
   const mdId = (m: { lord: P; s: number }) => `md.${m.lord.toLowerCase()}_${new Date(m.s).getUTCFullYear()}`;
@@ -266,28 +364,34 @@ export function buildFacts(c: Chart, now: number): DeepFacts {
 
   for (const m of c.mds) {
     if (m.e <= c.birth || m.s > horizonEnd) continue;
-    add(mdId(m), "mahadasha", dc, `Mahadasha ${m.lord} ${dlabel(Math.max(m.s, c.birth))} to ${dlabel(m.e)}.`);
+    add(mdId(m), "mahadasha", dc, dates === "stage"
+      ? `Mahadasha ${m.lord}, broadly during ${ageTxt(Math.max(m.s, c.birth), m.e)}. Timing is uncertain${ds.sameSequence ? "" : " and the sequence itself may differ"}.`
+      : `Mahadasha ${m.lord} ${dlabel(Math.max(m.s, c.birth))} to ${dlabel(m.e)}.`);
     if (dates === "stage") continue;
     for (const a0 of m.ads) {
       if (a0.e <= c.birth || a0.s > horizonEnd) continue;
       const g = dashaGeo(c, m.lord, a0.lord);
-      add(adId({ md: m.lord, ad: a0.lord, s: a0.s }), "antardasha", dc, `Antardasha ${m.lord}-${a0.lord} ${dlabel(Math.max(a0.s, c.birth))} to ${dlabel(a0.e)} (age ${ageAt(c.birth, Math.max(a0.s, c.birth))}-${ageAt(c.birth, a0.e - DAY)}). ${a0.lord} is ${g.adHouseFromMd} from ${m.lord} (${g.pair}), natural relation ${natFriend(m.lord, a0.lord)}.`);
+      add(adId({ md: m.lord, ad: a0.lord, s: a0.s }), "antardasha", dc, `Antardasha ${m.lord}-${a0.lord} ${dlabel(Math.max(a0.s, c.birth))} to ${dlabel(a0.e)} (${ageTxt(Math.max(a0.s, c.birth), a0.e)}). ${a0.lord} is ${g.adHouseFromMd} from ${m.lord} (${g.pair}), natural relation ${natFriend(m.lord, a0.lord)}.`);
     }
   }
 
   const tIds: { id: string; s: number; e: number; p: P }[] = [];
-  const addTransit = (p: P, st: { sign: number; s: number; e: number }) => {
+  const addTransit = (p: P, st: Stay) => {
     const fl = c.exact ? `, H${nth(c.lagna, st.sign)} from Lagna` : "";
     const over = GRAHA_KEYS.filter((q) => c.planets[q].sign === st.sign);
     const bav = c.bav[p] ? `, bindus ${c.bav[p][st.sign]}` : "";
     const id = `t.${p.toLowerCase()}_${stamp(st.s, zone)}`;
     if (seen.has(id)) return;
-    add(id, "transit", moonVaries ? "uncertain" : "certain", `Transit ${p} in ${SIGN_EN[st.sign]} ${day(st.s)} to ${day(st.e)}: ${nth(c.moonSign, st.sign)} from natal Moon${fl}${bav}. Over natal ${list(over)}.`);
+    add(id, "transit", moonVaries ? "uncertain" : "certain", `Transit ${p} in ${SIGN_EN[st.sign]} ${st.openS ? `from before ${day(st.s)}` : day(st.s)} to ${st.openE ? `after ${day(st.e)}` : day(st.e)}: ${nth(c.moonSign, st.sign)} from natal Moon${fl}${bav}. Over natal ${list(over)}.`);
     tIds.push({ id, s: st.s, e: st.e, p });
   };
-  for (const p of ["Jupiter", "Saturn"] as const) for (const st of c.stays[p]) if (st.e > c.birth && st.s < horizonEnd && st.e - st.s > 20 * DAY) addTransit(p, st);
-  for (const st of transitStays("Rahu", now - 12 * YR, horizonEnd, 10)) if (st.e - st.s > 20 * DAY) addTransit("Rahu", st);
-  for (const p of ["Sun", "Mars", "Mercury", "Venus"] as P[]) for (const st of transitStays(p, now - 40 * DAY, now + 200 * DAY, 2)) if (st.e > now && st.e - st.s > 3 * DAY) addTransit(p, st);
+  for (const p of ["Jupiter", "Saturn"] as const) {
+    const rel = c.stays[p].filter((st) => st.e > c.birth && st.s < horizonEnd);
+    const fixed = rel.length ? closeEdges(p, rel, 5, 1200) : [];
+    for (const st of fixed) if (st.e - st.s > 20 * DAY) addTransit(p, st);
+  }
+  for (const st of transitStays("Rahu", now - 12 * YR, horizonEnd, 10, 800)) if (st.e - st.s > 20 * DAY) addTransit("Rahu", st);
+  for (const p of ["Sun", "Mars", "Mercury", "Venus"] as P[]) for (const st of transitStays(p, now - 40 * DAY, now + 200 * DAY, 2, 300)) if (st.e > now && st.e - st.s > 3 * DAY) addTransit(p, st);
   const EV: Record<string, string> = { sade_sati: "Sade Sati (Saturn 12th, 1st, 2nd from Moon)", ashtama: "Ashtama Shani (Saturn 8th from Moon)", ardhashtama: "Ardhashtama Shani (Saturn 4th from Moon)", s_return: "Saturn return", j_return: "Jupiter return" };
   for (const ev of c.events) {
     if (ev.e <= c.birth || ev.s > horizonEnd) continue;
@@ -315,11 +419,14 @@ export function buildFacts(c: Chart, now: number): DeepFacts {
   // Past: actual sub-periods.
   const pastAds = ads.filter((a) => a.e > c.birth && a.s < now);
   if (dates === "stage") {
-    const bands = [0, 12, 18, 25, 35, 50, 65, 100];
+    const bands = [...LIFE_STAGES.map((x) => x.from), 120];
+    const spans: { s: number; e: number }[] = [];
     for (let i = 0; i + 1 < bands.length; i++) {
       const s = c.birth + bands[i] * YR, e = Math.min(c.birth + bands[i + 1] * YR, now);
-      if (e - s > 180 * DAY) pushWin("past", s, e, "uncertain");
+      if (e <= s) break;
+      if (e - s <= 180 * DAY && spans.length) spans[spans.length - 1].e = e; else spans.push({ s, e });
     }
+    for (const sp2 of spans) pushWin("past", sp2.s, sp2.e, "uncertain");
   } else {
     const detailFrom = Math.max(c.birth + 12 * YR, now - (dates === "month" ? 16 : 10) * YR);
     const early = pastAds.filter((a) => a.e <= detailFrom);
@@ -357,9 +464,12 @@ export function buildFacts(c: Chart, now: number): DeepFacts {
   }
   for (let i = 0; i + 1 < yc.length; i++) {
     const s = yc[i], e = yc[i + 1];
-    const tw = transitWindows(c, s, e).sort((a, b) => (b.e - b.s) - (a.e - a.s))[0];
+    const tws = transitWindows(c, s, e);
     const extra: string[] = [];
-    if (tw && !moonVaries) extra.push(add(`tw.${stamp(s, zone)}`, "transit_window", c.exact ? "certain" : "approximate", `Transit climate ${day(s)} to ${day(e)}: ${tw.grade}. Jupiter and Saturn both touch ${list(tw.double.map(H))}.`));
+    if (tws.length && !moonVaries) {
+      const parts = tws.map((tw) => `${day(tw.s)} to ${day(tw.e)} ${tw.grade}, Jupiter and Saturn both touch ${list(tw.double.map(H))}`);
+      extra.push(add(`tw.${stamp(s, zone)}`, "transit_window", c.exact ? "certain" : "approximate", `Transit climate: ${parts.join("; ")}.`));
+    }
     if (dates === "month") extra.push(...pds.filter((q) => overlap(q, s, e) > 20 * DAY).map(pdId));
     pushWin("year", s, e, dates === "month" ? "certain" : moonVaries ? "uncertain" : "approximate", extra);
   }
@@ -368,11 +478,16 @@ export function buildFacts(c: Chart, now: number): DeepFacts {
     pushWin("chapter", yearEnd, now + 3 * YR, "uncertain");
     pushWin("chapter", now + 3 * YR, horizonEnd, "uncertain");
   } else {
-    for (const a of ads.filter((a) => a.e > yearEnd && a.s < horizonEnd)) {
-      const s = Math.max(a.s, yearEnd);
-      if (a.e - s < 90 * DAY) continue;
-      pushWin("chapter", s, a.e, dc);
+    const spans: { s: number; e: number }[] = [];
+    for (const a of ads.filter((a) => a.e > yearEnd && a.s < horizonEnd)) spans.push({ s: Math.max(a.s, yearEnd), e: Math.min(a.e, horizonEnd) });
+    // Short pieces join a neighbour so the chapters stay continuous.
+    for (let i = 0; i < spans.length && spans.length > 1;) {
+      const sp3 = spans[i];
+      if (sp3.e - sp3.s >= 90 * DAY) { i++; continue; }
+      if (i === 0) spans[1].s = sp3.s; else spans[i - 1].e = sp3.e;
+      spans.splice(i, 1);
     }
+    for (const sp3 of spans) pushWin("chapter", sp3.s, sp3.e, dc);
   }
 
   const calEnd = now + 180 * DAY;
