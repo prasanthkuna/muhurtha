@@ -1,19 +1,19 @@
-// Scripted check on a real chart shape (Gadde's birth details) through the engine's own
+// Scripted check on a synthetic chart through the engine's own
 // computeTimeline (Moon longitude -> Vimshottari), not the synthetic pada midpoint.
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import { lifeTimelineForBirth } from "./engine.ts";
 
 const NOW = new Date("2026-11-01T06:30:00Z");
 
-Deno.test("timeline window on Gadde's real birth details", () => {
+Deno.test("timeline window on a synthetic birth chart", () => {
   const bi = {
-    id: "test", profile_id: "test", date_of_birth: "1993-07-21", exact_birth_time: "12:10:00", time_bucket: null,
-    birth_input_mode: "exact_time", janma_nakshatra: "Ashlesha", nakshatra_pada: 4,
-    birth_lat: 15.8492886, birth_lng: 80.3546764, birth_timezone: "Asia/Kolkata", birth_place: "Chirala, Andhra Pradesh",
+    id: "test", profile_id: "test", date_of_birth: "1991-04-12", exact_birth_time: "09:20:00", time_bucket: null,
+    birth_input_mode: "exact_time", janma_nakshatra: "Purva Bhadrapada", nakshatra_pada: 2,
+    birth_lat: 16.5062, birth_lng: 80.6480, birth_timezone: "Asia/Kolkata", birth_place: "Vijayawada, Andhra Pradesh",
   };
   // deno-lint-ignore no-explicit-any
   const rows = lifeTimelineForBirth(bi as any, "Asia/Kolkata", NOW);
-  console.log("\n== Gadde (1993-07-21 12:10 Chirala, Ashlesha p4)");
+  console.log("\n== synthetic chart (Vijayawada, Purva Bhadrapada p2)");
   rows.forEach((r, i) => console.log(`${String(i).padStart(2)} ${r.kind.padEnd(7)} ${r.lords.padEnd(24)} ${r.period.padEnd(22)} ages ${r.ages}`));
   const full = rows.filter((r) => r.kind === "detail").length;
   console.log(`   full=${full} summary=${rows.length - full} total=${rows.length}`);
@@ -30,9 +30,9 @@ const PROF = {
   display_name: "Test", language_code: "en", explanation_mode: null, onboarding_intent: null,
 };
 const BI = {
-  id: "b", profile_id: "p", date_of_birth: "1993-07-21", exact_birth_time: "12:10:00", time_bucket: null,
-  birth_input_mode: "exact_time", janma_nakshatra: "Ashlesha", nakshatra_pada: 4,
-  birth_lat: 15.8492886, birth_lng: 80.3546764, birth_timezone: "Asia/Kolkata", birth_place: "Chirala",
+  id: "b", profile_id: "p", date_of_birth: "1991-04-12", exact_birth_time: "09:20:00", time_bucket: null,
+  birth_input_mode: "exact_time", janma_nakshatra: "Purva Bhadrapada", nakshatra_pada: 2,
+  birth_lat: 16.5062, birth_lng: 80.6480, birth_timezone: "Asia/Kolkata", birth_place: "Vijayawada",
 };
 
 Deno.test("v2 facts carry summary rows; sanitize drops summary bodies; view exposes kind + ages", () => {

@@ -1,7 +1,7 @@
 import { assert, assertEquals } from "jsr:@std/assert@0.224.0";
 import { birthCertainty, candidateStars, certaintyPromptLine } from "./birth_certainty.ts";
 Deno.test("certainty: exact time = confirmed, time-dependent ok", () => {
-  const c = birthCertainty({ date_of_birth: "1992-10-24", exact_birth_time: "12:34:00", time_bucket: null, janma_nakshatra: null });
+  const c = birthCertainty({ date_of_birth: "1991-04-12", exact_birth_time: "09:20:00", time_bucket: null, janma_nakshatra: null });
   assertEquals(c.time, "exact"); assertEquals(c.star_status, "confirmed"); assert(c.time_dependent_ok); assert(!c.nudge);
 });
 Deno.test("certainty: user star = confirmed, no time-dependent parts", () => {

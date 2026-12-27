@@ -13,9 +13,9 @@ const PROF = {
   display_name: "Test", language_code: "en", explanation_mode: null, onboarding_intent: null,
 };
 const BI = {
-  id: "b", profile_id: "p", date_of_birth: "1993-07-21", exact_birth_time: "12:10:00", time_bucket: null,
-  birth_input_mode: "exact_time", janma_nakshatra: "Ashlesha", nakshatra_pada: 4,
-  birth_lat: 15.8492886, birth_lng: 80.3546764, birth_timezone: "Asia/Kolkata", birth_place: "Chirala",
+  id: "b", profile_id: "p", date_of_birth: "1991-04-12", exact_birth_time: "09:20:00", time_bucket: null,
+  birth_input_mode: "exact_time", janma_nakshatra: "Purva Bhadrapada", nakshatra_pada: 2,
+  birth_lat: 16.5062, birth_lng: 80.6480, birth_timezone: "Asia/Kolkata", birth_place: "Vijayawada",
 };
 /** Several synthetic charts (different decades, cities, exact and star-only). */
 const CHARTS = [
