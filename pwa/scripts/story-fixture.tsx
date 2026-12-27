@@ -56,6 +56,7 @@ function StoryFixtureInner() {
   const { previewLocale } = useLocale();
   const [te, setTe] = useState(false);
   const [tab, setTab] = useState<"you" | "past" | "forecast">("you");
+  const [pro, setPro] = useState(true);
   const s = story(te);
   const pick = (next: boolean) => { setTe(next); previewLocale(next ? "te" : "en"); };
   return (
@@ -66,8 +67,9 @@ function StoryFixtureInner() {
         <button type="button" className="min-h-11 rounded-full border border-line px-3 text-sm" onClick={() => setTab("you")}>You</button>
         <button type="button" className="min-h-11 rounded-full border border-line px-3 text-sm" onClick={() => setTab("past")}>Past</button>
         <button type="button" className="min-h-11 rounded-full border border-line px-3 text-sm" onClick={() => setTab("forecast")}>Forecast</button>
+        <button type="button" className="min-h-11 rounded-full border border-line px-3 text-sm" onClick={() => setPro((v) => !v)}>{pro ? "Pro on" : "Pro off"}</button>
       </div>
-      {tab === "you" ? <StoryYou story={s} /> : tab === "past" ? <StoryPast story={s} /> : <StoryForecast story={s} isPro />}
+      {tab === "you" ? <StoryYou story={s} /> : tab === "past" ? <StoryPast story={s} /> : <StoryForecast story={s} isPro={pro} />}
     </main>
   );
 }

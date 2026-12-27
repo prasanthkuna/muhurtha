@@ -179,8 +179,8 @@ export function StoryForecast({ story, isPro = false, onUnlock }: { story: Story
                 type="quote"
                 build={() => ({
                   title: area.title,
-                  value: area.action,
-                  subtitle: area.months,
+                  value: isPro ? area.action : area.text,
+                  subtitle: isPro ? area.months : t("shareCard.privacyNote"),
                   glyph: "decode",
                 })}
               />
