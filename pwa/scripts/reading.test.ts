@@ -1,3 +1,4 @@
+import { deepOf, type DeepView } from "../src/lib/deep";
 import { expect, test } from "bun:test";
 import { currentPeriod, readingForDate, type V7View } from "../src/lib/v7";
 import { edition, type Consultation } from "../src/lib/consultation";
@@ -62,4 +63,12 @@ test("story screens stay hidden until a complete matching record exists", () => 
   expect(storyOf(story, "te")).toBe(story);
   expect(storyOf(story, "en")).toBeUndefined();
   expect(storyOf({ ...story, you: { ...story.you, areas: story.you.areas.slice(0, 2) } }, "te")).toBeUndefined();
+});
+
+test("the new trial reading shows only for its own language", () => {
+  const card = { id: "you_work_1", title: "t", body: ["b"] };
+  const deep = { version: "deep1", locale: "te", you: [card], past: [card], future: [card], calendar: [] } as unknown as DeepView;
+  expect(deepOf(deep, "te")).toBe(deep);
+  expect(deepOf(deep, "en")).toBeUndefined();
+  expect(deepOf({ ...deep, past: [] }, "te")).toBeUndefined();
 });

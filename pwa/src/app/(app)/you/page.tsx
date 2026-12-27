@@ -22,6 +22,7 @@ import { edition, isCardBook, type Chip } from "@/lib/consultation";
 import { buildChartModelFromBook, extractChartModel, type ChartPlanet } from "@/lib/kundli-engine";
 import { isChildStage } from "@/lib/life-stage";
 import { currentPeriod, v7User } from "@/lib/v7";
+import { DeepSwitch } from "@/components/story/deep-screens";
 import { storyOf } from "@/lib/story";
 import { StoryYou } from "@/components/story/story-screens";
 
@@ -139,7 +140,7 @@ export default function YouPage() {
     return extractChartModel(v7, forecast);
   }, [book, v7, forecast]);
 
-  if (story) return <StoryYou story={story} v7={v7} />;
+  if (story) return <DeepSwitch v7={v7} screen="you"><StoryYou story={story} v7={v7} /></DeepSwitch>;
   if (loading && !forecast) return <LoadingState message={t("fc.loading")} />;
   if (error || !forecast) {
     return (

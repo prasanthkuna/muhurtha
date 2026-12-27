@@ -17,6 +17,7 @@ import { currentPeriod, v7MonthYear } from "@/lib/v7";
 import { cn } from "@/components/ui/cn";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Surface } from "@/components/ui/surface";
+import { DeepSwitch } from "@/components/story/deep-screens";
 import { storyOf } from "@/lib/story";
 import { StoryForecast } from "@/components/story/story-screens";
 
@@ -56,7 +57,7 @@ export default function ForecastPage() {
   const { forecast, error, loading } = useForecast();
 
   const story = storyOf(views?.v7?.story, locale);
-  if (story) return <StoryForecast story={story} isPro={isPro} onUnlock={() => openPaywall("calendar")} />;
+  if (story) return <DeepSwitch v7={views?.v7} screen="future" isPro={isPro} onUnlock={() => openPaywall("calendar")}><StoryForecast story={story} isPro={isPro} onUnlock={() => openPaywall("calendar")} /></DeepSwitch>;
   if (loading && !forecast) return <LoadingState message={t("fc.loading")} />;
   if (error || !forecast) return <EmptyState title={t("nav.forecast")} body={t("fc.unavailable")} testId="forecast-loaded" />;
 
