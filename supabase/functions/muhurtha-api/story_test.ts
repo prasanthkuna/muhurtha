@@ -25,9 +25,9 @@ function mark(lang: "en" | "te" | "hi", tag: string) {
   return [...tag].map((ch, i) => lang === "te" ? te[(ch.charCodeAt(0) + i) % te.length] : hi[(ch.charCodeAt(0) + i) % hi.length]).join("");
 }
 function prose(lang: "en" | "te" | "hi", tag: string) {
-  if (lang === "te") return `మీరు ${mark(lang, tag)} విషయంలో నిలకడగా ఉంటారు. దగ్గరైన వాళ్లకు అది త్వరగా తెలుస్తుంది.`;
-  if (lang === "hi") return `आप ${mark(lang, tag)} में स्थिर रहते हैं। पास वाले लोग यह जल्दी समझ जाते हैं।`;
-  return `People notice how steady you are with ${tag}. Later they see how carefully you finish the work.`;
+  if (lang === "te") return `మీరు ${mark(lang, tag)} విషయంలో నిలకడగా ఉంటారు. దగ్గరైన వాళ్లకు అది త్వరగా తెలుస్తుంది. ఇంట్లో ఒక పని పెండింగ్‌లో ఉన్నా మీరు దాన్ని వదిలేయరు.`;
+  if (lang === "hi") return `आप ${mark(lang, tag)} में स्थिर रहते हैं। पास वाले लोग यह जल्दी समझ जाते हैं। घर का कोई काम अटका हो तो आप उसे छोड़ते नहीं।`;
+  return `People notice how steady you are with ${tag}. Later they see how carefully you finish the work, even when the day at home is already full.`;
 }
 
 function fake(lang: "en" | "te" | "hi") {
@@ -38,13 +38,14 @@ function fake(lang: "en" | "te" | "hi") {
       phases?: { id: string }[];
       fields?: Record<string, string>;
     };
+    if (name === "story_te_polish") return data.fields ?? {};
     if (name.startsWith("story_fix_")) {
       const fields = data.fields ?? {};
       const tag = lang === "en" ? (name.replace(/\W/g, "").slice(-4) || "fix") : mark(lang, name).slice(0, 4);
       return Object.fromEntries(Object.entries(fields).map(([k]) => {
         if (k === "title") return [k, lang === "en" ? `A steadier way ${tag}` : lang === "te" ? `నిలకడైన తీరు ${tag}` : `स्थिर तरीका ${tag}`];
-        if (k === "felt") return [k, lang === "te" ? `ఆ కాలంలో ఇంటి పనులు బరువుగా అనిపించాయి. ${tag} నిలిచింది.` : lang === "hi" ? `उस दौर में घर का काम भारी लगा। ${tag} रहा।` : `Home felt heavier then, and ${tag} stayed with the house.`];
-        if (k === "left") return [k, lang === "te" ? `ఆ అనుభవం ఇప్పటికీ ఓపికను ఇస్తోంది. ${tag} సాధారణ వారాల్లో.` : lang === "hi" ? `वह दौर आज भी धैर्य देता है। ${tag} आम हफ़्तों में।` : `That stretch still gives more patience, and ${tag} shows in ordinary weeks.`];
+        if (k === "felt") return [k, lang === "te" ? `ఆ కాలంలో ఇంటి పనులు బరువుగా అనిపించాయి. సాయంత్రం ఇల్లు కాస్త నిశ్శబ్దంగా ఉంటేనే మనసు కుదుటపడేది. ${tag} నిలిచింది.` : lang === "hi" ? `उस दौर में घर का काम भारी लगा। शाम को घर थोड़ा शांत होता तभी मन बैठता था। ${tag} रहा।` : `Home felt heavier then, and a quiet evening was the only time the day seemed to settle. ${tag} stayed with the house.`];
+        if (k === "left") return [k, lang === "te" ? `ఆ అనుభవం ఇప్పటికీ ఓపికను ఇస్తోంది. ఇప్పుడు కూడా ఇంట్లో ఒక పని మిగిలితే మనసు అక్కడే ఉంటుంది. ${tag} సాధారణ వారాల్లో.` : lang === "hi" ? `वह दौर आज भी धैर्य देता है। अब भी घर का कोई काम बाकी हो तो मन वहीं अटकता है। ${tag} आम हफ़्तों में।` : `That stretch still gives more patience, and an unfinished job at home still stays on the mind. ${tag} shows in ordinary weeks.`];
         if (k === "action") return [k, lang === "en" ? "Finish one pending job before starting another." : lang === "te" ? "కొత్తది మొదలుపెట్టే ముందు పెండింగ్ పని పూర్తి చేయండి." : "नया शुरू करने से पहले अटका काम पूरा कीजिए।"];
         if (k === "practice") return [k, lang === "en" ? "On Sunday evening, write the one job to finish first." : lang === "te" ? "ఆదివారం సాయంత్రం ముందు పూర్తి చేయాల్సిన పని రాసుకోండి." : "रविवार शाम पहले पूरा करने वाला काम लिख लीजिए।"];
         return [k, prose(lang, name + k)];
@@ -60,8 +61,8 @@ function fake(lang: "en" | "te" | "hi") {
       };
     }
     if (name === "story_past") {
-      const felt = lang === "te" ? "ఆ కాలంలో ఇంటి బాధ్యతలు ఎక్కువగా అనిపించాయి." : lang === "hi" ? "उस दौर में घर की ज़िम्मेदारी भारी लगी।" : "Those years felt heavier at home than they looked from outside.";
-      const left = lang === "te" ? "ఆ అనుభవం ఇప్పటికీ మీకు ఓపికను ఇస్తోంది." : lang === "hi" ? "वह दौर आज भी आपको धैर्य देता है।" : "That stretch still gives you more patience than you had before.";
+      const felt = lang === "te" ? "ఆ కాలంలో ఇంటి బాధ్యతలు ఎక్కువగా అనిపించాయి. సాయంత్రం ఇల్లు కాస్త నిశ్శబ్దంగా ఉంటేనే మనసు కుదుటపడేది." : lang === "hi" ? "उस दौर में घर की ज़िम्मेदारी भारी लगी। शाम को घर थोड़ा शांत होता तभी मन बैठता था।" : "Those years felt heavier at home than they looked from outside. A quiet evening was often the only time the day seemed to settle.";
+      const left = lang === "te" ? "ఆ అనుభవం ఇప్పటికీ మీకు ఓపికను ఇస్తోంది. ఇప్పుడు కూడా ఇంట్లో ఒక పని మిగిలితే మనసు అక్కడే ఉంటుంది." : lang === "hi" ? "वह दौर आज भी आपको धैर्य देता है। अब भी घर का कोई काम बाकी हो तो मन वहीं अटकता है।" : "That stretch still gives you more patience than you had before. An unfinished job at home still stays on the mind.";
       const tag = (i: number) => lang === "en" ? "abcdxyzq"[i] : lang === "te" ? "అఆఇఈఉఊఋఎ"[i] : "अआइईउऊऋए"[i];
       return { phases: (data.phases ?? []).map((p, i) => ({ id: p.id, title: (lang === "en" ? "A quieter stretch " : lang === "te" ? "నిశ్శబ్ద దశ " : "शांत दौर ") + tag(i), felt: felt + " " + tag(i) + (lang === "en" ? " stayed with the house." : lang === "te" ? " ఇంట్లో నిలిచింది." : " घर में रहा।"), left: left + " " + tag(i) + (lang === "en" ? " in ordinary weeks." : lang === "te" ? " సాధారణ వారాల్లో." : " आम हफ़्तों में।") })) };
     }
@@ -120,6 +121,12 @@ Deno.test("ordinary Telugu words pass, house numbers and Tamil letters fail", ()
   assertEquals(textIssue("మీరు ఎలా ఉంటారు", "te", "title"), "label");
   assertEquals(textIssue("డిసెంబర్ ౨౦౨౬ నుంచి పని కనిపిస్తుంది.", "te", "forecast"), "digits");
   assertEquals(textIssue("Close bonds carried a mixed tone.", "en", "past"), "label");
+  assertEquals(textIssue("Those years felt slower, and rest could not be protected.", "en", "past"), null);
+  assertEquals(textIssue("You could wait for a better week.", "en", "you"), "hedge");
+  assertEquals(textIssue("ప్లాన్ మార్చి ముందుకు వెళ్లిన రోజులు గుర్తున్నాయి. ఇంట్లో మాట స్పష్టంగా ఉండేది.", "te", "past"), null);
+  assertEquals(textIssue("మార్చి 2027 నుంచి పని కనిపిస్తుంది. ఇంటి లెక్కలు కూడా మారతాయి.", "te", "forecast"), "dates");
+  assertEquals(textIssue("ఆ వయసులో ఇల్లు, ఆటలు ముఖ్యంగా అనిపించేవి. సాయంత్రం కాస్త ప్రశాంతంగా ఉండేది.", "te", "past"), null);
+  assertEquals(textIssue("ఇంటి సంరక్షణ ఆ రోజుల్లో ముఖ్యంగా అనిపించింది. సాయంత్రాలు ప్రశాంతంగా గడిచాయి.", "te", "past"), "stiff");
 });
 
 Deno.test("past covers recent years and splits long stretches by life stage", () => {
@@ -207,6 +214,42 @@ Deno.test("a missing forecast id is not filled from another window or from Engli
   assertEquals(made.fail?.error, "forecast_area_missing");
 });
 
+Deno.test("a problem on you.y10 does not rewrite you.y1", async () => {
+  const seen: string[] = [];
+  const story = await composeStory(hyd, "en", async (name, sys, payload) => {
+    const out = await fake("en")(name, sys, payload);
+    if (name === "story_you") {
+      const areas = (out as { areas: { id: string; title: string; text: string }[] }).areas;
+      const y1 = areas.find((a) => a.id === "y1");
+      const y10 = areas.find((a) => a.id === "y10");
+      if (y1 && y10) y10.title = y1.title;
+      return { ...out, areas };
+    }
+    if (name.startsWith("story_fix_repeat_")) seen.push(name);
+    return out;
+  }, now);
+  assert(story);
+  assert(seen.some((n) => n.includes("you_y10")), seen.join(","));
+  assert(!seen.some((n) => n.includes("you_y1") && !n.includes("you_y10")), seen.join(","));
+  const y1 = story.you.areas.find((a) => a.id === "y1");
+  const y10 = story.you.areas.find((a) => a.id === "y10");
+  assert(y1 && y10 && y1.title !== y10.title);
+});
+
+Deno.test("a hidden theme problem is repaired instead of failing the reading", async () => {
+  const story = await composeStory(chart, "en", async (name, sys, payload) => {
+    const out = await fake("en")(name, sys, payload);
+    if (name === "story_themes") {
+      const themes = (out as { themes: { id: string; title: string; gist: string }[] }).themes;
+      themes[0] = { ...themes[0], gist: "Your 10th house gives structure. People notice the work, and the days feel heavier than they look." };
+      return { themes };
+    }
+    return out;
+  }, now);
+  assert(story);
+  assertEquals(storyChecks(story), []);
+});
+
 Deno.test("repeated card text is repaired instead of failing the whole reading", async () => {
   let repairs = 0;
   const story = await composeStory(chart, "en", async (name, sys, payload) => {
@@ -249,9 +292,28 @@ Deno.test("each screen receives only its own brief", async () => {
     return fake("en")(name, sys, payload);
   }, now);
   assert(story);
-  const briefs = storyWriterBriefs(buildStoryPlan(chart, now));
-  assertEquals(Object.keys(briefs.you).sort(), ["age_now", "areas", "birth_time", "portrait_notes"]);
+  const briefs = storyWriterBriefs(buildStoryPlan(chart, now), [{ id: "t1", title: "Steady work", gist: "You finish what you start, even when the first week is slow and nobody is watching." }]);
+  assertEquals(Object.keys(briefs.you).sort(), ["age_now", "areas", "birth_time", "portrait_notes", "themes"]);
+  assert(Array.isArray(briefs.you.themes) && briefs.you.themes.length >= 1);
+  assert(Array.isArray(briefs.forecast.themes) && briefs.forecast.themes.length >= 1);
   assert(!JSON.stringify(briefs.past).includes("2023"));
+});
+
+Deno.test("childhood notes differ by chart and forecast notes are period notes", () => {
+  const a = buildStoryPlan(hyd, now);
+  const b = buildStoryPlan(vizag, now);
+  const child = (plan: ReturnType<typeof buildStoryPlan>) => plan.past.filter((p) => p.ageEnd < 12).map((p) => p.notes.join("|")).join("||");
+  assert(child(a) !== child(b), "childhood notes should follow the chart");
+  assert(!child(a).includes("home, care, sleep and play"));
+  assert(!child(b).includes("home, care, sleep and play"));
+  const childPhases = a.past.filter((p) => p.ageEnd < 16);
+  if (childPhases.length >= 2) assert(childPhases[0].notes.join("|") !== childPhases[1].notes.join("|"));
+  for (const area of a.yearAreas) {
+    assert(area.notes.some((n) => /coming stretch|what is likely|what helps/.test(n)), area.notes.join(" | "));
+    const you = a.youAreas.find((y) => y.id === "y" + area.id.slice(1));
+    if (you) assert(area.notes.join("|") !== you.notes.join("|"));
+  }
+  assert(a.now.notes.some((n) => /coming stretch|what is likely|what helps/.test(n)));
 });
 
 Deno.test("plan notes drop health warnings and childhood phases stay child-safe", () => {
