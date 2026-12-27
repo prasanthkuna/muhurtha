@@ -246,8 +246,27 @@ export function normalizePlan(raw: unknown, f: DeepFacts): DeepPlan {
 export async function interpret(f: DeepFacts, gen: Generate): Promise<DeepPlan | null> {
   const raw = await gen("en", "deep_plan", interpretPrompt(f), interpretPayload(f), PLAN_SCHEMA, 24000);
   if (!raw) return null;
-  const plan = normalizePlan(raw, f);
-  return plan.insights.length ? plan : null;
+  let plan = normalizePlan(raw, f);
+  if (!plan.insights.length) return null;
+  const gaps = timelineGaps(plan);
+  if (gaps.length) {
+    const wins = gaps.map((g) => g.startsWith("future.") ? f.windows.find((w) => w.horizon === g.slice(7))! : f.windows.find((w) => w.id === g)!);
+    const ids = new Set(wins.flatMap((w) => w.facts));
+    const facts = f.facts.filter((x) => ids.has(x.id) || (!TIMED_KINDS.has(x.kind) && x.kind !== "category"));
+    const more = await gen("en", "deep_plan_fill",
+      interpretPrompt(f) + "\n\nThe rest of this reading is already planned. Add one insight for each listed window only, without repeating the planned insights.",
+      JSON.stringify({
+        today: isoDay(f.now, f.zone), age: f.age, birth_details: f.mode, date_precision: f.dates, facts: facts.map(factLine),
+        windows: wins.map((w) => `${w.id} | ${w.horizon} | ${whenLabel(w, f, "en")} | ${ageLabel(w, f)} | ${w.facts.join(" ")}`),
+        planned: plan.insights.map((i) => `${i.id}: ${i.meaning.slice(0, 160)}`),
+      }),
+      obj({ insights: arr(obj({
+        category: en(CATEGORIES), screen: en(["past", "future"]), depth: en(["lead", "full", "brief"]), window: en(wins.map((w) => w.id)), through: str,
+        meaning: str, reasoning: str, facts: arr(str, 1, 10), limitations: str, advice: str, remedy: en(["none", ...GRAHA_KEYS]),
+      }), 1, Math.max(1, wins.length)) }), 8000);
+    if (more && Array.isArray(more.insights)) plan = normalizePlan({ insights: [...plan.insights, ...more.insights] }, f);
+  }
+  return plan;
 }
 
 // ------------------------------------------------------------------ 3. native-language writing
@@ -573,6 +592,11 @@ export function sourceOf(birthInputId: string, c: Chart, now: number) {
   return digest(`${DEEP_VERSION}|${birthInputId}|${c.birth}|${c.exact}|${c.lagna}:${c.lagnaDeg.toFixed(3)}|${planets}|${now}`);
 }
 
+/** Uncovered past windows and missing future horizons. A reading with any of these is not saved. */
+export function timelineGaps(plan: DeepPlan) {
+  return plan.missing.filter((m) => m.startsWith("past_") || m.startsWith("future."));
+}
+
 /** Rebuilds a preview from the plan so ids, dates and chart come from code. */
 export function canonical(r: DeepReading, c: Chart, f: DeepFacts, plan: DeepPlan): DeepReading {
   const got = new Map(cardsOf(r).map((x) => [x.id, x]));
@@ -619,7 +643,7 @@ export async function writeDeep(admin: SupabaseClient, readingIds: string[], opt
   const source = await sourceOf(birthId, c, nowMs);
   const runner = deepRunner({
     admin, profileId: rows[0].profile_id, readingFor: (L) => (rows.find((r) => r.locale === L) ?? rows[0]).id, source, jobs,
-    deadline: t0 + (opts.budgetMs ?? 110_000), api: opts.llm,
+    deadline: (opts.llm ? opts.llm.clock() : t0) + (opts.budgetMs ?? 110_000), api: opts.llm,
   });
   const gen: Generate = runner.gen;
   const meta = () => ({ now, total_ms: Date.now() - t0, calls: runner.tot.calls, cost: Number(runner.tot.cost.toFixed(4)) });
@@ -670,6 +694,8 @@ export async function writeDeep(admin: SupabaseClient, readingIds: string[], opt
   if (readings.some((r) => !r)) return { ok: false, error: "preview_rejected" };
   const issues = readings.flatMap((r) => deepChecks(r, f, plan));
   if (issues.length) return { ok: false, error: "preview_rejected", issues };
+  const gaps = timelineGaps(plan);
+  if (gaps.length) return { ok: false, error: "timeline_incomplete", missing: gaps };
   const clean = readings.map((r) => canonical(r, c, f, plan));
   if (opts.dryRun !== false) return { ok: true, dry_run: true, plan, preview: clean, issues, ...meta() };
 

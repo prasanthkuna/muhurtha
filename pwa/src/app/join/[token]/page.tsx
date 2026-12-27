@@ -9,6 +9,7 @@ import { PENDING_INVITE_KEY } from "@/lib/bond";
 import { LOCALE_STORAGE_KEY, normalizeLocale } from "@/lib/locale";
 import { fill } from "@/lib/messages-bond";
 import { createClient } from "@/lib/supabase/client";
+import { resolveInitialAppPath } from "@/lib/auth/routing";
 import { Dot } from "@/components/celestial/marks";
 
 type Preview = { inviter: string; partner_name: string; expired: boolean; language: string };
@@ -16,7 +17,9 @@ type Preview = { inviter: string; partner_name: string; expired: boolean; langua
 export default function JoinPage() {
   const { token } = useParams<{ token: string }>();
   const router = useRouter();
-  const { t, previewLocale } = useLocale();
+  const { t, locale, previewLocale } = useLocale();
+  const consent = { en: "Accepting connects the account you sign in with to this person. Continue only if this invitation was meant for you.", te: "మీరు సైన్ ఇన్ చేసే అకౌంట్ ఈ వ్యక్తితో లింక్ అవుతుంది. ఈ ఆహ్వానం మీకే అయితే కొనసాగండి.", hi: "स्वीकार करने पर आपका साइन-इन किया हुआ खाता इस व्यक्ति से जुड़ जाएगा। निमंत्रण आपके लिए हो तभी आगे बढ़ें।" }[locale];
+  const [error, setError] = useState(false);
   const [p, setP] = useState<Preview | null>(null);
   const [bad, setBad] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -32,21 +35,28 @@ export default function JoinPage() {
         if (!r.ok) throw new Error("bad");
         const j = (await r.json()) as Preview;
         setP(j);
-        if (!localStorage.getItem(LOCALE_STORAGE_KEY)) previewLocale(normalizeLocale(j.language));
+        try { if (!localStorage.getItem(LOCALE_STORAGE_KEY)) previewLocale(normalizeLocale(j.language)); } catch { previewLocale(normalizeLocale(j.language)); }
       })
       .catch(() => setBad(true));
   }, [token, previewLocale]);
 
   async function accept() {
+    if (!p || p.expired) return;
     setBusy(true);
+    setError(false);
+    const next = "/bond?src=invite";
     try {
-      localStorage.setItem(PENDING_INVITE_KEY, token);
+      // Explicit consent, same-tab continuation across sign-in/onboarding. Do not put the
+      // bearer invitation token in an OAuth next query, an analytics event or shared result.
+      sessionStorage.setItem(PENDING_INVITE_KEY, token);
+      const supabase = createClient();
+      const { data } = (await supabase?.auth.getSession()) ?? { data: { session: null } };
+      router.push(data.session && supabase
+        ? await resolveInitialAppPath(supabase, next)
+        : "/welcome?next=" + encodeURIComponent(next));
     } catch {
-      /* private mode: the link still works after sign-in from the same tab */
+      setBusy(false); setError(true);
     }
-    const supabase = createClient();
-    const { data } = supabase ? await supabase.auth.getSession() : { data: { session: null } };
-    router.push(data.session ? "/bond?src=invite" : "/auth?next=/bond");
   }
 
   return (
@@ -69,6 +79,8 @@ export default function JoinPage() {
                 <li key={k} className="flex items-center gap-2"><Dot tone="gold" />{t(k)}</li>
               ))}
             </ul>
+            <p className="mt-4 rounded-xl bg-sunken p-3 text-sm text-ink">{consent}</p>
+            {error && <p className="mt-2 text-sm text-danger-ink" role="alert">{t("bond.failed")}</p>}
             <button type="button" disabled={busy} onClick={() => void accept()} className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-gold-button text-sm font-semibold text-white disabled:opacity-60" data-testid="join-accept">
               {busy ? t("join.accepting") : t("join.cta")}
             </button>

@@ -111,18 +111,21 @@ function MatchPanel({ tab, initial }: { tab: "match" | "love"; initial: BondStat
   );
 }
 
-function MonthPanel({ today }: { today: string }) {
+function MonthPanel({ today, requestedDate, requestedMonth }: { today: string; requestedDate?:string|null;requestedMonth?:string|null }) {
   const { t, locale } = useLocale();
   const thisMonth = today.slice(0, 7);
   const next = (() => {
     const [y, m] = thisMonth.split("-").map(Number);
     return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
   })();
-  const [month, setMonth] = useState(thisMonth);
+  const requested=requestedMonth||requestedDate?.slice(0,7);
+  const unavailable=!!requested&&requested!==thisMonth&&requested!==next;
+  const [month, setMonth] = useState(requested===next?next:thisMonth);
   const [facts, setFacts] = useState<MonthFactsView | null>(null);
   const [text, setText] = useState<MonthText | null>(null);
   const [prog, setProg] = useState<Progress | null>(null);
   const [err, setErr] = useState(false);
+  useEffect(()=>{if(requested===thisMonth||requested===next) setMonth(requested);},[requested,thisMonth,next]);
 
   useEffect(() => {
     let alive = true;
@@ -167,7 +170,8 @@ function MonthPanel({ today }: { today: string }) {
       {err ? <p className="text-sm text-warning-ink">{t("bond.failed")}</p> : null}
       {!facts ? <LoadingState /> : null}
       {facts && !text && prog?.state === "generating" ? <BondLoader pct={prog.pct} title={t("bond.writingMonth")} /> : null}
-      {facts ? <MonthView facts={facts} text={text} today={today} /> : null}
+      {unavailable&&<p className="rounded-2xl bg-sunken p-3 text-sm text-ink-secondary">{locale==="te"?"ఆ తేదీకి సంబంధించిన సమాచారం ఇప్పుడు అందుబాటులో లేదు.":locale==="hi"?"उस तारीख की जानकारी अब उपलब्ध नहीं है।":"That date is outside the available month guide."}</p>}
+      {facts ? <MonthView facts={facts} text={text} today={today} requestedDate={requestedDate?.slice(0,7)===month?requestedDate:null} /> : null}
     </div>
   );
 }
@@ -217,6 +221,8 @@ function BondInner() {
   const v7 = v7User(userId) ? views?.v7 ?? null : null;
   const { status, err, load, setStatus } = useBondStatus(userId);
   const [tab, setTab] = useState<Tab>(() => (params.get("tab") === "month" ? "month" : params.get("tab") === "love" ? "love" : "match"));
+  const alertTab=params.get("src")?.startsWith("push_")?params.get("tab"):null;
+  useEffect(()=>{if(alertTab==="month"||alertTab==="love"||alertTab==="match")setTab(alertTab);},[alertTab,params]);
   const [adding, setAdding] = useState<QuickResult | null | "blank">(null);
   const { stage, setStage } = useStage();
   const [savedKey, setSavedKey] = useState(0);
@@ -283,7 +289,8 @@ function BondInner() {
     <div className="space-y-5">
       <ShareUnit source="bond" title={t(`bond.band.${m.band}`)} names={[m.a_name, m.b_name]} line={t(`bond.bandLine.${m.band}`)} sheet={{ type: "match", build: (): CardData | null => ({
               title: t(`bond.band.${m.band}`),
-              value: v7 ? undefined : `${m.total} / 36`,
+              value: v7 || m.approximate ? undefined : `${m.total} / 36`,
+              approximate: m.approximate,
               body: t(`bond.bandLine.${m.band}`),
               glyph: "bond",
             }) }}>
@@ -317,7 +324,7 @@ function BondInner() {
         ))}
       </div>
 
-      {tab === "month" ? <MonthPanel today={status.today} /> : <MatchPanel key={tab} tab={tab} initial={status} />}
+      {tab === "month" ? <MonthPanel today={status.today} requestedDate={alertTab==="month"?params.get("date"):null} requestedMonth={alertTab==="month"?params.get("month"):null} /> : <MatchPanel key={tab} tab={tab} initial={status} />}
 
       <details className="rounded-[1.5rem] border border-line bg-paper shadow-card px-4 py-3" data-testid="bond-compare-other">
         <summary className="cursor-pointer text-sm font-semibold text-gold-text">{t("bstage.save")}</summary>

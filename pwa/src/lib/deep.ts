@@ -17,6 +17,27 @@ export function deepOf(deep: DeepView | undefined, locale: string): DeepView | u
   return deep;
 }
 
+const LENS: Record<string, DeepCategory> = {
+  career: "work", work: "work", money: "money", wealth: "money", relationship: "relationships", relationships: "relationships",
+  children: "children", family: "family", home: "family", self: "self", learning: "learning", travel: "travel",
+};
+/** The You card a notification lens points at. */
+export function deepLensCard(deep: DeepView, lens: string | null | undefined): DeepCard | undefined {
+  const cat = lens ? LENS[lens] : undefined;
+  return cat ? deep.you.find((c) => c.category === cat) : undefined;
+}
+/** The Future section a notification period points at. */
+export function deepPeriodHorizon(deep: DeepView, period: string | null | undefined): "month" | "year" | "chapter" | undefined {
+  const has = (h: string) => deep.future.some((c) => c.horizon === h);
+  if (period === "current") return has("month") ? "month" : has("year") ? "year" : undefined;
+  if (period === "next") return has("year") ? "year" : has("chapter") ? "chapter" : undefined;
+  if (period && /^\d{4}-\d{2}/.test(period)) {
+    const hit = deep.future.find((c) => c.start && c.start <= period.slice(0, 10) && period.slice(0, 10) < c.end);
+    if (hit && (hit.horizon === "month" || hit.horizon === "year" || hit.horizon === "chapter")) return hit.horizon;
+  }
+  return undefined;
+}
+
 type Copy = {
   label: string; current: string; next: string; pastLead: string; month: string; year: string; chapter: string; calendar: string;
   advice: string; remedy: string; broad: string; cat: Record<DeepCategory, string>;

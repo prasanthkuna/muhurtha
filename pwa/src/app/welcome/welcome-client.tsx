@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { StarTeaser } from "@/components/welcome/star-teaser";
 import { OAuthButtons } from "@/components/auth/oauth-buttons";
 import { cn } from "@/components/ui/cn";
 import { ShieldCheck } from "@phosphor-icons/react";
 import { useLocale } from "@/context/locale-context";
 import { signInWithGoogle } from "@/lib/auth/google";
 import { resolveInitialAppPath } from "@/lib/auth/routing";
+import { safeAppNext } from "@/lib/auth/next-path";
 import { clock } from "@/lib/bond";
 import { tithiLabel } from "@/lib/cal-text";
 import { APP_LOCALES, LOCALE_STORAGE_KEY, localeLabel, type AppLocale } from "@/lib/locale";
@@ -207,9 +209,12 @@ export function WelcomeScreen({ panchang }: { panchang: PublicPanchang | null })
   const copy = HERO_COPY[lang];
   const router = useRouter();
   const [next, setNext] = useState("/calendar");
+  const [cleanupWarning,setCleanupWarning]=useState(false);
   useEffect(() => {
-    const n = new URLSearchParams(window.location.search).get("next");
-    if (n && n.startsWith("/") && !n.startsWith("//")) setNext(n);
+    const q = new URLSearchParams(window.location.search);
+    const n = q.get("next");
+    setCleanupWarning(q.get("notificationCleanup")==="unconfirmed");
+    if (n) setNext(safeAppNext(n));
   }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -232,7 +237,7 @@ export function WelcomeScreen({ panchang }: { panchang: PublicPanchang | null })
     if (!viewed.current) {
       viewed.current = true;
       const q = new URLSearchParams(window.location.search);
-      logProduct("welcome_view", { how, src: q.get("src") ?? "", next: q.get("next") ?? "" });
+      logProduct("welcome_view", { how, src: q.get("src") ?? "", next: safeAppNext(q.get("next")).split("?")[0] });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -244,7 +249,7 @@ export function WelcomeScreen({ panchang }: { panchang: PublicPanchang | null })
       const { data } = await supabase.auth.getSession();
       if (!data.session) return;
       const n = new URLSearchParams(window.location.search).get("next");
-      const dest = n && n.startsWith("/") && !n.startsWith("//") ? n : "/calendar";
+      const dest = safeAppNext(n);
       router.replace(await resolveInitialAppPath(supabase, dest));
     })();
   }, [router]);
@@ -270,6 +275,7 @@ export function WelcomeScreen({ panchang }: { panchang: PublicPanchang | null })
       </header>
 
       <main className="mt-6 flex-1 space-y-6">
+        {cleanupWarning ? <p role="alert" className="rounded-xl border border-warning-ink/30 bg-paper p-3 text-sm text-warning-ink">{lang==="te"?"సైన్ అవుట్ చేసిన తర్వాత ఈ పరికరంలో అలర్ట్లు ఆగాయని నిర్ధారించలేకపోయాం. బ్రౌజర్ సెట్టింగ్స్‌లో ముహూర్త నోటిఫికేషన్లను ఆఫ్ చేయండి.":lang==="hi"?"साइन आउट होने के बाद इस डिवाइस के अलर्ट बंद होने की पुष्टि नहीं हुई। ब्राउज़र सेटिंग्स में मुहूर्त की सूचनाएँ बंद करें।":"Signed out, but this device's alerts could not be confirmed off. Turn off Muhūrta notifications in browser settings."}</p>:null}
         {/* Hero Card: Cross-check your past. Know your pattern. */}
         <section className="surface-hero rounded-hero border border-gold-accent/20 p-5 shadow-hero" data-testid="welcome-hero">
           <p className="t-eyebrow">{copy.eyebrow}</p>
@@ -289,6 +295,8 @@ export function WelcomeScreen({ panchang }: { panchang: PublicPanchang | null })
             </p>
           </div>
         </section>
+
+        <StarTeaser surface="welcome" onSave={() => void google("teaser")} />
 
         {/* 3 Crisp Proof Pillars */}
         <section className="space-y-2.5" aria-label={copy.eyebrow} data-testid="welcome-pillars">

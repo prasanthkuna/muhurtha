@@ -133,6 +133,8 @@ export function buildMuhurtaIcs(args: {
   end: string;
   timezone?: string;
   alarmMinutes?: number;
+  /** Absolute previous-evening alarm in UTC; computed from the actual event timezone. */
+  eveningAlarmUtc?: string;
 }): string {
   const tz = args.timezone || "Asia/Kolkata";
   const nowUtc = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
@@ -161,6 +163,7 @@ export function buildMuhurtaIcs(args: {
       "END:VALARM",
     );
   }
+  if(args.eveningAlarmUtc&&/^\d{8}T\d{6}Z$/.test(args.eveningAlarmUtc))lines.push("BEGIN:VALARM",`TRIGGER;VALUE=DATE-TIME:${args.eveningAlarmUtc}`,"ACTION:DISPLAY",`DESCRIPTION:${escapeIcsText(args.title)}`,"END:VALARM");
   lines.push("END:VEVENT", "END:VCALENDAR");
   return lines.join("\r\n");
 }

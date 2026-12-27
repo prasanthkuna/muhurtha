@@ -1,11 +1,8 @@
 // Play Store, share landing, and referral URLs (compile-time overrides).
-import 'package:muhurta/core/config/legal_urls.dart';
 
 abstract final class MarketingUrls {
-  static const shareSiteBase = String.fromEnvironment(
-    'SHARE_SITE_URL',
-    defaultValue: LegalUrls.siteBase,
-  );
+  static const publicSiteBase = 'https://muhurtha-app.vercel.app';
+  static const shareSiteBase = publicSiteBase;
 
   static const playStoreListing = String.fromEnvironment(
     'PLAY_STORE_URL',
@@ -13,14 +10,14 @@ abstract final class MarketingUrls {
         'https://play.google.com/store/apps/details?id=app.muhurta',
   );
 
-  /// Public share landing (OG preview via Vercel → share-preview).
-  static String shareCardLanding(String shareId, {String? referrerProfileId}) {
-    final base = shareSiteBase.replaceAll(RegExp(r'/+$'), '');
-    final path = '$base/c/$shareId';
-    final ref = referrerProfileId?.trim();
-    if (ref == null || ref.isEmpty) return path;
-    return '$path?ref=${Uri.encodeComponent(ref)}';
+  /// All new share links use opaque card IDs on the same public web landing.
+  static Uri? publicShareUri(String shareId) {
+    if (!RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$').hasMatch(shareId)) return null;
+    return Uri.parse('$publicSiteBase/s/$shareId');
   }
+
+  static String shareCardLanding(String shareId, {String? referrerProfileId}) =>
+      publicShareUri(shareId)?.toString() ?? '$publicSiteBase/welcome';
 
   static String playStoreWithReferrer(String referrerProfileId) {
     final ref = referrerProfileId.trim();
@@ -31,5 +28,5 @@ abstract final class MarketingUrls {
   }
 
   /// Short label printed on share images.
-  static String get playStoreLabel => 'Get on Google Play';
+  static String get playStoreLabel => 'Explore Muhūrta';
 }

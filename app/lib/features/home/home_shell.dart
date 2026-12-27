@@ -13,7 +13,6 @@ import '../../core/data/active_chart_profile.dart';
 import '../../core/data/birth_pack_views.dart';
 import '../../core/data/muhurtha_engine_api.dart';
 import '../../core/locale/locale_provider.dart';
-import '../../core/notifications/muhurtha_notification_service.dart';
 import '../../core/growth/referral_service.dart';
 import '../../core/share/share_card_service.dart';
 import '../../core/data/profile_repository.dart';
@@ -189,12 +188,6 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     final chartScope = ref.watch(activeChartProfileIdProvider) ?? 'own';
     final displayName = ref.watch(chartDisplayNameProvider);
     final localeCode = ref.watch(localeProvider.select((l) => l.languageCode));
-    ref.listen(birthPackProvider, (_, next) {
-      final pack = next.valueOrNull;
-      if (pack != null && pack.isComplete) {
-        ref.read(muhurthaNotificationServiceProvider).syncNextWeek();
-      }
-    });
     final pages = <Widget>[
       DecodeEditorialTab(l10n: l10n),
       LifeAtlasTab(l10n: l10n),
@@ -884,12 +877,6 @@ class _AskTabState extends State<_AskTab> {
         sourceId: result.answerId,
         payload: {
           'title': _tx('share_title'),
-          'question': _controller.text.trim(),
-          'directAnswer': result.directAnswer,
-          'bestTime': result.bestTime,
-          'cautionTime': result.cautionTime,
-          'betterOption': result.betterOption,
-          'actionLine': result.actionLine,
           'shareHook': result.shareHook,
         },
       );

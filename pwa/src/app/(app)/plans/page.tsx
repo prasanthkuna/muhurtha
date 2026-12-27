@@ -3,6 +3,7 @@
 import { PageHeader } from "@/components/editorial/page-header";
 import { PrimaryButton } from "@/components/editorial/primary-button";
 import { ProseBlock } from "@/components/editorial/prose-block";
+import { useAppData } from "@/context/app-data-context";
 import { useLocale } from "@/context/locale-context";
 import { deleteSavedPlan, listSavedPlans, syncSavedPlans } from "@/lib/saved-plans";
 import { formatWindowRange } from "@/lib/format-time";
@@ -13,13 +14,16 @@ import { useEffect, useState } from "react";
 
 export default function PlansPage() {
   const { t, locale } = useLocale();
+  const {userId}=useAppData();
+  const [failed,setFailed]=useState(false);
+  const [pending,setPending]=useState(false);
   const [plans, setPlans] = useState<ReturnType<typeof listSavedPlans>>([]);
   useEffect(() => {
     let active = true;
-    setPlans(listSavedPlans());
-    void syncSavedPlans().then(() => { if (active) setPlans(listSavedPlans()); });
+    setPlans([]);setFailed(false);setPending(true);
+    void syncSavedPlans(userId).then(items=>{if(active)setPlans(items);}).catch(()=>{if(active)setFailed(true);}).finally(()=>{if(active)setPending(false);});
     return () => { active = false; };
-  }, []);
+  }, [userId]);
 
   return (
     <div className="space-y-4">
@@ -29,7 +33,8 @@ export default function PlansPage() {
         subtitle={t("plans.subtitle")}
       />
 
-      {plans.length === 0 ? (
+      {failed?<p role="alert" className="text-sm text-danger-ink">{locale==="te"?"వివరాలు నిర్ధారణ కాలేదు. మళ్లీ ప్రయత్నించండి.":locale==="hi"?"पुष्टि नहीं हुई। फिर कोशिश करें।":"Could not verify saved plans. Try again."}</p>:null}
+      {pending?<p role="status">…</p>:!failed&&plans.length === 0 ? (
         <ProseBlock>
           <p className="text-sm text-ink-secondary">{t("plans.empty")}</p>
           <PrimaryButton href="/timing" className="mt-4">
@@ -60,9 +65,10 @@ export default function PlansPage() {
               ) : null}
               <button
                 type="button"
-                onClick={() => {
-                  deleteSavedPlan(p.id);
-                  setPlans(listSavedPlans());
+                disabled={pending}
+                onClick={async () => {setPending(true);setFailed(false);
+                  try{await deleteSavedPlan(p.id,userId);setPlans(prev=>prev.filter(x=>x.id!==p.id));}
+                  catch{setFailed(true);}finally{setPending(false);}
                 }}
                 className="mt-2 min-h-11 text-sm font-semibold text-warning-ink"
               >

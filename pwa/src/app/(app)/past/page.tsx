@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CalendarBlank, CaretDown, Check, ShareNetwork, Sparkle } from "@phosphor-icons/react";
+import { ArrowRight, CalendarBlank, CaretDown, Sparkle } from "@phosphor-icons/react";
 import { LoadingState } from "@/components/editorial/loading-state";
 import { L, When } from "@/components/forecast/bits";
 import { useForecast } from "@/components/forecast/use-forecast";
@@ -15,6 +14,9 @@ import { Surface } from "@/components/ui/surface";
 import { DeepSwitch } from "@/components/story/deep-screens";
 import { storyOf } from "@/lib/story";
 import { StoryPast } from "@/components/story/story-screens";
+import { ShareCardButton } from "@/components/share/share-button";
+import { clip } from "@/lib/share/builders";
+import { shareActionLabel } from "@/lib/share/card-types";
 
 type TimelineItem = {
   id: string;
@@ -29,7 +31,7 @@ export default function PastPage() {
   const { t, locale } = useLocale();
   const { views } = useAppData();
   const { forecast, error, loading } = useForecast();
-  const [copied, setCopied] = useState(false);
+
 
   const story = storyOf(views?.v7?.story, locale);
   if (story) return <DeepSwitch v7={views?.v7} screen="past"><StoryPast story={story} /></DeepSwitch>;
@@ -77,24 +79,6 @@ export default function PastPage() {
   // Newest-first key turning points from chart
   const turningPoints = [...forecast.past].reverse();
 
-  async function handleShareStory() {
-    const topLine = turningPoints[0] ? pick(turningPoints[0].text, locale) : "";
-    const text = `${t("fc.pastTitle")}\n\n${topLine}\n\nMuhūrta`;
-    try {
-      if (typeof navigator !== "undefined" && navigator.share) {
-        await navigator.share({ title: t("fc.pastTitle"), text });
-        return;
-      }
-      if (typeof navigator !== "undefined" && navigator.clipboard) {
-        await navigator.clipboard.writeText(text);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      }
-    } catch {
-      // User cancelled share sheet
-    }
-  }
-
   return (
     <div className="space-y-4 pb-4" data-testid="past-loaded">
       {/* Hero Header */}
@@ -104,14 +88,12 @@ export default function PastPage() {
             <p className="t-eyebrow">{t("nav.past")}</p>
             <h1 className="t-h1">{t("fc.pastTitle")}</h1>
           </div>
-          <button
-            type="button"
-            onClick={handleShareStory}
-            className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-line bg-paper/90 px-3.5 text-xs font-semibold text-ink transition hover:bg-sunken"
-          >
-            {copied ? <Check size={15} weight="bold" className="text-gold-text" aria-hidden /> : <ShareNetwork size={15} weight="bold" className="text-gold-text" aria-hidden />}
-            <span>{copied ? t("ui.noted") : t("fc.pastShare")}</span>
-          </button>
+          {timeline[0] || turningPoints[0] ? <ShareCardButton type="chapter" source="past" label={shareActionLabel("past",locale)} build={() => ({
+            title: timeline[0]?.title || t("fc.pastTitle"),
+            body: clip(timeline[0]?.summary || (turningPoints[0] ? pick(turningPoints[0].text,locale) : undefined),340),
+            approximate: !forecast.identity.lagna,
+            glyph:"chapter",
+          })} /> : null}
         </div>
         <p className="t-body text-ink-secondary">{t("fc.pastLead")}</p>
       </Surface>

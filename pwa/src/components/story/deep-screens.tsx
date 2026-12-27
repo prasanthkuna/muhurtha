@@ -1,20 +1,28 @@
 "use client";
 
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ExplainableKundli } from "@/components/reading/explainable-kundli";
 import { cn } from "@/components/ui/cn";
 import { Surface } from "@/components/ui/surface";
 import { useLocale } from "@/context/locale-context";
 import type { Consultation } from "@/lib/consultation";
-import { DEEP_COPY, type DeepCard, deepOf, type DeepView } from "@/lib/deep";
+import { DEEP_COPY, type DeepCard, deepLensCard, deepOf, deepPeriodHorizon, type DeepView } from "@/lib/deep";
 import { buildChartModelFromBook } from "@/lib/kundli-engine";
 import type { V7View } from "@/lib/v7";
 
 const KEY = "muhurta.deep.version";
 
+function focusPart(id: string) {
+  const el = document.getElementById(id);
+  if (el) { el.scrollIntoView({ block: "center", behavior: "auto" }); el.setAttribute("tabindex", "-1"); el.focus({ preventScroll: true }); }
+}
+function alertUnavailable(locale: string) {
+  return locale === "te" ? "ఆ అలర్ట్‌కు సంబంధించిన ఖచ్చితమైన భాగం ఇప్పుడు అందుబాటులో లేదు." : locale === "hi" ? "उस अलर्ट का सटीक हिस्सा अभी उपलब्ध नहीं है।" : "The exact part referenced by this alert is not available in this reading.";
+}
+
 /** Owner trial: switch between the current reading and the new one on You, Past and Forecast. */
-export function DeepSwitch({ v7, screen, children, isPro = false, onUnlock }: { v7?: V7View | null; screen: "you" | "past" | "future"; children: ReactNode; isPro?: boolean; onUnlock?: () => void }) {
+export function DeepSwitch({ v7, screen, children, isPro = false, onUnlock, focusHouse, focusLens, focusPeriod }: { v7?: V7View | null; screen: "you" | "past" | "future"; children: ReactNode; isPro?: boolean; onUnlock?: () => void; focusHouse?: number | null; focusLens?: string | null; focusPeriod?: string | null }) {
   const { locale } = useLocale();
   const deep = deepOf(v7?.deep, locale);
   const [show, setShow] = useState<"new" | "current">("new");
@@ -38,16 +46,16 @@ export function DeepSwitch({ v7, screen, children, isPro = false, onUnlock }: { 
         ))}
       </div>
       {show === "current" ? children
-        : screen === "you" ? <DeepYou deep={deep} v7={v7} />
+        : screen === "you" ? <DeepYou deep={deep} v7={v7} focusHouse={focusHouse} focusLens={focusLens} />
         : screen === "past" ? <DeepPast deep={deep} />
-        : <DeepFuture deep={deep} isPro={isPro} onUnlock={onUnlock} />}
+        : <DeepFuture deep={deep} isPro={isPro} onUnlock={onUnlock} focusPeriod={focusPeriod} />}
     </div>
   );
 }
 
 function Card({ card, copy, hero = false, showWhen = true, showAdvice = true, label = true }: { card: DeepCard; copy: (typeof DEEP_COPY)["en"]; hero?: boolean; showWhen?: boolean; showAdvice?: boolean; label?: boolean }) {
   return (
-    <Surface variant={hero ? "hero" : undefined} className="space-y-2" data-area={card.category}>
+    <Surface id={"deep-" + card.id} variant={hero ? "hero" : undefined} className="space-y-2" data-area={card.category}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         {label ? <p className="t-eyebrow">{copy.cat[card.category]}</p> : <span />}
         {showWhen && card.when ? <span className="rounded-full bg-sunken px-2.5 py-0.5 text-xs font-medium text-ink-secondary">{card.when}</span> : null}
@@ -60,7 +68,7 @@ function Card({ card, copy, hero = false, showWhen = true, showAdvice = true, la
   );
 }
 
-function DeepYou({ deep, v7 }: { deep: DeepView; v7?: V7View | null }) {
+function DeepYou({ deep, v7, focusHouse, focusLens }: { deep: DeepView; v7?: V7View | null; focusHouse?: number | null; focusLens?: string | null }) {
   const { t, locale } = useLocale();
   const copy = DEEP_COPY[deep.locale];
   const [open, setOpen] = useState(false);
@@ -71,15 +79,28 @@ function DeepYou({ deep, v7 }: { deep: DeepView; v7?: V7View | null }) {
     const book: Consultation = { version: "consultation2", locale: deep.locale === "te" ? "te" : "en", lagna: chart.lagna ?? chart.moon, moon: chart.moon, star: chart.star, pada: chart.pada, planets: chart.planets, chapters: [] };
     return buildChartModelFromBook(book, v7, null);
   }, [chart, deep.locale, v7]);
+  const exactHouse = Boolean(focusHouse && deep.exact && chart?.lagna && model);
+  const lensCard = focusHouse ? undefined : deepLensCard(deep, focusLens);
+  const opened = useRef("");
+  useEffect(() => {
+    const key = focusHouse ? "h" + focusHouse : focusLens || "";
+    if (!key || opened.current === key) return;
+    if (exactHouse && focusHouse) { opened.current = key; setHouse(focusHouse); setOpen(true); }
+    else if (lensCard) { opened.current = key; requestAnimationFrame(() => focusPart("deep-" + lensCard.id)); }
+  }, [focusHouse, focusLens, exactHouse, lensCard]);
+  useEffect(() => {
+    if (open && exactHouse) { const f = requestAnimationFrame(() => focusPart("deep-chart")); return () => cancelAnimationFrame(f); }
+  }, [open, exactHouse]);
   const [first, ...rest] = deep.you;
   return (
     <div className="space-y-4 pb-2" data-testid="you-loaded" lang={locale}>
+      {(focusHouse && !exactHouse) || (!focusHouse && focusLens && !lensCard) ? <p className="rounded-2xl bg-paper p-3 text-sm text-ink-secondary" data-testid="alert-house-unavailable">{alertUnavailable(locale)}</p> : null}
       <Card card={first} copy={copy} hero label={false} />
       <section className="space-y-3" data-testid="you-traits">
         {rest.map((c) => <Card key={c.id} card={c} copy={copy} />)}
       </section>
       {model ? (
-        <Surface className="space-y-3" data-testid="you-chart">
+        <Surface id="deep-chart" className="space-y-3" data-testid="you-chart">
           <button type="button" className="flex min-h-11 w-full items-center justify-between text-left text-sm font-semibold text-gold-text" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
             <span>{open ? t("fc.hideChart") : t("fc.seeChart")}</span>
           </button>
@@ -109,8 +130,14 @@ function DeepPast({ deep }: { deep: DeepView }) {
   );
 }
 
-function DeepFuture({ deep, isPro, onUnlock }: { deep: DeepView; isPro: boolean; onUnlock?: () => void }) {
+function DeepFuture({ deep, isPro, onUnlock, focusPeriod }: { deep: DeepView; isPro: boolean; onUnlock?: () => void; focusPeriod?: string | null }) {
   const { t, locale } = useLocale();
+  const target = deepPeriodHorizon(deep, focusPeriod);
+  useEffect(() => {
+    if (!target) return;
+    const frame = requestAnimationFrame(() => focusPart("deep-horizon-" + target));
+    return () => cancelAnimationFrame(frame);
+  }, [target]);
   const copy = DEEP_COPY[deep.locale];
   const groups = [
     { key: "month", title: copy.month, cards: deep.future.filter((c) => c.horizon === "month") },
@@ -120,12 +147,13 @@ function DeepFuture({ deep, isPro, onUnlock }: { deep: DeepView; isPro: boolean;
   ].filter((g) => g.cards.length);
   return (
     <div className="space-y-4 pb-4" data-testid="forecast-loaded" lang={locale}>
+      {focusPeriod && !target ? <p className="rounded-2xl bg-paper p-3 text-sm text-ink-secondary" data-testid="alert-period-unavailable">{alertUnavailable(locale)}</p> : null}
       {deep.dates !== "month" ? <p className="t-meta px-1">{copy.broad}</p> : null}
       {!isPro && onUnlock ? (
         <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-paper" onClick={onUnlock}>{t("fc.unlock")}</button>
       ) : null}
       {groups.map((g) => (
-        <section key={g.key} className="space-y-3" data-horizon={g.key}>
+        <section key={g.key} id={"deep-horizon-" + g.key} className="space-y-3" data-horizon={g.key}>
           <h2 className="t-h1 px-1">{g.title}</h2>
           {g.cards.map((c) => <Card key={c.id} card={c} copy={copy} showWhen={isPro} showAdvice={isPro} />)}
         </section>

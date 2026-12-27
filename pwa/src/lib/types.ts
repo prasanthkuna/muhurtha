@@ -11,6 +11,8 @@ export type BirthPackPayload = {
   packMeta?: PackMeta;
   /** Server reading id + updated_at; a change means cached Today cards are stale. */
   readingVersion?: string;
+  /** Immutable reading identity for exact ready-notification matching. */
+  readingId?: string;
 };
 
 export type PackMeta = {

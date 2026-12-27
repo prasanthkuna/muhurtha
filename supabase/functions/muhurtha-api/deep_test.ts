@@ -1,11 +1,14 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import { resolveBirth, resolveWindow } from "./birth_resolution.ts";
-import { buildChart, type Chart } from "./vedic_core.ts";
+import { buildChart, type Chart, NAK_EN, YR } from "./vedic_core.ts";
 import { NAKSHATRAS } from "./vimshottari.ts";
-import { buildFacts, CATEGORIES, DAY, type DeepFacts } from "./deep_facts.ts";
+import { buildFacts, CATEGORIES, DAY, type DeepFacts, isoDay, yogaQuality } from "./deep_facts.ts";
+import { STAR_RULES, starRules } from "./deep_rules.ts";
+import { deepRunner, type LlmApi } from "./deep_llm.ts";
+import type { CreateResponseInput, ResponseObject } from "./openai_responses.ts";
 import {
   cardIssues, cardsOf, deepAllowed, deepChecks, deepReady, type DeepLocale, type Generate, interpret, interpretPayload, normalizePlan,
-  repair, review, whenLabel, writeReading, writerPrompt,
+  ageLabel, type DeepPlan, type DeepReading, type Issue, repair, review, timelineGaps, whenLabel, windowOf, writeDeep, writeReading, writerPrompt,
 } from "./deep.ts";
 import { STORY_TRIAL_DEFAULT } from "./story.ts";
 
@@ -97,7 +100,8 @@ Deno.test("deep: approximate, known-star and date-only charts mark uncertainty",
     assert(f.facts.some((x) => x.certainty === "certain"));
     for (const h of ["past", "month", "year", "chapter"]) assert(f.windows.some((w) => w.horizon === h), h);
     const p = f.windows.find((w) => w.horizon === "past")!;
-    assert(whenLabel(p, f, "en").startsWith("Around"));
+    if (f.dates === "stage") assertEquals(whenLabel(p, f, "en"), "Childhood");
+    else assert(whenLabel(p, f, "en").startsWith("Around"));
   }
   assertEquals(buildFacts(knownStar, NOW).facts.find((x) => x.id === "moon.star")!.certainty === "uncertain", false);
 });
@@ -173,4 +177,228 @@ Deno.test("deep: owner trial only", () => {
   assert(deepAllowed(STORY_TRIAL_DEFAULT, () => undefined));
   assert(!deepAllowed("someone-else", () => undefined));
   assert(!deepAllowed(STORY_TRIAL_DEFAULT, () => "off"));
+});
+
+Deno.test("deep: yogas name weaknesses once and report only checked conditions", () => {
+  for (const x of F.facts.filter((y) => y.kind === "yoga")) assert(!x.text.includes("Cancellation: none found"));
+  const c = structuredClone(exact);
+  c.planets.Jupiter.dignity = "enemy";
+  c.planets.Jupiter.combust = true;
+  const q = yogaQuality(c, { key: "gajakesari", name: "Gajakesari", planets: ["Jupiter", "Moon"], houses: [1, 1], cond: "", weak: "combust, Jupiter in an unfriendly sign" });
+  assertEquals(q.weak.filter((w) => w === "Jupiter in enemy sign").length, 1);
+  assert(q.weak.includes("Jupiter combust"));
+  assert(q.weak.every((w) => /^(Sun|Moon|Mars|Mercury|Jupiter|Venus|Saturn)/.test(w)));
+  assert(q.checked.startsWith("Checked conditions"));
+  const other = yogaQuality(c, { key: "chandra_mangala", name: "Chandra-Mangala", planets: ["Moon", "Mars"], houses: [1, 1], cond: "", weak: "" });
+  assert(other.checked.includes("No separate cancellation rule was checked"));
+});
+
+Deno.test("deep: inexact charts carry no Lagna functional roles", () => {
+  for (const c of [approx, knownStar, dateOnly]) {
+    const f = buildFacts(c, NOW);
+    for (const x of f.facts.filter((y) => y.kind === "house")) {
+      assert(!/functional benefic|functional malefic|Yogakaraka|Lagna lord/.test(x.text), x.text);
+      assert(x.text.includes("no Lagna functional role"));
+    }
+  }
+  assert(!F.facts.find((x) => x.id === "sun.house")!.text.includes("no Lagna functional role"));
+});
+
+Deno.test("deep: transits use real ingresses and the full climate; chapters stay continuous", () => {
+  const tr = F.facts.filter((x) => x.kind === "transit");
+  const edges = [exact.birth, NOW - 40 * DAY, NOW + 200 * DAY, NOW - 12 * YR, NOW + 6 * YR].map((t) => isoDay(t, F.zone));
+  for (const x of tr) for (const e of edges) assert(!x.text.includes(` ${e} to `) && !x.text.includes(` to ${e}:`), x.text);
+  for (const w of F.windows.filter((y) => y.horizon === "year")) {
+    const tw = F.facts.find((x) => x.kind === "transit_window" && w.facts.includes(x.id))!;
+    assert(tw.text.includes(isoDay(w.s, F.zone) + " to "));
+    assert(tw.text.includes(" to " + isoDay(w.e, F.zone) + " "));
+  }
+  for (let k = 0; k < 12; k++) {
+    const now = NOW + k * 97 * DAY;
+    const f = k ? buildFacts(exact, now) : F;
+    const ch = f.windows.filter((w) => w.horizon === "chapter");
+    assertEquals(ch[0].s, now + 365 * DAY);
+    for (let i = 1; i < ch.length; i++) assertEquals(ch[i].s, ch[i - 1].e);
+    assertEquals(ch[ch.length - 1].e, now + 6 * YR);
+  }
+});
+
+Deno.test("deep: nakshatra and pada carry traditional references", () => {
+  for (const n of NAK_EN) assert(STAR_RULES[n], n);
+  assert(starRules(F).startsWith("- "));
+  assert(/pada [1-4], (dharma|artha|kama|moksha) pada in the \w+ navamsa/.test(F.facts.find((x) => x.id === "moon.star")!.text));
+});
+
+Deno.test("deep: uncertain timing insights are kept and ages stay broad", () => {
+  const f = buildFacts(dateOnly, NOW);
+  assertEquals(f.dates, "stage");
+  const w = f.windows.find((x) => x.horizon === "past")!;
+  const md = w.facts.find((id) => f.facts.find((x) => x.id === id)!.certainty === "uncertain")!;
+  assert(md);
+  const base = { category: "work", depth: "full", meaning: "x", reasoning: "y", facts: [md], limitations: "", advice: "", remedy: "none" };
+  const plan = normalizePlan({ insights: [{ ...base, screen: "past", window: w.id }, { ...base, screen: "you", window: "" }] }, f);
+  assertEquals(plan.insights.length, 1);
+  assert(plan.insights[0].limitations);
+  assert(plan.insights[0].facts.length > 1);
+  assertEquals(normalizePlan(plan, f).insights, plan.insights);
+  for (const x of f.windows.filter((y) => y.horizon === "past" || y.horizon === "chapter")) {
+    for (const L of ["en", "te", "hi"] as DeepLocale[]) assert(!/\d/.test(whenLabel(x, f, L)), whenLabel(x, f, L));
+    assert(!/\d/.test(ageLabel(x, f)));
+  }
+  for (const x of f.facts.filter((y) => y.kind === "mahadasha")) assert(!/\d/.test(x.text), x.text);
+});
+
+Deno.test("deep: grouped past periods keep the timeline continuous", async () => {
+  const past = F.windows.filter((w) => w.horizon === "past");
+  const base = { category: "work", depth: "brief", meaning: "x", reasoning: "y", facts: ["sun.place"], limitations: "", advice: "", remedy: "none", screen: "past" };
+  const insights = [{ ...base, window: past[0].id, through: past[2].id }, ...past.slice(3).map((w) => ({ ...base, window: w.id }))];
+  const plan = normalizePlan({ insights }, F);
+  assertEquals(plan.missing.filter((m) => m.startsWith("past_")), []);
+  const g = plan.insights.find((i) => i.window === past[0].id)!;
+  assertEquals(g.through, past[2].id);
+  assertEquals(windowOf(g, F)!.e, past[2].e);
+  assertEquals(normalizePlan(plan, F).insights, plan.insights);
+  const r = (await writeReading(exact, F, plan, "en", fakeGen()))!;
+  const card = r.past.find((c) => c.id === g.id)!;
+  assertEquals(card.end, isoDay(past[2].e, F.zone));
+  assertEquals(deepChecks(r, F, plan), []);
+  // The latest period stays on its own and groups are capped.
+  const n = past.length;
+  const tail = normalizePlan({ insights: [{ ...base, window: past[n - 2].id, through: past[n - 1].id }] }, F);
+  assertEquals(tail.insights[0].through, undefined);
+  const long = normalizePlan({ insights: [{ ...base, window: past[0].id, through: past[6].id }] }, F);
+  assertEquals(long.insights[0].through, past[2].id);
+  assert(timelineGaps(long).includes(past[3].id));
+});
+
+Deno.test("deep: writer, review and repair see the evidence and can correct an insight", async () => {
+  const log: { name: string; L: DeepLocale; data: Record<string, unknown> }[] = [];
+  const base = fakeGen(log);
+  const gen: Generate = async (L, name, s, data, schema, b) => {
+    if (name === "deep_fix_insight") { log.push({ name, L, data: JSON.parse(data) }); return { meaning: "Corrected.", reasoning: "r", facts: ["moon.place"], limitations: "", advice: "", remedy: "none" }; }
+    return base(L, name, s, data, schema, b);
+  };
+  const plan = (await interpret(F, gen))!;
+  const rs = [(await writeReading(exact, F, plan, "en", gen))!, (await writeReading(exact, F, plan, "te", gen))!];
+  const w = log.find((l) => l.name === "deep_write_future")!.data.insights as { reasoning: string; facts: string[]; timing: string[] }[];
+  assert(w[0].reasoning && w[0].facts.length && w[0].timing.length);
+  await review(F, plan, rs, gen);
+  const rv = log.find((l) => l.name === "deep_review")!.data.insights as { screen: string; timing?: string[] }[];
+  assert(rv.find((i) => i.screen === "future")!.timing!.length);
+  const target = plan.insights.find((i) => i.screen === "future")!;
+  const res = await repair(F, plan, rs, [{ id: target.id, locale: "en", kind: "facts", issue: "Wrong.", fix_insight: true }], gen);
+  assertEquals(res.corrected, [target.id]);
+  assertEquals(res.plan.insights.find((i) => i.id === target.id)!.meaning, "Corrected.");
+  assertEquals(res.plan.insights.map((i) => i.id), plan.insights.map((i) => i.id));
+  assertEquals(res.repaired.sort(), [`en:${target.id}`, `te:${target.id}`]);
+  assertEquals(res.remaining, []);
+  const fix = log.find((l) => l.name === "deep_repair")!.data;
+  assert((fix.evidence as string[]).some((e) => e.startsWith("ad.") || e.startsWith("t.") || e.startsWith("pd.")));
+});
+
+Deno.test("deep: repairs run at most three at a time", async () => {
+  const base = fakeGen();
+  const plan = (await interpret(F, base))!;
+  const r = (await writeReading(exact, F, plan, "en", base))!;
+  let live = 0, peak = 0;
+  const gen: Generate = async (...a) => {
+    if (a[1] === "deep_repair") { live++; peak = Math.max(peak, live); await new Promise((ok) => setTimeout(ok, 2)); live--; }
+    return base(...a);
+  };
+  const issues: Issue[] = plan.insights.slice(0, 8).map((i) => ({ id: i.id, locale: "en", kind: "language", issue: "x" }));
+  await repair(F, plan, [r], issues, gen);
+  assertEquals(peak, 3);
+});
+
+function fakeLlm(gen: Generate, hold = false) {
+  const store = new Map<string, ResponseObject>();
+  const sent: CreateResponseInput[] = [];
+  let t = Date.now();
+  const state = { hold };
+  const api: LlmApi = {
+    clock: () => t,
+    sleep: async (ms) => { t += ms; },
+    create: async (input) => {
+      sent.push(input);
+      const id = `resp_${sent.length}`;
+      const L = (input.promptCacheKey ?? "deep:en").split(":")[1] as DeepLocale;
+      const out = await gen(L, input.schemaName!, input.system, input.user, input.schema!, input.maxOutputTokens!);
+      const done: ResponseObject = { id, status: out ? "completed" : "failed", output_text: out ? JSON.stringify(out) : null, usage: null, error: null, incomplete_reason: null, metadata: input.metadata };
+      store.set(id, done);
+      return { ...done, status: "queued", output_text: null };
+    },
+    retrieve: async (id) => { const r = store.get(id)!; return state.hold ? { ...r, status: "in_progress", output_text: null } : r; },
+  };
+  return { api, sent, state };
+}
+
+Deno.test("deep: background calls resume without starting again", async () => {
+  const llm = fakeLlm(async () => ({ a: "b" }), true);
+  const mk = (jobs = {}) => deepRunner({ admin: null, profileId: "p", readingFor: () => "r", source: "s", jobs, deadline: llm.api.clock() + 20_000, api: llm.api });
+  const one = mk();
+  assertEquals(await one.gen("en", "deep_plan", "s", "d", {}, 100), null);
+  assert(one.pending());
+  assertEquals(llm.sent[0].verbosity, "medium");
+  assertEquals(llm.sent[0].background, true);
+  llm.state.hold = false;
+  const two = mk(one.jobs);
+  assertEquals(await two.gen("en", "deep_plan", "s", "d", {}, 100), { a: "b" });
+  assertEquals(llm.sent.length, 1);
+});
+
+function fakeAdmin(o: { source?: string; family?: boolean; mixed?: boolean } = {}) {
+  const bi = { id: "b1", profile_id: STORY_TRIAL_DEFAULT, source: o.source ?? "user_input", date_of_birth: DATE, birth_place: "x", birth_input_mode: "exact_time", exact_birth_time: "08:50", time_bucket: null, janma_nakshatra: null, nakshatra_pada: null, birth_timezone: "Asia/Kolkata", birth_lat: 16.5, birth_lng: 80.6 };
+  const rows = ["en", "te"].map((locale, k) => ({ id: `r${k}`, profile_id: STORY_TRIAL_DEFAULT, locale, status: "ready", content: { v7: { story: { keep: true } } }, birth_input_id: o.mixed && k ? "b2" : "b1", updated_at: "u", is_child: false }));
+  const writes: Record<string, unknown>[] = [];
+  const from = (table: string) => {
+    let upd: Record<string, unknown> | null = null;
+    const result = () => {
+      if (upd) { writes.push(upd); return { data: [{ id: "x" }], error: null }; }
+      if (table === "readings") return { data: rows, error: null };
+      if (table === "chart_profiles") return { data: o.family ? [{ id: "c" }] : [], error: null };
+      return { data: [], error: null };
+    };
+    const q: Record<string, unknown> = {};
+    for (const m of ["select", "eq", "in", "limit"]) q[m] = () => q;
+    q.update = (u: Record<string, unknown>) => { upd = u; return q; };
+    q.insert = () => Promise.resolve({ error: null });
+    q.maybeSingle = () => Promise.resolve({ data: table === "birth_inputs" ? bi : rows[0], error: null });
+    q.then = (ok: (v: unknown) => unknown, no: (e: unknown) => unknown) => Promise.resolve(result()).then(ok, no);
+    return q;
+  };
+  return { admin: { from } as never, writes };
+}
+
+Deno.test("deep: staged generation and safe saving", async () => {
+  const ids = ["r0", "r1"];
+  const now = new Date(NOW).toISOString();
+  const { admin, writes } = fakeAdmin();
+  const llm = fakeLlm(fakeGen(), true);
+  const call = (opts: Parameters<typeof writeDeep>[2], a = admin) => writeDeep(a, ids, { now, llm: llm.api, budgetMs: 200_000, ...opts }) as Promise<Record<string, unknown>>;
+  assertEquals((await call({ stage: "all" })).error, "unknown_stage");
+  assertEquals((await call({})).error, "unknown_stage");
+  assertEquals((await call({ stage: "facts" }, fakeAdmin({ mixed: true }).admin)).error, "mixed_birth_inputs");
+  assertEquals((await call({ stage: "facts" }, fakeAdmin({ source: "chart_profile" }).admin)).error, "family_chart");
+  assertEquals((await call({ stage: "facts" }, fakeAdmin({ family: true }).admin)).error, "family_chart");
+  const first = await call({ stage: "plan" });
+  assertEquals(first.pending, true);
+  llm.state.hold = false;
+  const plan = (await call({ stage: "plan", jobs: first.jobs })).plan as DeepPlan;
+  assert(plan.source);
+  assertEquals(llm.sent.length, 1);
+  const preview = (await call({ stage: "write", plan })).preview as DeepReading[];
+  assertEquals((await call({ stage: "save", preview, dryRun: false })).error, "plan_required");
+  assertEquals((await call({ stage: "save", plan: { ...plan, source: "other" }, preview, dryRun: false })).error, "plan_mismatch");
+  assertEquals((await call({ stage: "save", plan, preview: preview.map((p) => ({ ...p, source: "other" })), dryRun: false })).error, "preview_mismatch");
+  const drop = plan.insights.find((i) => i.screen === "past")!.id;
+  const gappy = { ...plan, insights: plan.insights.filter((i) => i.id !== drop) };
+  const gappyPreview = preview.map((p) => ({ ...p, past: p.past.filter((c) => c.id !== drop) }));
+  assertEquals((await call({ stage: "save", plan: gappy, preview: gappyPreview, dryRun: false })).error, "timeline_incomplete");
+  assertEquals(writes.length, 0);
+  const saved = await call({ stage: "save", plan, preview, dryRun: false });
+  assertEquals(saved.ok, true);
+  assertEquals(writes.length, 2);
+  const v7 = (writes[0].content as { v7: Record<string, unknown> }).v7;
+  assertEquals(v7.story, { keep: true });
+  assert(v7.deep);
 });

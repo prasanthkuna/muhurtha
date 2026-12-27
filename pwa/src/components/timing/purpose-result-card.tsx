@@ -1,6 +1,5 @@
 "use client";
 
-import { fixSept } from "@/lib/format-date";
 import { ProseBlock } from "@/components/editorial/prose-block";
 import { WindowPillRow } from "@/components/editorial/window-time-pill";
 import { useLocale } from "@/context/locale-context";
@@ -8,21 +7,10 @@ import type { PurposeCheckResult } from "@/lib/engine-parsers";
 import { localizedPurposeLabel } from "@/lib/purpose-labels";
 import { formatDisplayDate } from "@/lib/format-date";
 import { statusLabel } from "@/lib/timing-labels";
-import { formatWindowRange } from "@/lib/format-time";
+import { shareActionLabel } from "@/lib/share/card-types";
 import { ShareCardButton } from "@/components/share/share-button";
 import { clip, purposeGlyph, verdictFromStatus } from "@/lib/share/builders";
 import type { CardData } from "@/lib/share/card-types";
-
-function shortDate(iso: string, locale: string): string {
-  const d = new Date(`${iso.slice(0, 10)}T12:00:00Z`);
-  if (Number.isNaN(d.getTime())) return iso;
-  return fixSept(new Intl.DateTimeFormat(locale === "te" ? "te-IN" : locale === "hi" ? "hi-IN" : "en-IN", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  }).format(d));
-}
 
 function FactorList({ title, items, tone }: { title: string; items: string[]; tone: "good" | "caution" }) {
   if (items.length === 0) return null;
@@ -57,28 +45,16 @@ export function PurposeResultCard({
 
   function buildShare(): CardData {
     const best = result.bestWindows[0];
-    const range = best ? formatWindowRange(best.start, best.end) : "";
-    const verdict = verdictFromStatus(result.status);
-    const day = result.targetDate ? shortDate(result.targetDate, locale) : "";
-    const body = clip([result.headline, result.summary].filter(Boolean).join(" "), 230);
+    const body = clip(result.headline, 180);
+    const date = result.targetDate;
     if (shareType === "finddate") {
-      const tops = result.candidateDates.slice(0, 3).map((c) => shortDate(c.date, locale));
-      return {
-        title: label,
-        value: tops.length > 1 ? tops.join(" · ") : [day, range].filter(Boolean).join(" · "),
-        subtitle: dateLine ? `${t("ui.bestDay")}: ${dateLine}` : undefined,
-        body,
-        glyph: purposeGlyph(purposeId),
-        verdict,
-      };
+      const tops = result.candidateDates.slice(0, 3).map(c => formatDisplayDate(c.date,locale));
+      return { title:label, value:tops.join(" · ") || dateLine, subtitle:result.locationLabel, body, approximate:true, glyph:purposeGlyph(purposeId), verdict:"mixed" };
     }
     return {
-      title: shareType === "milestone" ? label : [label, day].filter(Boolean).join(" · "),
-      value: shareType === "milestone" ? [day, range].filter(Boolean).join(" · ") : [status, range].filter(Boolean).join(" · "),
-      subtitle: shareType === "milestone" ? status : result.locationLabel || undefined,
-      body,
-      glyph: purposeGlyph(purposeId),
-      verdict,
+      title:label, value:status, subtitle:result.locationLabel, body,
+      event:date ? { date, start:best?.start, end:best?.end, timezone:result.timezone, city:result.locationLabel, intent:purposeId } : undefined,
+      approximate:true, glyph:purposeGlyph(purposeId), verdict:verdictFromStatus(result.status),
     };
   }
 
@@ -95,7 +71,7 @@ export function PurposeResultCard({
               {t("timing.preliminary")}
             </span>
           </p>
-          <ShareCardButton type={shareType} build={buildShare} className="-mt-1 shrink-0" />
+          {!isChildPurpose ? <ShareCardButton type={shareType} source="calendar" variant="icon" label={shareActionLabel("calendar",locale)} build={buildShare} className="-mt-1 shrink-0" /> : null}
         </div>
         {dateLine ? (
           <p className="mt-1 text-sm font-medium text-ink">

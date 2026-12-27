@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   BellRinging,
@@ -51,17 +51,23 @@ import {
   nowMinutesInZone,
   type ClockFmt,
 } from "@/lib/calendar-ics";
+import { reminderAvailability } from "@/lib/notification-reminders";
 import { LockMomentSheet, type LockConfirmPayload } from "@/components/calendar/lock-moment-sheet";
 import { VedicSpecsDrawer } from "@/components/calendar/vedic-specs-drawer";
+import { NOTIFICATION_UUID, validAlertDate, validAlertMonth } from "@/lib/notification-routing";
 
 type LockedMoment = {
   id: string; // client_id
+  serverId?: string;
   title: string;
   eventDate: string;
   purpose: string;
   windowStart: string;
   windowEnd: string;
   remind: boolean;
+  remind20m?: boolean;
+  remindEvening?: boolean;
+  timezone?: string;
 };
 
 type ServerSavedEvent = {
@@ -73,6 +79,9 @@ type ServerSavedEvent = {
   window_end: string | null;
   client_id: string | null;
   remind?: boolean;
+  remind_20m?: boolean;
+  remind_evening?: boolean;
+  timezone?: string;
 };
 
 const CLOCK_KEY = "muhurta.cal.clockFmt";
@@ -95,10 +104,12 @@ function mapLegacyIntent(raw: string | null): CalEventType {
   return "all";
 }
 
-function readLocalLocks(): LockedMoment[] {
-  if (typeof window === "undefined") return [];
+function readLocalLocks(userId: string | null): LockedMoment[] {
+  if (typeof window === "undefined" || !userId) return [];
   try {
-    const raw = window.localStorage.getItem(LOCKS_KEY);
+    // Old cache was not owner-scoped. Never display it on another account.
+    window.localStorage.removeItem(LOCKS_KEY);
+    const raw = window.localStorage.getItem(LOCKS_KEY + "." + userId);
     if (!raw) return [];
     const arr = JSON.parse(raw) as LockedMoment[];
     return Array.isArray(arr) ? arr : [];
@@ -107,10 +118,10 @@ function readLocalLocks(): LockedMoment[] {
   }
 }
 
-function writeLocalLocks(items: LockedMoment[]) {
-  if (typeof window === "undefined") return;
+function writeLocalLocks(userId: string | null, items: LockedMoment[]) {
+  if (typeof window === "undefined" || !userId) return;
   try {
-    window.localStorage.setItem(LOCKS_KEY, JSON.stringify(items));
+    window.localStorage.setItem(LOCKS_KEY + "." + userId, JSON.stringify(items));
   } catch {
     /* ignore storage quota */
   }
@@ -148,7 +159,7 @@ function CalendarSchedulerInner() {
   const searchParams = useSearchParams();
   const { locale } = useLocale();
   const lang = toCalLang(locale);
-  const { userId, isPro, loading: appLoading } = useAppData();
+  const { userId, isPro, loading: appLoading, pack } = useAppData();
   const { openPaywall } = usePaywall();
 
   const initialIntent = useMemo(
@@ -156,15 +167,33 @@ function CalendarSchedulerInner() {
     [searchParams],
   );
   const initialDateParam = searchParams.get("date");
+  const initialMonth = searchParams.get("month");
+  const alertFocus = searchParams.get("src")?.startsWith("push_") ? searchParams.get("focus") : null;
+  const alertEventId = alertFocus === "event" && NOTIFICATION_UUID.test(searchParams.get("event") ?? "") ? searchParams.get("event") : null;
+  const alertWindowStart = searchParams.get("windowStart");
+  const alertWindowEnd = searchParams.get("windowEnd");
+  const alertRitual = searchParams.get("ritual");
+  const focusDone = useRef("");
+  const alertCopy = {
+    en: { changed:"This alert's exact timing or event is no longer available. The calendar shows the current calculation.", loading:"Checking the saved event…", chandra:"Chandrashtama is a traditional Moon-transit indication, not a prediction of harm.", event:"Your saved event" },
+    te: { changed:"ఈ అలర్ట్‌లోని సమయం లేదా కార్యక్రమం ఇక అందుబాటులో లేదు. ఇప్పుడు ఉన్న క్యాలెండర్ లెక్క చూపుతున్నాం.", loading:"సేవ్ చేసిన కార్యక్రమాన్ని చూస్తున్నాం…", chandra:"చంద్రాష్టమం సంప్రదాయ చంద్ర సంచార సూచన మాత్రమే; హాని జరుగుతుందని కాదు.", event:"మీ సేవ్ చేసిన కార్యక్రమం" },
+    hi: { changed:"इस अलर्ट का सही समय या कार्यक्रम अब उपलब्ध नहीं है। कैलेंडर मौजूदा गणना दिखाता है।", loading:"सेव किया कार्यक्रम जाँच रहे हैं…", chandra:"चंद्राष्टम पारंपरिक चंद्र-गोचर संकेत है, नुकसान की भविष्यवाणी नहीं।", event:"आपका सेव किया कार्यक्रम" },
+  }[lang];
+  const sharedRef = searchParams.get("src") === "share_calendar" && /^[0-9a-f-]{36}$/i.test(searchParams.get("ref") ?? "") ? searchParams.get("ref") : null;
+  const contextCopy = {
+    en: { note: "This calendar uses your own chart and city, not the sender's. The shared time is only a reference.", open: "See the original event" },
+    te: { note: "ఈ క్యాలెండర్ మీ జాతకం, మీ ఊరి ప్రకారం ఉంటుంది. షేర్ చేసిన సమయం కేవలం సూచన.", open: "షేర్ చేసిన అసలు కార్యక్రమం చూడండి" },
+    hi: { note: "यह कैलेंडर आपकी कुंडली और शहर से बना है। साझा समय केवल संदर्भ है।", open: "मूल साझा कार्यक्रम देखें" },
+  }[lang];
 
   const [eventType, setEventType] = useState<CalEventType>(initialIntent);
   const [clockFmt, setClockFmt] = useState<ClockFmt>("12h");
-  const [showBlocked, setShowBlocked] = useState<boolean>(false);
+  const [showBlocked, setShowBlocked] = useState<boolean>(alertFocus === "rahu");
   const [month, setMonth] = useState<string | null>(
-    initialDateParam && /^\d{4}-\d{2}-\d{2}$/.test(initialDateParam) ? initialDateParam.slice(0, 7) : null,
+    validAlertDate(initialDateParam) ? initialDateParam.slice(0, 7) : validAlertMonth(initialMonth) ? initialMonth : null,
   );
   const [selectedDate, setSelectedDate] = useState<string | null>(
-    initialDateParam && /^\d{4}-\d{2}-\d{2}$/.test(initialDateParam) ? initialDateParam : null,
+    validAlertDate(initialDateParam) ? initialDateParam : null,
   );
   const [resp, setResp] = useState<MonthResp | null>(null);
   const [todayMonthResp, setTodayMonthResp] = useState<MonthResp | null>(null);
@@ -174,7 +203,11 @@ function CalendarSchedulerInner() {
   const [expandedSlotId, setExpandedSlotId] = useState<string | null>(null);
   const [confirmingSlot, setConfirmingSlot] = useState<CalSlot | null>(null);
   const [savingLock, setSavingLock] = useState<boolean>(false);
-  const [lockedMoments, setLockedMoments] = useState<LockedMoment[]>([]);
+  const [rawLockedMoments, setLockedMoments] = useState<LockedMoment[]>([]);
+  const [locksOwner,setLocksOwner] = useState<string|null>(null);
+  const [serverLocksOwner,setServerLocksOwner] = useState<string|null>(null);
+  const [serverLocksError,setServerLocksError] = useState(false);
+  const lockedMoments = useMemo(()=>locksOwner===userId && userId ? rawLockedMoments : [],[locksOwner,userId,rawLockedMoments]);
   const [toast, setToast] = useState<string | null>(null);
   const [clockTick, setClockTick] = useState<number>(0);
 
@@ -209,7 +242,10 @@ function CalendarSchedulerInner() {
 
   // Sync locked moments from server (saved_events) + local cache
   useEffect(() => {
-    const local = readLocalLocks();
+    const local = readLocalLocks(userId);
+    setLocksOwner(userId);
+    setServerLocksOwner(null);
+    setServerLocksError(false);
     setLockedMoments(local);
     if (!userId) return;
     let cancelled = false;
@@ -220,31 +256,45 @@ function CalendarSchedulerInner() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: "saved_event_list" }),
         });
-        if (!res.ok || cancelled) return;
+        if (cancelled) return;
+        if (!res.ok) {setServerLocksError(true);setServerLocksOwner(userId);return;}
         const json = (await res.json()) as { items?: ServerSavedEvent[] };
         const items = (json.items ?? [])
           .filter((i) => i.window_start && i.window_end)
           .map((i) => ({
             id: i.client_id ?? i.id,
+            serverId: i.id,
             title: i.title,
             eventDate: i.event_date,
             purpose: i.purpose ?? "all",
             windowStart: i.window_start ?? "",
             windowEnd: i.window_end ?? "",
-            remind: i.remind !== false,
+            remind: i.remind_20m === true || i.remind_evening === true,
+            remind20m: i.remind_20m === true, remindEvening: i.remind_evening === true, timezone: i.timezone,
           }));
         if (!cancelled) {
           setLockedMoments(items);
-          writeLocalLocks(items);
+          setServerLocksOwner(userId);
+          writeLocalLocks(userId,items);
         }
       } catch {
-        /* keep local cache */
+        if(!cancelled){setServerLocksError(true);setServerLocksOwner(userId);}
       }
     })();
     return () => {
       cancelled = true;
     };
   }, [userId]);
+
+  useEffect(()=>{
+    const requested = searchParams.get("date");
+    const m=searchParams.get("month");
+    if(validAlertDate(requested)){setSelectedDate(requested);setMonth(requested.slice(0,7));}
+    else if(validAlertMonth(m)){setSelectedDate(null);setMonth(m);}
+    setEventType(initialIntent);
+    if(alertFocus === "rahu") setShowBlocked(true);
+    focusDone.current="";
+  },[initialDateParam,initialMonth,initialIntent,alertFocus,alertEventId,searchParams]);
 
   // Fetch calendar month data
   const loadMonth = useCallback(
@@ -291,12 +341,13 @@ function CalendarSchedulerInner() {
   // Keep selectedDate valid whenever resp changes
   useEffect(() => {
     if (!resp || !resp.days.length) return;
+    if (month && resp.month !== month) return;
     setSelectedDate((cur) => {
       if (cur && resp.days.some((d) => d.date === cur)) return cur;
       if (resp.days.some((d) => d.date === resp.today)) return resp.today;
       return resp.days[0]!.date;
     });
-  }, [resp]);
+  }, [resp,month]);
 
   const activeMonth = resp?.month ?? month ?? new Date().toISOString().slice(0, 7);
   const todayIso = resp?.today ?? new Date().toISOString().slice(0, 10);
@@ -370,6 +421,35 @@ function CalendarSchedulerInner() {
     };
   }, [selectedDay]);
 
+  const serverEvent = alertEventId && serverLocksOwner===userId && !serverLocksError
+    ? lockedMoments.find(item=>item.serverId===alertEventId) : undefined;
+  const alertSlot = alertWindowStart && alertWindowEnd
+    ? [...bookableSlots,...blockedSlots].find(s=>s.start===alertWindowStart && s.end===alertWindowEnd)
+    : undefined;
+  const focusMismatch = Boolean(alertFocus && selectedDay && (
+    (alertFocus==="chandra" && !selectedDay.chandrashtama) ||
+    (alertFocus==="ritual" && (!selectedDay.festival_info || (alertRitual && selectedDay.festival_info.key!==alertRitual))) ||
+    ((alertFocus==="golden" || alertFocus==="rahu") && alertWindowStart && !alertSlot) ||
+    (alertFocus==="event" && serverLocksOwner===userId && !serverEvent)
+  ));
+  useEffect(()=>{
+    if (!alertFocus || loading || !selectedDay || (validAlertDate(initialDateParam) && selectedDay.date!==initialDateParam)) return;
+    if (alertFocus==="event" && serverLocksOwner!==userId) return;
+    const key=[alertFocus,initialDateParam,alertEventId,alertWindowStart,alertWindowEnd].join("|");
+    if(focusDone.current===key) return;
+    focusDone.current=key;
+    const selector=alertFocus==="event" && serverEvent ? `[data-saved-event="${serverEvent.serverId}"]`
+      : alertFocus==="rahu" ? '[data-testid="blocked-slots-list"]'
+      : alertFocus==="chandra" ? '[data-testid="rest-day-card"]'
+      : alertFocus==="golden" && alertSlot ? `[data-testid="slot-row-${CSS.escape(alertSlot.id)}"]`
+      : '[data-testid="slots-column"]';
+    const frame=requestAnimationFrame(()=>{
+      const el=document.querySelector<HTMLElement>(selector)||document.querySelector<HTMLElement>('[data-testid="slots-column"]');
+      if(el){el.scrollIntoView({block:"center",behavior:"auto"});el.setAttribute("tabindex","-1");el.focus({preventScroll:true});}
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[alertFocus,loading,selectedDay,initialDateParam,alertEventId,alertWindowStart,alertWindowEnd,serverLocksOwner,userId,serverEvent,alertSlot]);
+
   const bestSlotIdForEvent = useMemo(() => {
     if (!bookableSlots.length) return null;
     let best = bookableSlots[0]!;
@@ -392,81 +472,55 @@ function CalendarSchedulerInner() {
     return set;
   }, [lockedMoments]);
 
-  const handleLockConfirm = async ({ slot, note, remind20m }: LockConfirmPayload) => {
-    if (!selectedDay) return;
+  const handleLockConfirm = async ({ slot, note, remind20m, remindEvening }: LockConfirmPayload) => {
+    if (!selectedDay || !userId || savingLock) return;
     setSavingLock(true);
     const clientId = `muh-${selectedDay.date}-${slot.id}`;
-    const nextItem: LockedMoment = {
-      id: clientId,
-      title: note,
-      eventDate: selectedDay.date,
-      purpose: eventType,
-      windowStart: slot.start,
-      windowEnd: slot.end,
-      remind: remind20m,
-    };
-
     try {
-      await fetch("/api/engine", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+      const response = await fetch("/api/engine", {
+        method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action: "saved_event_save",
-          client_id: clientId,
-          title: note,
-          event_date: selectedDay.date,
-          purpose: eventType,
-          window_start: slot.start,
-          window_end: slot.end,
-          remind: remind20m,
+          action: "saved_event_save", client_id: clientId, title: note,
+          event_date: selectedDay.date, purpose: eventType, window_start: slot.start, window_end: slot.end,
+          timezone: resp?.zone, remind: remind20m || remindEvening, remind_20m: remind20m, remind_evening: remindEvening,
         }),
       });
-    } catch {
-      /* optimistic local fallback */
-    } finally {
-      setLockedMoments((prev) => {
-        const filtered = prev.filter((x) => x.id !== clientId);
-        const merged = [nextItem, ...filtered].sort((a, b) => a.eventDate.localeCompare(b.eventDate));
-        writeLocalLocks(merged);
-        return merged;
+      const json = await response.json() as {ok?:boolean;item?:ServerSavedEvent};
+      const i=json.item;
+      if(!response.ok||json.ok!==true||!i||i.remind_20m!==remind20m||i.remind_evening!==remindEvening)throw new Error("Unverified save");
+      const nextItem:LockedMoment={id:i.client_id??i.id,serverId:i.id,title:i.title,eventDate:i.event_date,purpose:i.purpose??eventType,
+        windowStart:i.window_start??slot.start,windowEnd:i.window_end??slot.end,remind:remind20m||remindEvening,remind20m,remindEvening,timezone:i.timezone};
+      setLockedMoments(prev=>{
+        const merged=[nextItem,...prev.filter(x=>x.id!==clientId)].sort((a,b)=>a.eventDate.localeCompare(b.eventDate));
+        writeLocalLocks(userId,merged);return merged;
       });
-      setSavingLock(false);
-      setConfirmingSlot(null);
-      setExpandedSlotId(null);
-      triggerToast(CAL_UI.lockedToast[lang]);
-    }
+      setConfirmingSlot(null);setExpandedSlotId(null);
+      triggerToast(remind20m||remindEvening?CAL_UI.lockedRemindersToast[lang]:CAL_UI.lockedToast[lang]);
+    }catch{triggerToast(CAL_UI.lockSaveError[lang]);}
+    finally{setSavingLock(false);}
   };
 
   const handleRemoveLocked = async (item: LockedMoment) => {
-    setLockedMoments((prev) => {
-      const next = prev.filter((x) => x.id !== item.id);
-      writeLocalLocks(next);
-      return next;
-    });
-    triggerToast(CAL_UI.removedToast[lang]);
-    try {
-      await fetch("/api/engine", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "saved_event_delete", client_id: item.id }),
-      });
-    } catch {
-      /* ignore */
-    }
+    if(!userId||savingLock)return;
+    setSavingLock(true);
+    try{
+      const response=await fetch("/api/engine",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({action:"saved_event_delete",client_id:item.id})});
+      const json=await response.json();
+      if(!response.ok||json.ok!==true)throw new Error("Unverified delete");
+      setLockedMoments(prev=>{const next=prev.filter(x=>x.id!==item.id);writeLocalLocks(userId,next);return next;});
+      triggerToast(CAL_UI.removedToast[lang]);
+    }catch{triggerToast(CAL_UI.lockRemoveError[lang]);}
+    finally{setSavingLock(false);}
   };
-
   const handleDownloadLockedIcs = (item: LockedMoment) => {
-    const ics = buildMuhurtaIcs({
-      uid: item.id,
-      title: item.title,
-      description: `Locked Muhurta (${fmtRange(item.windowStart, item.windowEnd, clockFmt)})\nScheduled with Muhūrta`,
-      date: item.eventDate,
-      start: item.windowStart,
-      end: item.windowEnd,
-      timezone: zone,
-      alarmMinutes: item.remind ? 20 : 0,
-    });
-    downloadIcsFile(`muhurtha-${item.eventDate}.ics`, ics);
+    if(!item.timezone){triggerToast(CAL_UI.lockTimezoneError[lang]);return;}
+    const eligible=reminderAvailability(item.eventDate,item.windowStart,item.timezone);
+    const ics=buildMuhurtaIcs({uid:item.id,title:item.title,description:"Scheduled with Muhūrta",date:item.eventDate,
+      start:item.windowStart,end:item.windowEnd,timezone:item.timezone,
+      alarmMinutes:item.remind20m&&eligible.before20?20:0,
+      eveningAlarmUtc:item.remindEvening&&eligible.previousEvening?eligible.eveningUtc:undefined});
+    downloadIcsFile(`muhurtha-${item.eventDate}.ics`,ics);
     triggerToast(CAL_UI.icsReady[lang]);
   };
 
@@ -551,6 +605,7 @@ function CalendarSchedulerInner() {
           {lockedMoments.map((item) => (
             <li
               key={item.id}
+              data-saved-event={item.serverId}
               className="flex items-center justify-between gap-2 rounded-2xl bg-canvas px-3 py-2.5 ring-1 ring-line"
             >
               <button
@@ -579,6 +634,7 @@ function CalendarSchedulerInner() {
                 </button>
                 <button
                   type="button"
+                  disabled={savingLock}
                   onClick={() => void handleRemoveLocked(item)}
                   aria-label={CAL_UI.remove[lang]}
                   className="flex h-9 w-9 items-center justify-center rounded-full text-ink-tertiary transition hover:bg-danger-wash hover:text-danger-ink"
@@ -595,6 +651,18 @@ function CalendarSchedulerInner() {
 
   return (
     <div className="space-y-4 pb-6" data-testid="calendar-page">
+      {alertFocus && <aside className="rounded-2xl border border-line bg-paper p-3" data-testid="calendar-alert-context">
+        {focusMismatch ? <p className="text-sm text-ink-secondary">{alertCopy.changed}</p>
+          : alertFocus==="event" ? <div className="space-y-1">{serverEvent
+            ? <><p className="font-semibold">{alertCopy.event}: {serverEvent.title}</p><p className="text-sm">{shortDate(serverEvent.eventDate,lang)} · {fmtRange(serverEvent.windowStart,serverEvent.windowEnd,clockFmt)}</p></>
+            : <p className="text-sm">{alertCopy.loading}</p>}</div>
+          : alertFocus==="chandra" && selectedDay?.chandrashtama ? <p className="text-sm">{alertCopy.chandra}</p>
+          : <p className="text-sm font-semibold">{selectedDay ? shortDate(selectedDay.date,lang) : ""}{alertSlot ? " · "+fmtRange(alertSlot.start,alertSlot.end,clockFmt):""}</p>}
+      </aside>}
+      {sharedRef && <aside className="rounded-2xl border border-line bg-paper p-3" data-testid="shared-calendar-context">
+        <p className="text-sm text-ink-secondary">{contextCopy.note}</p>
+        <Link className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-gold-text" href={`/s/${sharedRef}`}>{contextCopy.open} →</Link>
+      </aside>}
       {/* Page Title & Live Right-Now Status Strip */}
       <section className="space-y-2.5">
         <div className="flex items-end justify-between gap-3">
@@ -1198,6 +1266,8 @@ function CalendarSchedulerInner() {
         dateIso={selectedDay?.date ?? todayIso}
         dateLabel={selectedDay ? shortDate(selectedDay.date, lang) : ""}
         timezone={zone}
+        timezoneVerified={Boolean(resp?.zone)}
+        city={pack?.locationLabel || undefined}
         eventType={eventType}
         clockFmt={clockFmt}
         lang={lang}

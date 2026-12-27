@@ -3,14 +3,14 @@
 import { useEffect, useState } from "react";
 import { useLocale } from "@/context/locale-context";
 import { BAND_STYLE, type Band } from "@/lib/bond";
-import { useAppData } from "@/context/app-data-context";
+import { useOptionalAppData } from "@/context/app-data-context";
 import { v7User } from "@/lib/v7";
 import { PlainBandV7 } from "@/components/v7/bond-v7";
 
 /** Animated guna ring: counts up to the total and sweeps the arc once. */
 export function ScoreRing({ total, band, size = 184, names }: { total: number; band: Band; size?: number; names?: [string, string] }) {
   const { t, locale } = useLocale();
-  const { userId } = useAppData();
+  const userId = useOptionalAppData()?.userId ?? null;
   const plain = v7User(userId);
   const [shown, setShown] = useState(0);
   useEffect(() => {

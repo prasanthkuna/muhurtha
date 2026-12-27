@@ -1,4 +1,4 @@
-import { deepOf, type DeepView } from "../src/lib/deep";
+import { deepLensCard, deepOf, deepPeriodHorizon, type DeepView } from "../src/lib/deep";
 import { expect, test } from "bun:test";
 import { currentPeriod, readingForDate, type V7View } from "../src/lib/v7";
 import { edition, type Consultation } from "../src/lib/consultation";
@@ -71,4 +71,16 @@ test("the new trial reading shows only for its own language", () => {
   expect(deepOf(deep, "te")).toBe(deep);
   expect(deepOf(deep, "en")).toBeUndefined();
   expect(deepOf({ ...deep, past: [] }, "te")).toBeUndefined();
+});
+
+test("notification focus finds the matching part of the new trial reading", () => {
+  const c = (id: string, category: string, horizon = "", start = "", end = "") => ({ id, category, horizon, start, end, title: "t", body: ["b"] });
+  const deep = { version: "deep1", locale: "en", you: [c("a", "self"), c("b", "work")], past: [c("p", "self", "past")],
+    future: [c("m", "work", "month", "2027-01-01", "2027-02-01"), c("y", "money", "year", "2027-01-01", "2028-01-01")], calendar: [] } as unknown as DeepView;
+  expect(deepLensCard(deep, "career")?.id).toBe("b");
+  expect(deepLensCard(deep, "health")).toBeUndefined();
+  expect(deepPeriodHorizon(deep, "current")).toBe("month");
+  expect(deepPeriodHorizon(deep, "next")).toBe("year");
+  expect(deepPeriodHorizon(deep, "2027-06-01")).toBe("year");
+  expect(deepPeriodHorizon(deep, "2040-01-01")).toBeUndefined();
 });

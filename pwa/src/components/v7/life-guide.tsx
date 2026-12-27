@@ -158,8 +158,7 @@ function Planets({ g }: { g: V7Guide4 }) {
         ))}
       </div>
       {p ? (
-        <ShareUnit source="life" title={pn(p.planet)} line={p.gist || p.one_line} planet={p.planet} className="mt-3 border-t border-line/70 pt-2">
-        <div data-testid="guide-planet-open">
+        <div className="mt-3 border-t border-line/70 pt-2">        <div data-testid="guide-planet-open">
           <p className="flex items-center gap-1.5 font-serif text-lead text-ink"><GrahaIcon graha={p.planet} size={20} decorative /><span>{pn(p.planet)}</span></p>
           <p className="mt-1 text-body leading-relaxed text-ink">{p.gist || p.one_line}</p>
           {p.sign && p.house ? <Fact label={g.locale === "te" ? "మీ జాతకంలో స్థానం" : g.locale === "hi" ? "कुंडली में स्थान" : "In your chart"}>{g.locale === "te" ? `${SIGN_TE[p.sign] ?? p.sign} · ${p.house}వ ఇల్లు` : `${p.sign} · ${g.locale === "hi" ? "भाव" : "House"} ${p.house}`}</Fact> : null}
@@ -167,7 +166,7 @@ function Planets({ g }: { g: V7Guide4 }) {
           <Fact label={c("nature")}>{p.nature}</Fact>
           {p.rows.map((r) => <Fact key={r.k} label={ROW_T[g.locale === "te" ? "te" : "en"][r.k] ?? r.k}>{r.v}</Fact>)}
         </div>
-        </ShareUnit>
+        </div>
       ) : null}
     </section>
   );
@@ -291,8 +290,7 @@ function AdRow({ a, g }: { a: V7GAd; g: V7Guide4 }) {
         </span>
       </button>
       {open ? (
-        <ShareUnit source="life" title={a.title || pn(a.planet)} line={a.story ?? ""} planet={a.planet} className="border-t border-line/70">
-        <div className="space-y-1 px-4 pb-4 pt-2">
+        <div className="border-t border-line/70">        <div className="space-y-1 px-4 pb-4 pt-2">
           {shownAbove ? <a href="#now" className="reading-link">{c("nowCard")} ↑</a>
             : a.story ? <p className="pt-1 text-body leading-relaxed text-ink">{a.story}</p> : null}
           {cur && !shownAbove && a.suggestion ? (
@@ -324,7 +322,7 @@ function AdRow({ a, g }: { a: V7GAd; g: V7Guide4 }) {
             </div>
           ) : null}
         </div>
-        </ShareUnit>
+        </div>
       ) : null}
     </li>
   );
@@ -351,8 +349,7 @@ function MdCard({ m, g }: { m: V7GMd; g: V7Guide4 }) {
         </span>
       </button>
       {open ? (
-        <ShareUnit source="life" title={m.title || pn(m.planet)} line={m.gist ?? ""} planet={m.planet} className="border-t border-line/70">
-        <div className="px-4 pb-4 pt-2">
+        <div className="border-t border-line/70">        <div className="px-4 pb-4 pt-2">
           {m.gist && !(cur && g.phases?.some(x => liveTense(x) === "current")) ? <p className="pt-1 text-body leading-relaxed text-ink">{m.gist}</p> : null}
           {m.best_heavy ? <p className="mt-1.5 text-small leading-relaxed text-ink-secondary" data-testid="guide-best-heavy">{m.best_heavy}</p> : null}
           <ol className="mt-2 space-y-1">
@@ -366,7 +363,7 @@ function MdCard({ m, g }: { m: V7GMd; g: V7Guide4 }) {
           <p className="pb-2 pt-3 text-xs font-semibold text-gold-text">{c("subs")}</p>
           <ol className="space-y-2">{m.ads.map((a) => <AdRow key={a.id} a={a} g={g} />)}</ol>
         </div>
-        </ShareUnit>
+        </div>
       ) : null}
     </section>
   );

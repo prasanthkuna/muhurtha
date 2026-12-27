@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { grahaName } from "@/design-system/graha";
-import { ShareUnit } from "@/components/share/share-unit";
 import { useLocale } from "@/context/locale-context";
 import type { V7Balance, V7Guide4, V7Phase, V7RemedyItem } from "@/lib/v7";
 import { IconMedallion } from "./icons";
@@ -18,17 +17,15 @@ const COPY: Record<L, Record<string, string>> = {
 };
 const useC = () => { const { locale } = useLocale(); const l = (["en", "te", "hi"].includes(locale) ? locale : "en") as L; return (k: string) => COPY[l][k] ?? COPY.en[k] ?? k; };
 
-function Item({ x, title }: { x: V7RemedyItem; title: string }) {
+function Item({ x }: { x: V7RemedyItem }) {
   return (
-    <ShareUnit source="decode" title={title} line={x.text} planet={x.planet}>
-      <li className="flex gap-3" data-testid={"remedy-" + x.kind + "-" + x.planet}>
+    <li className="flex gap-3" data-testid={"remedy-" + x.kind + "-" + x.planet}>
         <IconMedallion kind="force" id={x.planet} size="sm" className="mt-0.5" />
         <div className="min-w-0">
           <p className="text-body leading-relaxed text-ink">{x.text}</p>
           <p className="mt-0.5 text-small leading-relaxed text-ink-tertiary">{x.why}</p>
         </div>
       </li>
-    </ShareUnit>
   );
 }
 
@@ -38,9 +35,9 @@ export function YourBalance({ b }: { b: V7Balance }) {
   return (
     <section className={tile + " space-y-4"} data-testid="v7-balance">
       <h2 className="font-serif text-xl text-ink">{c("balance")}</h2>
-      {b.lifelong.length ? (<div><p className={label}>{c("lifelong")}</p><ul className="mt-2 space-y-3">{b.lifelong.map((x, i) => <Item key={"l" + i} x={x} title={c("balance")} />)}</ul></div>) : null}
-      {b.phase.length ? (<div><p className={label}>{c("phase")}</p><ul className="mt-2 space-y-3">{b.phase.map((x, i) => <Item key={"p" + i} x={x} title={c("phase")} />)}</ul></div>) : null}
-      {b.daily ? (<div><p className={label}>{c("daily")}</p><ul className="mt-2 space-y-3"><Item x={b.daily} title={c("daily")} /></ul></div>) : null}
+      {b.lifelong.length ? (<div><p className={label}>{c("lifelong")}</p><ul className="mt-2 space-y-3">{b.lifelong.map((x, i) => <Item key={"l" + i} x={x} />)}</ul></div>) : null}
+      {b.phase.length ? (<div><p className={label}>{c("phase")}</p><ul className="mt-2 space-y-3">{b.phase.map((x, i) => <Item key={"p" + i} x={x} />)}</ul></div>) : null}
+      {b.daily ? (<div><p className={label}>{c("daily")}</p><ul className="mt-2 space-y-3"><Item x={b.daily} /></ul></div>) : null}
       <div className="border-t border-line/70 pt-3">
         <p className={label}>{c("stone")}</p>
         <p className="mt-1 text-sm leading-relaxed text-ink-secondary">{b.stone ? b.stone.text : b.stone_note}</p>
@@ -80,8 +77,7 @@ export function PhaseSwitcher({ g }: { g: V7Guide4 }) {
             className={"min-h-10 flex-1 rounded-full text-sm font-semibold " + (x.key === p.key ? "bg-ink text-paper" : "text-ink-secondary")}>{c(x.key)}</button>
         ))}
       </div>
-      <ShareUnit source="life" title={ad?.title || c(p.key)} line={ad?.story || ad?.title || ""} planet={p.ad} className="mt-4">
-        <div  data-testid={"phase-card-" + p.key}>
+      <div className="mt-4">        <div  data-testid={"phase-card-" + p.key}>
           <div className="flex items-center gap-3">
             <span className="flex -space-x-2"><IconMedallion kind="force" id={p.md} size="sm" className="bg-paper" /><IconMedallion kind="force" id={p.ad} size="md" active /></span>
             <p className="text-small font-semibold text-ink-secondary">{fmt(p.start_iso, locale)} – {fmt(p.end_iso, locale)}</p>
@@ -93,25 +89,21 @@ export function PhaseSwitcher({ g }: { g: V7Guide4 }) {
           {p.key === "current" && ad?.suggestion ? <p className="mt-3 border-l-2 border-gold-accent pl-3 text-body leading-relaxed text-ink-secondary">{ad.suggestion}</p> : null}
           {p.key === "next" && ad?.tip ? <p className="mt-2 text-sm text-ink-secondary">{ad.tip}</p> : null}
         </div>
-      </ShareUnit>
+      </div>
       {p.open || p.heavy ? (
         <div className="mt-3 grid gap-2" data-testid="phase-windows">
           {p.open ? (
-            <ShareUnit source="life" title={c("open")} line={p.open.label} planet={p.ad}>
-              <div className="rounded-xl border border-line bg-paper px-3 py-2"><p className="text-xs font-semibold uppercase tracking-wide text-gold-text">{c("open")}</p><p className="text-body font-semibold text-ink">{p.open.label}</p></div>
-            </ShareUnit>
+            <div className="rounded-xl border border-line bg-paper px-3 py-2"><p className="text-xs font-semibold uppercase tracking-wide text-gold-text">{c("open")}</p><p className="text-body font-semibold text-ink">{p.open.label}</p></div>
           ) : null}
           {p.heavy ? (
-            <ShareUnit source="life" title={c("heavy")} line={p.heavy.label} planet={p.ad}>
-              <div className="rounded-xl border border-line bg-paper px-3 py-2"><p className="text-xs font-semibold uppercase tracking-wide text-ink-tertiary">{c("heavy")}</p><p className="text-body font-semibold text-ink">{p.heavy.label}</p></div>
-            </ShareUnit>
+            <div className="rounded-xl border border-line bg-paper px-3 py-2"><p className="text-xs font-semibold uppercase tracking-wide text-ink-tertiary">{c("heavy")}</p><p className="text-body font-semibold text-ink">{p.heavy.label}</p></div>
           ) : null}
         </div>
       ) : null}
       {p.remedies?.length ? (
         <div className="mt-4 border-t border-line/70 pt-3">
           <p className={label}>{c("helps")}</p>
-          <ul className="mt-2 space-y-3">{p.remedies.map((x, i) => <Item key={i} x={x} title={c("helps")} />)}</ul>
+          <ul className="mt-2 space-y-3">{p.remedies.map((x, i) => <Item key={i} x={x} />)}</ul>
         </div>
       ) : null}
     </section>

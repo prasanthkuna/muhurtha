@@ -1,34 +1,32 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:screenshot/screenshot.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../app/muh_theme.dart';
-import '../../design_system/design_system.dart';
 import '../analytics/app_analytics.dart';
 import '../config/env.dart';
 import '../config/marketing_urls.dart';
+import '../data/active_chart_profile.dart';
 import '../data/muhurtha_engine_api.dart';
 import '../locale/locale_provider.dart';
-import '../../shared/widgets/muhurtha_loading_view.dart';
-import '../../shared/widgets/editorial/muh_share_preview.dart';
-import '../../shared/widgets/share_story_card.dart';
 
 final shareCardServiceProvider = Provider<ShareCardService>((ref) {
   return ShareCardService(ref);
 });
 
+/// Native uses the same stateless private PNG preview, typed payload, explicit
+/// publication consent, server validation, deduplication and canonical /s link
+/// as the PWA. No birth profile, raw answer, source ID or account name is sent.
 class ShareCardService {
   ShareCardService(this._ref);
-
   final Ref _ref;
-  final ScreenshotController _controller = ScreenshotController();
   bool _sharing = false;
-  OverlayEntry? _shareOverlay;
 
   Future<void> shareInsight({
     required BuildContext context,
@@ -37,29 +35,13 @@ class ShareCardService {
     String? sourceId,
     String? sectionLabel,
   }) async {
-    await shareExact(
-      context: context,
-      title: _first(payload, const ['title', 'headline'],
-          _sectionLabel(_resolveShareLocale(), sourceType)),
-      body: _first(
-        payload,
-        const [
-          'body',
-          'shareHook',
-          'highlight',
-          'directAnswer',
-          'actionLine',
-          'summary',
-          'simpleLine',
-        ],
-        _sectionLabel(_resolveShareLocale(), sourceType),
-      ),
-      contextLine: _first(payload, const ['context', 'period_label', 'period'], ''),
-      sourceType: sourceType,
-      sourceId: sourceId,
-      sectionLabel: sectionLabel,
-      serverPayload: payload,
-    );
+    final title = payload['title']?.toString().trim() ?? 'Muhūrta';
+    final body = sourceType == 'ask_answer'
+        ? payload['shareHook']?.toString().trim() ?? ''
+        : _first(payload, const ['body', 'shareHook', 'highlight', 'summary', 'simpleLine']);
+    // Never use a private question or direct answer as the default shared excerpt.
+    if (body.isEmpty) throw StateError('No shareable excerpt is available.');
+    await shareExact(context: context, title: title, body: body, sourceType: sourceType, sourceId: sourceId, sectionLabel: sectionLabel);
   }
 
   Future<void> shareExact({
@@ -73,294 +55,208 @@ class ShareCardService {
     Map<String, Object?>? serverPayload,
   }) async {
     if (_sharing) return;
+    if (!Env.hasSupabase) throw StateError('Sign in to share.');
+    // Native has no consent UI for a saved child/partner/friend chart yet.
+    if (_ref.read(activeChartProfileIdProvider) != null) {
+      throw StateError('Switch to your own reading to share a card.');
+    }
     _sharing = true;
     try {
-      final locale = _resolveShareLocale();
+      final locale = _ref.read(birthPackProvider).valueOrNull?.locale ??
+          _ref.read(localeProvider).languageCode;
+      final draft = nativeShareDraft(
+        sourceType: sourceType, locale: locale, title: title, body: body,
+        contextLine: contextLine,
+      );
+      await _ref.read(appAnalyticsProvider).shareTapped(sourceType: sourceType);
+      if (!context.mounted) return;
+      await _ref.read(appAnalyticsProvider).sharePreviewOpened(sourceType: sourceType);
       if (!context.mounted) return;
 
-      await _ref.read(appAnalyticsProvider).shareTapped(
-            sourceType: sourceType,
-            sourceId: sourceId,
-          );
-
-      final shareTitle = title.trim();
-      final shareBody = body.trim();
-      final shareEyebrow = contextLine.trim();
-
-      ShareCardResult? registered;
-      if (Env.hasSupabase) {
-        try {
-          final api = _ref.read(muhurthaEngineApiProvider);
-          if (api != null) {
-            registered = await api.shareCardGenerate(
-              sourceType: sourceType,
-              sourceId: sourceId,
-              payload: serverPayload ??
-                  <String, Object?>{
-                    'title': shareTitle,
-                    'body': shareBody,
-                    if (shareEyebrow.isNotEmpty) 'context': shareEyebrow,
-                    'shareHook': shareBody,
-                  },
-            );
-          }
-        } catch (e) {
-          await _ref.read(appAnalyticsProvider).shareFailed(
-                sourceType: sourceType,
-                reason: e.toString(),
-              );
-          rethrow;
-        }
-      }
-
-      if (!context.mounted) return;
-
-      await _ref.read(appAnalyticsProvider).sharePreviewOpened(
-            sourceType: sourceType,
-          );
-
-      final approved = await showModalBottomSheet<bool>(
+      final selection = await showModalBottomSheet<_Choice>(
         context: context,
         isScrollControlled: true,
-        backgroundColor: MuhColors.paper,
-        builder: (ctx) => MuhSharePreview(
-          title: registered?.shareTitle ?? shareTitle,
-          body: registered?.shareBody ?? shareBody,
-          redacted: true,
-          onCancel: () => Navigator.pop(ctx, false),
-          onShare: () => Navigator.pop(ctx, true),
+        useSafeArea: true,
+        builder: (_) => _NativeSharePreview(
+          locale: locale,
+          load: (size) => _request('/api/share/preview', {...draft, 'size': size}, image: true),
         ),
       );
-      if (approved != true || !context.mounted) return;
+      if (selection == null || !context.mounted) return;
 
-      _insertShareOverlay(context);
-
-      final id = registered?.id ??
-          (sourceId?.trim().isNotEmpty == true
-              ? sourceId!.trim()
-              : DateTime.now().millisecondsSinceEpoch.toString())
-              .replaceAll(RegExp(r'[^a-zA-Z0-9_-]+'), '-');
-
-      final brand = _brand(locale);
-      await _ensureShareFonts(locale);
-      final theme = MuhTheme.darkForLocale(Locale(locale));
-      final card = Directionality(
-        textDirection: TextDirection.ltr,
-        child: Theme(
-          data: theme,
-          child: Material(
-            type: MaterialType.transparency,
-            child: ShareStoryCard(
-              title: registered?.shareTitle ?? shareTitle,
-              body: registered?.shareBody ?? shareBody,
-              eyebrow: (registered?.shareContext ?? shareEyebrow).isNotEmpty
-                  ? (registered?.shareContext ?? shareEyebrow)
-                  : null,
-              brandLabel: brand,
-              downloadLink: MarketingUrls.playStoreLabel,
-              footerTagline: _footer(locale),
-              sectionLabel:
-                  sectionLabel ?? _sectionLabel(locale, sourceType),
-            ),
-          ),
-        ),
-      );
-
-      final bytes = await _controller.captureFromLongWidget(
-        card,
-        pixelRatio: 3,
-        delay: const Duration(milliseconds: 120),
-        constraints: const BoxConstraints(maxWidth: ShareStoryCard.cardWidth),
-      );
-
-      final tempDir = await getTemporaryDirectory();
-      final file =
-          File('${tempDir.path}${Platform.pathSeparator}muhurta-$id.png');
-      await file.writeAsBytes(bytes, flush: true);
-
-      _removeShareOverlay();
-
+      final published = await _request('/api/share', {...draft, 'publicConsent': true});
+      final json = jsonDecode(utf8.decode(published)) as Map<String, dynamic>;
+      final id = json['id']?.toString() ?? '';
+      final uri = MarketingUrls.publicShareUri(id);
+      if (uri == null) throw StateError('Sharing did not return a valid card.');
+      final caption = json['caption']?.toString() ?? uri.toString();
       if (!context.mounted) return;
-
-      final box = context.findRenderObject() as RenderBox?;
-      final origin = box == null
-          ? null
-          : box.localToGlobal(Offset.zero) & box.size;
-
-      final shareText = _composeShareText(
-        registered: registered,
-        locale: locale,
-        title: shareTitle,
-        body: shareBody,
-      );
-
-      await Share.shareXFiles(
-        [XFile(file.path, mimeType: 'image/png')],
-        text: shareText,
-        sharePositionOrigin: origin,
-      );
-
-      if (registered != null) {
-        await _ref.read(appAnalyticsProvider).shareCompleted(
-              sourceType: sourceType,
-              shareId: registered.id,
-            );
+      if (selection.copyLink) {
+        await Clipboard.setData(ClipboardData(text: uri.toString()));
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_copy(locale)['copied']!)));
+        }
+        await _ref.read(appAnalyticsProvider).shareCompleted(sourceType: sourceType, shareId: id);
+      } else {
+        final box = context.findRenderObject() as RenderBox?;
+        final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+        final result = await Share.shareXFiles(
+          [XFile.fromData(selection.bytes, mimeType: 'image/png', name: 'muhurta-${selection.size}.png')],
+          text: caption,
+          sharePositionOrigin: origin,
+        );
+        if (result.status == ShareResultStatus.success) {
+          await _ref.read(appAnalyticsProvider).shareCompleted(sourceType: sourceType, shareId: id);
+        }
       }
-    } catch (e) {
-      await _ref.read(appAnalyticsProvider).shareFailed(
-            sourceType: sourceType,
-            reason: e.toString(),
-          );
+      // If the OS cancels after explicit publication, the link remains in My shared cards
+      // for owner management. We never claim that a recipient actually opened it.
+    } catch (_) {
+      await _ref.read(appAnalyticsProvider).shareFailed(sourceType: sourceType, reason: 'share_unavailable');
       rethrow;
-    } finally {
-      _sharing = false;
-      _removeShareOverlay();
-    }
+    } finally { _sharing = false; }
   }
 
-  String _composeShareText({
-    required ShareCardResult? registered,
-    required String locale,
-    required String title,
-    required String body,
-  }) {
-    if (registered != null && registered.shareText.trim().isNotEmpty) {
-      return '${registered.shareText.trim()}\n\n${MarketingUrls.playStoreLabel}\n${MarketingUrls.playStoreListing}';
-    }
-    final brand = _brand(locale);
-    final link = MarketingUrls.playStoreListing;
-    return '$brand\n\n$title\n$body\n\n${_checkYours(locale)}\n$link';
+  Future<Uint8List> _request(String path, Map<String, Object?> data, {bool image = false}) async {
+    final session = Supabase.instance.client.auth.currentSession;
+    if (session == null) throw StateError('Sign in to share.');
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 12);
+    try {
+      final uri = Uri.parse('${MarketingUrls.publicSiteBase}$path');
+      final request = await client.postUrl(uri).timeout(const Duration(seconds: 15));
+      // Do not forward an access token across redirects.
+      request.followRedirects = false;
+      request.headers.contentType = ContentType.json;
+      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer ${session.accessToken}');
+      request.write(jsonEncode(data));
+      final response = await request.close().timeout(const Duration(seconds: 20));
+      if (response.statusCode != 200) {
+        await response.drain<void>();
+        if (response.statusCode == 401) throw StateError('Sign in again to share.');
+        if (response.statusCode == 400) throw StateError('This content cannot safely be shared.');
+        throw StateError('Sharing is unavailable. Please try again.');
+      }
+      if (image && response.headers.contentType?.mimeType != 'image/png') {
+        await response.drain<void>();
+        throw StateError('Card preview is unavailable.');
+      }
+      final bytes = BytesBuilder(copy: false);
+      await for (final chunk in response.timeout(const Duration(seconds: 20))) {
+        bytes.add(chunk);
+        if (bytes.length > 8 * 1024 * 1024) throw StateError('Card is too large.');
+      }
+      return bytes.takeBytes();
+    } finally { client.close(force: true); }
   }
+}
 
-  String _checkYours(String locale) {
-    return switch (locale.toLowerCase()) {
-      'te' => 'నీదీ చూడండి',
-      'hi' => 'अपना भी देखें',
-      _ => 'Check yours',
-    };
+Map<String, Object?> nativeShareDraft({
+  required String sourceType, required String locale, required String title,
+  required String body, String contextLine = '',
+}) {
+  final source = switch (sourceType) {
+    'quick_proof' => 'past',
+    'journey_phase' => 'forecast',
+    'today_one_line' || 'remedy' => 'today',
+    'purpose_result' => 'calendar',
+    'ask_answer' => 'ask',
+    _ => 'you',
+  };
+  // Server owns the exact length and privacy guard. Do not include raw serverPayload,
+  // names, source IDs, dates of birth or free-text question context.
+  return {
+    'locale': locale == 'te' || locale == 'hi' ? locale : 'en',
+    'source': source,
+    'type': switch (source) {
+      'calendar' => 'timing',
+      'today' => 'today',
+      'forecast' || 'past' => 'chapter',
+      'ask' => 'ask',
+      _ => 'decode',
+    },
+    'data': {
+      'title': title.trim(),
+      'body': body.trim(),
+      if (contextLine.trim().isNotEmpty && source != 'ask') 'subtitle': contextLine.trim(),
+      if (source == 'calendar') 'approximate': true,
+    },
+  };
+}
+
+String _first(Map<String, Object?> payload, List<String> keys) {
+  for (final k in keys) {
+    final value = payload[k]?.toString().trim() ?? '';
+    if (value.isNotEmpty) return value;
   }
+  return '';
+}
 
-  String _resolveShareLocale() {
-    final packLocale = _ref.read(birthPackProvider).valueOrNull?.locale;
-    if (packLocale != null && packLocale.trim().isNotEmpty) {
-      return packLocale.trim().toLowerCase();
-    }
-    return _ref.read(localeProvider).languageCode.toLowerCase();
-  }
+Map<String, String> _copy(String locale) => switch (locale) {
+  'te' => {'title': 'షేర్ చేసే కార్డ్', 'post': 'పోస్ట్ 4:5', 'status': 'స్టేటస్ 9:16', 'note': 'లింక్ ఉన్న ఎవరైనా ఈ కార్డ్ చూడగలరు. వ్యక్తిగత వివరాలు లేవని చూసుకోండి. సేవ్ చేసిన చిత్రాన్ని తర్వాత తొలగించలేం.', 'share': 'ఇమేజ్ షేర్', 'copy': 'లింక్ కాపీ', 'copied': 'లింక్ కాపీ అయింది', 'retry': 'మళ్లీ ప్రయత్నించండి', 'failed': 'కార్డ్ తయారు కాలేదు లేదా ఇందులో వ్యక్తిగత వివరాలు ఉన్నాయి.'},
+  'hi' => {'title': 'साझा करने का कार्ड', 'post': 'पोस्ट 4:5', 'status': 'स्टेटस 9:16', 'note': 'लिंक वाला कोई भी यह कार्ड देख सकेगा। निजी विवरण न हों। सेव की गई तस्वीर वापस नहीं ली जा सकती।', 'share': 'तस्वीर शेयर करें', 'copy': 'लिंक कॉपी करें', 'copied': 'लिंक कॉपी हुआ', 'retry': 'फिर कोशिश करें', 'failed': 'कार्ड नहीं बन सका या उसमें निजी विवरण हैं।'},
+  _ => {'title': 'Share preview', 'post': 'Post 4:5', 'status': 'Status 9:16', 'note': 'Anyone with the link can see this card. Check that it has no private details. Saved images cannot be recalled.', 'share': 'Share image', 'copy': 'Copy link', 'copied': 'Link copied', 'retry': 'Try again', 'failed': 'The card could not be prepared or contains private information.'},
+};
 
-  Future<void> _ensureShareFonts(String locale) async {
-    switch (locale.toLowerCase()) {
-      case 'te':
-        await GoogleFonts.pendingFonts([GoogleFonts.notoSansTelugu()]);
-        return;
-      case 'hi':
-        await GoogleFonts.pendingFonts([GoogleFonts.notoSansDevanagari()]);
-        return;
-      default:
-        await GoogleFonts.pendingFonts([
-          GoogleFonts.fraunces(),
-          GoogleFonts.instrumentSans(),
-        ]);
-    }
-  }
+class _Choice {
+  const _Choice(this.bytes, this.size, {required this.copyLink});
+  final Uint8List bytes;
+  final String size;
+  final bool copyLink;
+}
 
-  void _insertShareOverlay(BuildContext context) {
-    _removeShareOverlay();
-    final overlay = Overlay.of(context, rootOverlay: true);
-    _shareOverlay = OverlayEntry(
-      builder: (_) => PopScope(
-        canPop: false,
-        child: Material(
-          color: MuhColors.bg.withValues(alpha: 0.72),
-          child: const Center(
-            child: MuhurthaLoadingView(
-              mode: MuhurthaLoadingMode.share,
-              compact: true,
-            ),
-          ),
-        ),
-      ),
-    );
-    overlay.insert(_shareOverlay!);
-  }
+class _NativeSharePreview extends StatefulWidget {
+  const _NativeSharePreview({required this.locale, required this.load});
+  final String locale;
+  final Future<Uint8List> Function(String size) load;
+  @override
+  State<_NativeSharePreview> createState() => _NativeSharePreviewState();
+}
 
-  void _removeShareOverlay() {
-    _shareOverlay?.remove();
-    _shareOverlay = null;
-  }
+class _NativeSharePreviewState extends State<_NativeSharePreview> {
+  String _size = 'feed';
+  late Future<Uint8List> _image;
+  @override
+  void initState() { super.initState(); _image = widget.load(_size); }
+  void _select(String size) { setState(() { _size = size; _image = widget.load(size); }); }
 
-  String _first(
-    Map<String, Object?> payload,
-    List<String> keys,
-    String fallback,
-  ) {
-    for (final key in keys) {
-      final value = payload[key]?.toString().trim();
-      if (value != null && value.isNotEmpty) return value;
-    }
-    final sentences = payload['sentences'];
-    if (sentences is List && sentences.isNotEmpty) {
-      final first = sentences.first.toString().trim();
-      if (first.isNotEmpty) return first;
-    }
-    return fallback;
-  }
-
-  String _brand(String locale) {
-    return switch (locale.toLowerCase()) {
-      'te' => 'ముహూర్త',
-      'hi' => 'मुहूर्त',
-      _ => 'Muhūrta',
-    };
-  }
-
-  String _sectionLabel(String locale, String sourceType) {
-    const en = {
-      'quick_proof': 'Past phase',
-      'today_one_line': 'Today',
-      'ask_answer': 'Ask answer',
-      'purpose_result': 'Timing check',
-      'journey_phase': 'Life map',
-      'remedy': 'Remedy',
-      'generic_card': 'Decode',
-      'decode': 'Decode',
-      'natal_luck': 'Natal luck',
-    };
-    const hi = {
-      'quick_proof': 'पिछला चरण',
-      'today_one_line': 'आज',
-      'ask_answer': 'जवाब',
-      'purpose_result': 'समय जांच',
-      'journey_phase': 'लाइफ मैप',
-      'remedy': 'उपाय',
-      'generic_card': 'डिकोड',
-      'decode': 'डिकोड',
-      'natal_luck': 'नैटल लक',
-    };
-    const te = {
-      'quick_proof': 'గత దశ',
-      'today_one_line': 'ఈరోజు',
-      'ask_answer': 'సమాధానం',
-      'purpose_result': 'టైమింగ్ చెక్',
-      'journey_phase': 'లైఫ్ మ్యాప్',
-      'remedy': 'పరిహారం',
-      'generic_card': 'డీకోడ్',
-      'decode': 'డీకోడ్',
-      'natal_luck': 'జన్మ లక్',
-    };
-    final map = switch (locale.toLowerCase()) {
-      'te' => te,
-      'hi' => hi,
-      _ => en,
-    };
-    return map[sourceType] ?? en[sourceType] ?? 'Decode';
-  }
-
-  String _footer(String locale) {
-    return switch (locale.toLowerCase()) {
-      'te' => 'చంద్ర రాశి ఆధారిత భారతీయ జ్యోతిష్యం',
-      'hi' => 'चंद्र राशि आधारित भारतीय ज्योतिष',
-      _ => 'Moon-based Indian astrology',
-    };
+  @override
+  Widget build(BuildContext context) {
+    final c = _copy(widget.locale);
+    return SafeArea(child: Padding(
+      padding: const EdgeInsets.all(18),
+      child: SingleChildScrollView(child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            Expanded(child: Text(c['title']!, style: Theme.of(context).textTheme.titleLarge)),
+            IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.of(context).pop(), tooltip: MaterialLocalizations.of(context).closeButtonTooltip),
+          ]),
+          Wrap(spacing: 8, children: [
+            ChoiceChip(label: Text(c['post']!), selected: _size == 'feed', onSelected: (_) => _select('feed')),
+            ChoiceChip(label: Text(c['status']!), selected: _size == 'story', onSelected: (_) => _select('story')),
+          ]),
+          const SizedBox(height: 12),
+          FutureBuilder<Uint8List>(future: _image, builder: (context, snap) {
+            if (snap.connectionState != ConnectionState.done) {
+              return const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()));
+            }
+            if (snap.hasError || !snap.hasData) {
+              return Column(children: [Text(c['failed']!), TextButton(onPressed: () => _select(_size), child: Text(c['retry']!))]);
+            }
+            final bytes = snap.data!;
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              SizedBox(height: MediaQuery.sizeOf(context).height * .43,
+                child: Image.memory(bytes, fit: BoxFit.contain, gaplessPlayback: false)),
+              const SizedBox(height: 12),
+              Text(c['note']!, style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 12),
+              FilledButton(onPressed: () => Navigator.of(context).pop(_Choice(bytes, _size, copyLink: false)), child: Text(c['share']!)),
+              OutlinedButton(onPressed: () => Navigator.of(context).pop(_Choice(bytes, _size, copyLink: true)), child: Text(c['copy']!)),
+            ]);
+          }),
+        ],
+      )),
+    ));
   }
 }
