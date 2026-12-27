@@ -136,6 +136,9 @@ supabase/functions/muhurtha-api/openrouter_model_smoke.ts
 
 # --- Docs: local phone dumps (use curated assets if needed for docs) ---
 docs/screenshots/
+# Device audit captures show a signed-in account; keep them local.
+app/test/audit/**/*.png
+app/test/_audit_phone_current.png
 
 # --- Local dev scripts (read API keys from supabase/.env) ---
 scripts/compare-nemotron-models.ps1

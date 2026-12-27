@@ -8,10 +8,10 @@ import { selectRemedies } from "./remedy_engine.ts";
 
 const HYD = { zone: "Asia/Kolkata", lat: 17.385, lng: 78.4867 };
 const DAY = { zone: HYD.zone, latitude: HYD.lat, longitude: HYD.lng };
-const birth = new Date("1992-10-24T07:04:00Z");
+const birth = new Date("1985-06-19T13:10:00Z");
 
-function owner() {
-  const n = natalGrahas(birth, 16.441, 80.9926, true);
+function sampleChart() {
+  const n = natalGrahas(birth, 13.0827, 80.2707, true);
   return buildChart({ grahas: n.grahas, lagnaLon: n.lagna?.lon ?? null, exact: true, birth: birth.getTime() });
 }
 
@@ -49,20 +49,20 @@ Deno.test("festivals: Vaikuntha Ekadashi and star days", () => {
   assert(bday?.startsWith("2027-"), bday ?? "");
 });
 
-Deno.test("forecast for the owner chart is plain and dated", () => {
-  const c = owner();
+Deno.test("forecast for a synthetic chart is plain and dated", () => {
+  const c = sampleChart();
   const now = Date.parse("2026-12-17T06:00:00Z");
   const f = buildForecast(c, now, DAY);
-  assertEquals(f.identity.star.en, "Hasta");
-  assertEquals(f.identity.pada, 2);
-  assertEquals(f.identity.syllable, "Sha");
+  assertEquals(f.identity.star.en, "Ardra");
+  assertEquals(f.identity.pada, 4);
+  assertEquals(f.identity.syllable, "Chha");
   assertEquals(f.sadeSati.on, false);
   assert(f.bestWindow && f.bestWindow.from >= "2027-01-01" && f.bestWindow.from <= "2027-02-15", JSON.stringify(f.bestWindow));
   assertEquals(f.areas.length, 5);
   assertEquals(f.months.length, 12);
   assert(f.past.length >= 4, String(f.past.length));
-  assert(f.past.some((l) => l.from?.startsWith("2006")), JSON.stringify(f.past.map((l) => l.from)));
-  assert(f.sadeSati.line.en.includes("2036"));
+  assert(f.past.some((l) => l.from?.startsWith("2009")), JSON.stringify(f.past.map((l) => l.from)));
+  assert(f.sadeSati.line.en.includes("2029"));
   assert(f.areas[0]!.lines.some((l) => l.from === f.bestWindow!.from));
   assert(f.moneyDays.some((d) => d.kind === "collect"));
   const spoken = [f.running.line.en, ...f.areas.flatMap((a) => [a.headline.en, ...a.lines.map((l) => l.text.en)])].join(" ");

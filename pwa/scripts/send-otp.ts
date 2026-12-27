@@ -1,7 +1,11 @@
-/** bun run scripts/send-otp.ts [10-digit-phone] */
+/** bun run scripts/send-otp.ts <10-digit-phone> */
 import { createClient } from "@supabase/supabase-js";
 
-const phoneArg = process.argv[2] ?? "9008393030";
+const phoneArg = process.argv[2] ?? process.env.MUHURTA_E2E_PHONE;
+if (!phoneArg) {
+  console.error("Usage: bun run scripts/send-otp.ts <10-digit-phone>");
+  process.exit(1);
+}
 const phone = phoneArg.startsWith("+") ? phoneArg : `+91${phoneArg.replace(/\D/g, "")}`;
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;

@@ -385,26 +385,26 @@ Deno.test("English and Telugu meaning drift catches a missing topic or an extra 
   assert(meaningDrift(enChild, extraFriends).some((f) => f.at === "you.ychild" && (f.reason === "te_extra_claim" || f.reason === "te_extra_topic")));
 });
 
-Deno.test("owner-like past keeps every recent sub-period and forecast advice is period-specific", () => {
-  const birth = Date.parse("1992-10-24T07:04:00Z");
-  const n = natalGrahas(new Date(birth), 16.441, 80.9926, true);
-  const owner = buildChart({ grahas: n.grahas, lagnaLon: n.lagna!.lon, exact: true, birth });
-  const plan = buildStoryPlan(owner, now);
-  assertEquals(pastTimelineGaps(plan.past, owner.birth, now), []);
-  assert(plan.past.some((p) => p.years.includes("2013") && p.years.includes("2015")), plan.past.map((p) => p.years).join(","));
-  const ketu = plan.past.find((p) => p.years.startsWith("2015"));
-  const mercury = plan.past.find((p) => p.years.includes("2013"));
-  assert(ketu && mercury);
-  assert(ketu.notes.join(" ").includes("study, speech") || ketu.notes.join(" ").includes("practical decisions") || ketu.facts?.change.includes("study") || ketu.notes.some((n) => /inner emphasis|longer chapter/.test(n)));
-  assertEquals(plan.youAreas.find((a) => a.id === "yfamily")?.strength, "mixed");
-  assertEquals(plan.youAreas.find((a) => a.id === "ytravel")?.strength, "weak");
+Deno.test("synthetic-chart past keeps every recent sub-period and forecast advice is period-specific", () => {
+  const birth = Date.parse("1985-06-19T13:10:00Z");
+  const n = natalGrahas(new Date(birth), 13.0827, 80.2707, true);
+  const sample = buildChart({ grahas: n.grahas, lagnaLon: n.lagna!.lon, exact: true, birth });
+  const plan = buildStoryPlan(sample, now);
+  assertEquals(pastTimelineGaps(plan.past, sample.birth, now), []);
+  assert(plan.past.some((p) => p.years.includes("2022") && p.years.includes("2024")), plan.past.map((p) => p.years).join(","));
+  const mercury = plan.past.find((p) => p.years.startsWith("2024"));
+  const jupiter = plan.past.find((p) => p.years.startsWith("2022"));
+  assert(mercury && jupiter);
+  assert(mercury.notes.join(" ").includes("study, speech") || mercury.notes.join(" ").includes("practical decisions") || mercury.facts?.change.includes("study") || mercury.notes.some((n) => /inner emphasis|longer chapter/.test(n)));
+  assertEquals(plan.youAreas.find((a) => a.id === "yfamily")?.strength, "strong");
+  assertEquals(plan.youAreas.find((a) => a.id === "ytravel")?.strength, "mixed");
   assert(!plan.youAreas.find((a) => a.id === "ychild")?.notes[0]?.includes("Ideas come easily"));
   assert(plan.youAreas.find((a) => a.id === "ytravel")?.notes.some((n) => /journey|distance|time away/i.test(n)));
-  assert(plan.next.from.startsWith("Oct"));
+  assert(plan.next.from.startsWith("Mar"));
   assert(!plan.yearAreas.some((a) => /this week/.test(a.help)));
   assert(plan.yearAreas[2].notes.some((n) => /following sub-period|coming stretch/.test(n)));
-  const drafts = pastAdPhases(owner, now, true);
-  assertEquals(pastTimelineGaps(drafts, owner.birth, now), []);
+  const drafts = pastAdPhases(sample, now, true);
+  assertEquals(pastTimelineGaps(drafts, sample.birth, now), []);
 });
 
 Deno.test("a failed check still returns the draft text", async () => {

@@ -1,12 +1,12 @@
-/** bun run scripts/verify-otp.ts <6-digit-otp> [phone] */
+/** bun run scripts/verify-otp.ts <6-digit-otp> <phone> */
 import { mkdirSync, writeFileSync } from "fs";
 import { join } from "path";
 import { createClient } from "@supabase/supabase-js";
 
 const token = process.argv[2];
-const phoneArg = process.argv[3] ?? "9008393030";
-if (!token) {
-  console.error("Usage: bun run scripts/verify-otp.ts <otp> [phone]");
+const phoneArg = process.argv[3] ?? process.env.MUHURTA_E2E_PHONE;
+if (!token || !phoneArg) {
+  console.error("Usage: bun run scripts/verify-otp.ts <otp> <phone>");
   process.exit(1);
 }
 

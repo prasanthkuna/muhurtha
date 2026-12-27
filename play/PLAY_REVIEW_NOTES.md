@@ -19,7 +19,7 @@ Paste into **Release notes** or **App access / Review instructions** when Google
 
 | Field | Value |
 |-------|--------|
-| Test phone | `+919008393030` |
+| Test phone | `<test phone number>` |
 | OTP | Delivered by SMS to that number |
 | Premium access | Enable **premium-access** checkbox on sign-in for reviewer testing without purchase |
 
