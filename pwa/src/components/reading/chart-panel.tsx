@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { ExplainableKundli } from "@/components/reading/explainable-kundli";
 import { Surface } from "@/components/ui/surface";
-import { useAppData } from "@/context/app-data-context";
+import { useOptionalAppData } from "@/context/app-data-context";
 import { useLocale } from "@/context/locale-context";
 import type { Consultation } from "@/lib/consultation";
 import { buildChartModelFromBook } from "@/lib/kundli-engine";
@@ -63,7 +63,7 @@ export function ChartPanel({
   onClear: () => void;
   onBack?: () => void;
 }) {
-  const { views } = useAppData();
+  const views = useOptionalAppData()?.views;
   const { locale } = useLocale();
   const model = useMemo(() => buildChartModelFromBook(book, views?.v7, null), [book, views?.v7]);
 

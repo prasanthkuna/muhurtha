@@ -67,7 +67,7 @@ function StoryFixtureInner() {
         <button type="button" className="min-h-11 rounded-full border border-line px-3 text-sm" onClick={() => setTab("past")}>Past</button>
         <button type="button" className="min-h-11 rounded-full border border-line px-3 text-sm" onClick={() => setTab("forecast")}>Forecast</button>
       </div>
-      {tab === "you" ? <StoryYou story={s} /> : tab === "past" ? <StoryPast story={s} /> : <StoryForecast story={s} />}
+      {tab === "you" ? <StoryYou story={s} /> : tab === "past" ? <StoryPast story={s} /> : <StoryForecast story={s} isPro />}
     </main>
   );
 }

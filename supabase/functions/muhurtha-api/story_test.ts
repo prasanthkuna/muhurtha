@@ -2,7 +2,7 @@ import { assert, assertEquals } from "jsr:@std/assert@1";
 import { natalGrahas } from "./grahas.ts";
 import { buildChart } from "./vedic_core.ts";
 import {
-  buildStoryPlan, composeStory, storyAllowed, storyChecks, storyReady, textIssue, STORY_TRIAL_DEFAULT, STORY_VERSION,
+  buildStoryPlan, composeStory, composeStoryResult, storyAllowed, storyChecks, storyReady, textIssue, STORY_TRIAL_DEFAULT, STORY_VERSION,
   type Story,
 } from "./story.ts";
 
@@ -11,6 +11,13 @@ const n = natalGrahas(new Date(birth), 28.6, 77.2, true);
 const chart = buildChart({ grahas: n.grahas, lagnaLon: n.lagna!.lon, exact: true, birth });
 const moonChart = buildChart({ grahas: n.grahas, lagnaLon: null, exact: false, birth });
 const now = Date.parse("2026-12-27T00:00:00Z");
+function chartAt(iso: string, lat: number, lon: number) {
+  const t = Date.parse(iso);
+  const g = natalGrahas(new Date(t), lat, lon, true);
+  return buildChart({ grahas: g.grahas, lagnaLon: g.lagna!.lon, exact: true, birth: t });
+}
+const hyd = chartAt("1988-07-22T04:30:00Z", 17.4, 78.5);
+const vizag = chartAt("2001-11-02T18:10:00Z", 17.7, 83.3);
 
 function mark(lang: "en" | "te" | "hi", tag: string) {
   const te = "అఆఇఈఉఊఋౠఎఏఐఒఓఔకఖగఘచఛజఝటఠడఢణతథదధనపఫబభమయరలవశషసహ";
@@ -44,8 +51,9 @@ function fake(lang: "en" | "te" | "hi") {
     }
     if (name === "story_past") {
       const felt = lang === "te" ? "ఆ ఏళ్లలో ఇంటి బాధ్యతలు ఎక్కువగా అనిపించాయి." : lang === "hi" ? "उन सालों में घर की ज़िम्मेदारी भारी लगी।" : "Those years felt heavier at home than they looked from outside.";
-      const left = lang === "te" ? "ఆ అనుభవం మీకు ఓపికను మిగిల్చింది." : lang === "hi" ? "उस दौर ने आपको धैर्य दिया।" : "That stretch left you with more patience than you had before.";
-      return { phases: (data.past ?? []).map((p, i) => ({ id: p.id, title: (lang === "en" ? "A quieter stretch " : lang === "te" ? "నిశ్శబ్ద దశ " : "शांत दौर ") + String(i).replace(/\d/g, (d) => lang === "te" ? "౦౧౨౩౪౫౬౭౮౯"[Number(d)] : lang === "hi" ? "०१२३४५६७८९"[Number(d)] : d), felt: felt + (lang === "en" ? " " + i : ""), left: left + (lang === "en" ? " " + i : lang === "te" ? " ఇంకా" : " और") })) };
+      const left = lang === "te" ? "ఆ అనుభవం ఇప్పటికీ మీకు ఓపికను ఇస్తోంది." : lang === "hi" ? "वह दौर आज भी आपको धैर्य देता है।" : "That stretch still gives you more patience than you had before.";
+      const tag = (i: number) => lang === "en" ? "abcdxyzq"[i] : lang === "te" ? "అఆఇఈఉఊఋఎ"[i] : "अआइईउऊऋए"[i];
+      return { phases: (data.past ?? []).map((p, i) => ({ id: p.id, title: (lang === "en" ? "A quieter stretch " : lang === "te" ? "నిశ్శబ్ద దశ " : "शांत दौर ") + tag(i), felt: felt + " " + tag(i) + (lang === "en" ? " stayed with the house." : lang === "te" ? " ఇంట్లో నిలిచింది." : " घर में रहा।"), left: left + " " + tag(i) + (lang === "en" ? " in ordinary weeks." : lang === "te" ? " సాధారణ వారాల్లో." : " आम हफ़्तों में।") })) };
     }
     return {
       now: { title: lang === "en" ? "A steadier few months" : lang === "te" ? "కాస్త నిలకడైన నెలలు" : "कुछ स्थिर महीने", text: prose(lang, "now") },
@@ -94,6 +102,38 @@ Deno.test("ordinary Telugu words pass, house numbers and Tamil letters fail", ()
   assertEquals(textIssue("Your 10th house gives structure.", "en", "other"), "jargon");
   assertEquals(textIssue("You are quiet at first.", "en", "past"), "tense");
   assertEquals(textIssue("Try to rest more in those years.", "en", "past"), "advice");
+  assertEquals(textIssue("That stretch still gives you more patience.", "en", "left"), null);
+  assertEquals(textIssue("You are steadier now because of those years.", "en", "left"), null);
+});
+
+Deno.test("past covers recent years and splits long stretches by life stage", () => {
+  for (const sample of [chart, hyd, vizag]) {
+    const plan = buildStoryPlan(sample, now);
+    assert(plan.past.length >= 3, "expected several life phases");
+    const newest = plan.past[0];
+    assert(newest.end >= now - 40 * 86400000, newest.years);
+    assert(plan.past.some((p) => p.ageEnd >= 18), "expected an adult phase");
+    assert(!plan.past.some((p) => p.age < 16 && p.ageEnd >= 22 && /school years/.test(p.stage) && !/youth|building/.test(p.stage)));
+    const secondary = plan.past.map((p) => p.areas[1]).filter(Boolean);
+    assert(new Set(secondary).size >= 2 || plan.past.length < 3);
+    assert(plan.themes.every((t) => t.notes.length >= 1));
+    assert(plan.youAreas.every((t) => t.notes.length >= 1));
+  }
+  const young = buildStoryPlan(chart, now);
+  assert(young.past.length > 1);
+  assert(!young.past.every((p) => p.years === "1996–2010"));
+});
+
+Deno.test("you areas and forecast windows differ by chart and stay inside the coming year", () => {
+  const a = buildStoryPlan(chart, now);
+  const b = buildStoryPlan(hyd, now);
+  assert(a.youAreas.map((x) => x.area).join("|") !== b.youAreas.map((x) => x.area).join("|") || a.youAreas.map((x) => x.notes.join()).join("|") !== b.youAreas.map((x) => x.notes.join()).join("|"));
+  for (const plan of [a, b, buildStoryPlan(vizag, now)]) {
+    const months = plan.yearAreas.map((x) => x.months);
+    assert(new Set(months).size >= 2, months.join(" | "));
+    assert(!/2028|2029|2030|2031/.test(plan.now.months + " " + plan.next.months), plan.now.months + " / " + plan.next.months);
+    assert(plan.now.months !== plan.next.months);
+  }
 });
 
 Deno.test("compose writes all three screens in English, Telugu and Hindi", async () => {
@@ -139,6 +179,31 @@ Deno.test("a failing card is repaired without dropping the rest", async () => {
   assert(repairs >= 1);
   assert(story.you.areas.length >= 4);
   assert(!storyChecks(story).some((f) => f.reason === "jargon"));
+});
+
+Deno.test("a missing forecast id is not filled from another window or from English area names", async () => {
+  const made = await composeStoryResult(chart, "en", async (name, sys, payload) => {
+    const out = await fake("en")(name, sys, payload);
+    if (name === "story_forecast") return { ...(out as object), areas: [] };
+    return out;
+  }, now);
+  assertEquals(made.story, null);
+  assertEquals(made.fail?.error, "forecast_area_missing");
+});
+
+Deno.test("repeated card text fails the reading instead of being saved", async () => {
+  const made = await composeStoryResult(chart, "en", async (name, sys, payload) => {
+    const out = await fake("en")(name, sys, payload);
+    if (name === "story_you") {
+      const areas = (out as { areas: { id: string; title: string; text: string }[] }).areas;
+      areas[1] = { ...areas[1], text: areas[0].text };
+      return { ...out, areas };
+    }
+    return out;
+  }, now);
+  assertEquals(made.story, null);
+  assertEquals(made.fail?.error, "checks_failed");
+  assert(made.fail?.flags?.some((f) => f.reason === "repeat"));
 });
 
 Deno.test("storyReady hides a partial or wrong-locale record", () => {

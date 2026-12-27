@@ -56,7 +56,7 @@ export default function ForecastPage() {
   const { forecast, error, loading } = useForecast();
 
   const story = storyOf(views?.v7?.story, locale);
-  if (story) return <StoryForecast story={story} />;
+  if (story) return <StoryForecast story={story} isPro={isPro} onUnlock={() => openPaywall("calendar")} />;
   if (loading && !forecast) return <LoadingState message={t("fc.loading")} />;
   if (error || !forecast) return <EmptyState title={t("nav.forecast")} body={t("fc.unavailable")} testId="forecast-loaded" />;
 

@@ -3,6 +3,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { ReadingBook } from "@/components/v7/reading-book";
+import { LocaleProvider } from "@/context/locale-context";
 import type { Consultation } from "@/lib/consultation";
 
 const IDS = ["portrait", "mind", "work", "wealth", "relationship", "home", "patterns", "closing"];
@@ -43,8 +44,10 @@ export default function ReadingFixture() {
         limit: t("It helps most when Jupiter is not under strain.", "గురువు ఒత్తిడిలో లేనప్పుడు ఎక్కువ సహాయపడుతుంది.") },
     ],
   };
-  return <main className="mx-auto max-w-lg px-5">
-    <button type="button" onClick={() => setTe(true)}>తెలుగు</button>
-    <ReadingBook book={book} period={{ md: "Jupiter", ad: "Saturn" }} />
-  </main>;
+  return <LocaleProvider>
+    <main className="mx-auto max-w-lg px-5">
+      <button type="button" onClick={() => setTe(true)}>తెలుగు</button>
+      <ReadingBook book={book} period={{ md: "Jupiter", ad: "Saturn" }} />
+    </main>
+  </LocaleProvider>;
 }

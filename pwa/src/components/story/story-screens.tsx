@@ -142,19 +142,24 @@ export function StoryPast({ story }: { story: StoryView }) {
   );
 }
 
-export function StoryForecast({ story }: { story: StoryView }) {
+export function StoryForecast({ story, isPro = false, onUnlock }: { story: StoryView; isPro?: boolean; onUnlock?: () => void }) {
   const { t, locale } = useLocale();
+  const unlock = onUnlock ? (
+    <button type="button" className="mt-1 inline-flex min-h-11 items-center gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-paper" onClick={onUnlock}>
+      {t("fc.unlock")}
+    </button>
+  ) : null;
   return (
     <div className="space-y-4 pb-4" data-testid="forecast-loaded" lang={locale}>
       <Surface variant="hero" className="space-y-3">
         <p className="t-eyebrow">{t("fc.whereNow")}</p>
         <h1 className="t-h1">{story.forecast.now.title}</h1>
-        <p className="t-meta">{story.forecast.now.months}</p>
+        {isPro ? <p className="t-meta">{story.forecast.now.months}</p> : unlock}
         <p className="t-body text-ink">{story.forecast.now.text}</p>
         <div className="rounded-2xl bg-sunken/70 p-3.5 space-y-1">
           <p className="t-meta font-semibold text-gold-text">{t("ui.nextChapter")}</p>
           <h2 className="t-h2">{story.forecast.next.title}</h2>
-          <p className="t-meta">{story.forecast.next.months}</p>
+          {isPro ? <p className="t-meta">{story.forecast.next.months}</p> : null}
           <p className="t-body text-ink-secondary">{story.forecast.next.text}</p>
         </div>
       </Surface>
@@ -164,10 +169,10 @@ export function StoryForecast({ story }: { story: StoryView }) {
           <Surface key={area.id} className="space-y-2" data-area={area.id}>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="t-h2">{area.title}</h2>
-              <span className="t-meta">{area.months}</span>
+              {isPro ? <span className="t-meta">{area.months}</span> : null}
             </div>
             <p className="t-body text-ink">{area.text}</p>
-            <p className="t-body text-ink-secondary"><span className="font-semibold text-gold-text">{t("fc.oneAction")}: </span>{area.action}</p>
+            {isPro ? <p className="t-body text-ink-secondary"><span className="font-semibold text-gold-text">{t("fc.oneAction")}: </span>{area.action}</p> : unlock}
             <p className="t-body text-ink-secondary"><span className="font-semibold text-gold-text">{t("fc.practiceLabel")}: </span>{area.practice}</p>
             <div className="flex justify-end">
               <ShareCardButton

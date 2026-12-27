@@ -442,7 +442,7 @@ async function serveRequest(req: Request): Promise<Response> {
       const ids = (Array.isArray(body.reading_ids) ? body.reading_ids : [body.reading_id]).map(String).filter(Boolean).slice(0, 3);
       const result = body.action === "story_remove"
         ? await removeStory(adminSupabase, ids[0] ?? "")
-        : await writeStory(adminSupabase, ids, { dryRun: body.dry_run !== false, now: typeof body.now === "string" ? body.now : undefined });
+        : await writeStory(adminSupabase, ids, { dryRun: body.dry_run !== false, now: typeof body.now === "string" ? body.now : undefined, preview: body.preview });
       console.log("[story]", body.action, ids.map((x: string) => x.slice(0, 8)).join(","), JSON.stringify({ ok: result.ok, error: (result as { error?: string }).error }));
       return new Response(JSON.stringify(result), { headers: { ...cors, "Content-Type": "application/json" } });
     }
