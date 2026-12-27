@@ -36,8 +36,8 @@ Deno.test("validateBond fatally rejects Tamil-tainted Telugu bond readings", () 
 });
 
 Deno.test("buildForecast returns striking localized past & exact per-category mitigation + practice + proof", () => {
-  const birth = new Date("1992-10-24T07:04:00Z");
-  const n = natalGrahas(birth, 16.441, 80.9926, true);
+  const birth = new Date("1985-06-19T13:10:00Z");
+  const n = natalGrahas(birth, 13.0827, 80.2707, true);
   const c = buildChart({ grahas: n.grahas, lagnaLon: n.lagna?.lon ?? null, exact: true, birth: birth.getTime() });
   const f = buildForecast(c, Date.parse("2026-12-19T06:00:00Z"), { zone: "Asia/Kolkata", latitude: 17.385, longitude: 78.4867 });
 

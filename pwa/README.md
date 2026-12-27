@@ -35,7 +35,7 @@ bun run dev
 
 ## Auth (Supabase)
 
-PWA uses **Google OAuth** only. Full setup (Google Cloud + Supabase + linking `prasanthkuna@gmail.com` to phone user **kuna**): [`docs/pwa-google-auth.md`](../docs/pwa-google-auth.md).
+PWA uses **Google OAuth** only. Full setup (Google Cloud + Supabase + linking a Google account to an existing phone user): [`docs/pwa-google-auth.md`](../docs/pwa-google-auth.md).
 
 Google **client_secret_*.json** downloads belong in `pwa/` for local CLI push only — they are **gitignored**; never commit them.
 
@@ -44,8 +44,8 @@ After sign-in: **Today** if birth data exists, else **/onboarding**.
 ## E2E (Playwright, mobile Chromium)
 
 ```powershell
-bun run scripts/send-otp.ts 9008393030
+bun run scripts/send-otp.ts <10-digit-phone>
 $env:MUHURTA_E2E_OTP = "xxxxxx"
 $env:MUHURTA_E2E_SKIP_SERVER = "1"
-..\scripts\run-pwa-pro-e2e.ps1 -SkipServer -Otp $env:MUHURTA_E2E_OTP
+..\scripts\run-pwa-pro-e2e.ps1 -Phone <10-digit-phone> -SkipServer -Otp $env:MUHURTA_E2E_OTP
 ```

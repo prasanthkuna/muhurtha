@@ -54,7 +54,7 @@ adb -s $Device shell am start -n app.muhurta/.MainActivity | Out-Null
 Start-Sleep -Seconds 5
 
 Write-Step "Home audit (signed-in session required)"
-Write-Host "  Unlock phone; stay signed in as your test user (e.g. kuna)." -ForegroundColor Yellow
+Write-Host "  Unlock phone; stay signed in as your test user." -ForegroundColor Yellow
 $env:MAESTRO_DRIVER_STARTUP_TIMEOUT = "180000"
 $homeOk = $true
 Push-Location $maestroDir

@@ -37,6 +37,8 @@ cd maestro
 
 **Notes**
 
+- Audit captures under `app/test/audit/` are gitignored because they show the signed-in account.
+
 - Bottom nav uses **Today 10% · Life Map 30% · Decode 50% · Timing 70% · Ask 90%** (y ≈ 94%).
 - If Maestro loses ADB (`UNAVAILABLE`), `run-maestro-audit.ps1` falls back to `capture-audit-flows.ps1` / adb store script.
 - Store bilingual capture: `capture_store_bilingual.yaml` (Telugu UI first).
