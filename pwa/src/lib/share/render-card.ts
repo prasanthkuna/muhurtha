@@ -317,5 +317,6 @@ export async function renderCard(p: CardPayload, size: CardSize = "feed"): Promi
   const { w,h }=CARD_DIMENSIONS[size];
   const canvas=createCanvas(w,h);
   renderModern(canvas.getContext("2d"),p,w,h);
-  return canvas.encode("png");
+  // Synchronous encoding keeps the native canvas alive for the whole encode.
+  return canvas.toBuffer("image/png");
 }
