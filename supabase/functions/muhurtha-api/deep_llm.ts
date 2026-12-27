@@ -45,9 +45,11 @@ export function deepRunner(o: {
 
   async function wait(id: string, first?: ResponseObject): Promise<ResponseObject> {
     let r = first ?? await api.retrieve(id);
+    let gap = 3000;
     while (r.status === "queued" || r.status === "in_progress") {
-      if (api.clock() + 3000 > o.deadline) return r;
-      await api.sleep(3000);
+      if (api.clock() + gap > o.deadline) return r;
+      await api.sleep(gap);
+      gap = Math.min(8000, gap + 1000);
       try { r = await api.retrieve(id); } catch { /* keep polling until the deadline */ }
     }
     return r;
@@ -55,7 +57,7 @@ export function deepRunner(o: {
 
   async function gen(L: VoiceLocale, name: string, system: string, payload: string, schema: Record<string, unknown>, budget: number): Promise<Record<string, unknown> | null> {
     const key = `${name}:${L}:${await digest(o.source + system + payload + JSON.stringify(schema))}`;
-    const effort = name === "deep_repair" || name === "deep_te_polish" ? "low" : "medium";
+    const effort = name === "deep_script_fix" || name === "deep_te_polish" ? "low" : "medium";
     const tag = key.slice(-24);
     const verbosity = name === "deep_review" || name === "deep_recheck" ? "low" : "medium";
     for (let attempt = 0; attempt < 2; attempt++) {

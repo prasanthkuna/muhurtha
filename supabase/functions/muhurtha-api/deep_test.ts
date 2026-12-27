@@ -3,12 +3,12 @@ import { resolveBirth, resolveWindow } from "./birth_resolution.ts";
 import { buildChart, type Chart, NAK_EN, YR } from "./vedic_core.ts";
 import { NAKSHATRAS } from "./vimshottari.ts";
 import { buildFacts, CATEGORIES, DAY, type DeepFacts, isoDay, yogaQuality } from "./deep_facts.ts";
-import { STAR_RULES, starRules } from "./deep_rules.ts";
+import { STAR_BEHAVIOUR, STAR_RULES, starRules } from "./deep_rules.ts";
 import { deepRunner, type LlmApi } from "./deep_llm.ts";
 import type { CreateResponseInput, ResponseObject } from "./openai_responses.ts";
 import {
   cardIssues, cardsOf, deepAllowed, deepChecks, deepReady, type DeepLocale, type Generate, interpret, interpretPayload, normalizePlan,
-  ageLabel, type DeepPlan, type DeepReading, type Issue, repair, review, timelineGaps, whenLabel, windowOf, writeDeep, writeReading, writerPrompt,
+  ageLabel, deepHorizon, fixScript, interpretPrompt, REVIEW_PROMPT, type DeepPlan, type DeepReading, type Issue, repair, review, timelineGaps, whenLabel, windowOf, writeDeep, writeReading, writerPrompt,
 } from "./deep.ts";
 import { STORY_TRIAL_DEFAULT } from "./story.ts";
 
@@ -30,7 +30,7 @@ const knownStar = chartOf({ janma_nakshatra: NAKSHATRAS[star] });
 const F = buildFacts(exact, NOW);
 
 function fakeGen(log: { name: string; L: DeepLocale; data: Record<string, unknown> }[] = []): Generate {
-  const say: Record<DeepLocale, string> = { en: "You may notice that people trust you with careful work.", te: "మీరు జాగ్రత్తగా పని చేస్తారని అందరూ నమ్ముతారు.", hi: "लोग आपको ध्यान से काम करने वाला मानते हैं।" };
+  const say: Record<DeepLocale, string> = { en: "People trust you with careful work.", te: "మీరు జాగ్రత్తగా పని చేస్తారని అందరూ నమ్ముతారు.", hi: "लोग आपको ध्यान से काम करने वाला मानते हैं।" };
   return async (L, name, _s, data) => {
     const d = JSON.parse(data);
     log.push({ name, L, data: d });
@@ -401,4 +401,57 @@ Deno.test("deep: staged generation and safe saving", async () => {
   const v7 = (writes[0].content as { v7: Record<string, unknown> }).v7;
   assertEquals(v7.story, { keep: true });
   assert(v7.deep);
+});
+
+Deno.test("deep: prompts ask for direct, concrete readings and keep caveats from the writer", async () => {
+  const p = interpretPrompt(F);
+  assert(!p.includes("as possibilities"));
+  assert(p.includes("no fixed number of insights per category"));
+  for (const L of ["en", "te", "hi"] as DeepLocale[]) {
+    const w = writerPrompt(L, "you");
+    assert(!/uncertainty such as may|Speak of possibilities|its limitations/.test(w));
+  }
+  assert(writerPrompt("te", "past").includes("ZERO Tamil"));
+  for (const k of ["generic", "hedging", "disclaimer", "filler", "repetition"]) assert(REVIEW_PROMPT.includes(k + ":"), k);
+  for (const n of NAK_EN) assert(STAR_BEHAVIOUR[n], n);
+  const log: { name: string; L: DeepLocale; data: Record<string, unknown> }[] = [];
+  const gen = fakeGen(log);
+  const plan = (await interpret(F, gen))!;
+  assert(plan.insights.filter((i) => i.screen === "you").every((i) => !i.advice && !i.remedy));
+  assert(plan.insights.some((i) => i.screen === "future" && i.advice));
+  await writeReading(exact, F, plan, "en", gen);
+  for (const w of log.filter((x) => x.name.startsWith("deep_write_"))) for (const i of w.data.insights as Record<string, unknown>[]) assert(!("limitations" in i));
+  const payload = JSON.parse(interpretPayload(F));
+  assert(payload.yogas.length && payload.chart.length && payload.timing.length);
+  assert(F.facts.some((x) => x.kind === "antardasha" && x.text.includes("switches on")));
+});
+
+Deno.test("deep: Telugu script drift gets one targeted fix", async () => {
+  const gen = fakeGen();
+  const plan = (await interpret(F, gen))!;
+  const calls: string[] = [];
+  const drift: Generate = async (L, name, s, data, schema, b) => {
+    if (name === "deep_script_fix") {
+      calls.push(name);
+      const lines = JSON.parse(data).lines as { i: number }[];
+      return { lines: lines.map((x) => ({ i: x.i, text: "మీరు జాగ్రత్తగా పని చేస్తారు." })) };
+    }
+    const out = await gen(L, name, s, data, schema, b);
+    if (name === "deep_write_you") (out!.cards as { body: string[] }[])[0].body = ["మీరు జాగ్రత్తగా வேலை చేస్తారు."];
+    return out;
+  };
+  const r = (await writeReading(exact, F, plan, "te", drift))!;
+  assertEquals(calls.length, 1);
+  assertEquals(deepChecks(r, F, plan), []);
+  const stuck = await fixScript([{ ...r.you[0], title: "வேலை" }], "te", async () => ({ lines: [{ i: 0, text: "வேலை" }] }));
+  assertEquals(cardIssues(stuck[0], "te")[0].kind, "script");
+});
+
+Deno.test("deep: shorter chart horizon keeps the same facts", () => {
+  const bi = { id: "t", profile_id: "t", date_of_birth: DATE, birth_place: "x", birth_input_mode: "exact_time", exact_birth_time: "08:50", time_bucket: null, janma_nakshatra: null, nakshatra_pada: null, birth_timezone: "Asia/Kolkata", birth_lat: 16.5, birth_lng: 80.6 };
+  const { natal } = resolveBirth(bi as never);
+  const birth = Date.parse(natal.at);
+  const c = buildChart({ grahas: natal.grahas, lagnaLon: natal.lagna!.lon, exact: true, birth }, deepHorizon(birth, NOW));
+  c.resolution = exact.resolution;
+  assertEquals(buildFacts(c, NOW), F);
 });

@@ -45,21 +45,21 @@ type Copy = {
 export const DEEP_COPY: Record<StoryLocale, Copy> = {
   en: {
     label: "Reading version", current: "Current", next: "New",
-    pastLead: "How each stretch of your life may have felt. These are traditional readings, not a record of events.",
+    pastLead: "What each stretch of your life was like, and how one led into the next.",
     month: "The coming month", year: "The coming year", chapter: "The years ahead", calendar: "Good times to act",
     advice: "What you can do", remedy: "A simple practice", broad: "Without an exact birth time, these dates are approximate.",
     cat: { self: "You", work: "Work", money: "Money", relationships: "Relationships", family: "Family and home", children: "Children", learning: "Learning", travel: "Travel" },
   },
   te: {
     label: "ఏ వెర్షన్ చూడాలి", current: "ఇప్పటిది", next: "కొత్తది",
-    pastLead: "మీ జీవితంలో ఒక్కో దశ ఎలా అనిపించి ఉండొచ్చో ఇక్కడ ఉంది. ఇవి సంప్రదాయం ప్రకారం చెప్పేవి, జరిగిన సంగతుల జాబితా కాదు.",
+    pastLead: "మీ జీవితంలో ఒక్కో దశ ఎలా ఉందో, ఒక దశ నుంచి ఇంకో దశకి ఏం మారిందో ఇక్కడ చూడండి.",
     month: "రాబోయే నెల", year: "రాబోయే ఏడాది", chapter: "ముందున్న ఏళ్లు", calendar: "పనులు మొదలుపెట్టడానికి మంచి టైమ్",
     advice: "మీరు చేయగలిగింది", remedy: "ఒక చిన్న ఆచారం", broad: "పుట్టిన టైమ్ సరిగ్గా తెలియదు కాబట్టి ఈ తేదీలు సుమారుగా ఉంటాయి.",
     cat: { self: "మీరు", work: "పని", money: "డబ్బు", relationships: "బంధాలు", family: "ఇల్లు, కుటుంబం", children: "పిల్లలు", learning: "చదువు", travel: "ప్రయాణాలు" },
   },
   hi: {
     label: "कौन सा संस्करण देखें", current: "मौजूदा", next: "नया",
-    pastLead: "आपकी ज़िंदगी का हर दौर कैसा लगा होगा। ये पारंपरिक बातें हैं, घटनाओं का रिकॉर्ड नहीं।",
+    pastLead: "आपकी ज़िंदगी का हर दौर कैसा रहा और एक दौर से अगले दौर में क्या बदला।",
     month: "आने वाला महीना", year: "आने वाला साल", chapter: "आगे के साल", calendar: "काम शुरू करने का अच्छा समय",
     advice: "आप क्या कर सकते हैं", remedy: "एक छोटा सा उपाय", broad: "जन्म का सही समय न होने से ये तारीखें अंदाज़न हैं।",
     cat: { self: "आप", work: "काम", money: "पैसा", relationships: "रिश्ते", family: "घर और परिवार", children: "बच्चे", learning: "पढ़ाई", travel: "यात्रा" },

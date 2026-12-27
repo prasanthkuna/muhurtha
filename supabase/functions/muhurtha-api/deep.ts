@@ -7,10 +7,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { DateTime } from "luxon";
 import { chartForReading } from "./life_guide.ts";
 import { deepRunner, digest, type LlmApi, parseJobs } from "./deep_llm.ts";
-import { type Chart, type P } from "./vedic_core.ts";
+import { type Chart, type P, YR } from "./vedic_core.ts";
 import { GRAHA_KEYS } from "./grahas.ts";
 import { chartSnap, STORY_TRIAL_DEFAULT, type StoryChart } from "./story.ts";
-import { type VoiceLocale } from "./plain_voice.ts";
+import { TE_FIX_SYS, TE_TAIL, type VoiceLocale } from "./plain_voice.ts";
 import { REMEDY_TABLE } from "./remedy_tables.ts";
 import { buildFacts, CATEGORIES, type Category, DAY, type DeepFacts, type Fact, type Horizon, isoDay, lifeStage, type LifeStage, STAGE_EN, type TimeWindow } from "./deep_facts.ts";
 import { remedyOptions, RULES, starRules } from "./deep_rules.ts";
@@ -104,34 +104,48 @@ export function whenLabel(w: TimeWindow, f: Pick<DeepFacts, "dates" | "zone"> & 
 // ------------------------------------------------------------------ 2. interpretation and editorial plan
 const MODE_LINE: Record<DeepFacts["mode"], string> = {
   exact: "Birth time is exact.",
-  approximate: "Birth time is approximate. There is no Lagna; houses are from the Moon. Lean on certain facts and state limitations.",
-  known_star: "Only the birth date and birth star are known. There is no Lagna; houses are from the Moon. Lean on certain facts and state limitations.",
-  date_only: "Only the birth date is known. There is no Lagna. Build mainly on facts marked certain and say plainly where timing or detail is broad.",
+  approximate: "Birth time is approximate. There is no Lagna; houses are from the Moon. Lean on certain facts and record any real uncertainty only in limitations.",
+  known_star: "Only the birth date and birth star are known. There is no Lagna; houses are from the Moon. Lean on certain facts and record any real uncertainty only in limitations.",
+  date_only: "Only the birth date is known. There is no Lagna. Build mainly on facts marked certain and record broad timing only in limitations.",
 };
+
+/** Shared standard for every insight, used by the plan and by insight corrections. */
+const INSIGHT_RULES = [
+  "Derive each insight from a combination, never one placement: the house and its lord's placement and strength, the occupants and aspects, the nakshatra and pada of the key planet, what D9 (and D10 for work and money) confirms or changes, and any yoga with its weakness or cancellation. Fold a weakness into the interpretation itself as a real tension or delay, not as a caveat.",
+  "meaning: the finished interpretation in plain English with no astrology terms. Both language versions are written from it, so put every point you want the reader to get here. State it directly, as a description of this person: what they do, want, avoid or struggle with, in concrete everyday situations at work, at home, with money or with people. Do not hedge with may, might, could, perhaps or likely. Do not write abstract labels such as 'values stability' or 'a sense of growth' without the behaviour that shows them. Do not put advice, tips, disclaimers or comments about what the chart cannot tell into meaning.",
+  "Depth decides how much meaning holds. lead: several distinct, connected points about the strongest combination, including how it plays out in more than one situation and where it pulls two ways. full: a clear pattern with its everyday behaviour and any tension. brief: one sharp point.",
+  "reasoning: the chart logic that connects the facts, in one to three lines. facts: ids of every fact the reasoning relies on, including yoga ids and the natal facts of any period lord.",
+  "limitations: an internal note for the reviewer only, naming a real chart weakness or uncertainty in the birth details, or empty. Never a disclaimer. The reader never sees it.",
+  "advice: usually empty. Give one specific action only on future or calendar when this exact combination and timing call for it, and make it something only this reading would suggest. No generic habits such as keeping a budget, writing things down, communicating openly or reviewing priorities. Empty on you and past. remedy: a planet from the remedy list only when a traditional practice truly fits that period, else none.",
+  "Describe patterns and tendencies, not invented events. Never claim a specific past event happened and never promise a certain outcome, a medical result or a financial gain. Directness comes from describing the pattern plainly, not from guaranteeing results.",
+].join("\n");
 
 export function interpretPrompt(f: DeepFacts) {
   return [
-    "You are a knowledgeable, kind traditional Indian Jyotishi. Read this whole chart and plan one personal reading.",
+    "You are a knowledgeable, kind traditional Indian Jyotishi giving a detailed professional reading. Read this whole chart and plan one personal reading for an ordinary person who knows nothing about astrology.",
     MODE_LINE[f.mode],
-    "Find what is most distinctive about this person. Connect several facts for every insight and reconcile supporting and conflicting indicators, naming the contrast where two parts of the chart pull different ways. Use nakshatra, pada, D9 and D10 to refine.",
-    "Do not use a fixed number of insights per category. Give the strongest combinations the most depth (lead, full) and keep weaker ones brief. Cover each of work, money, relationships, family, children, learning and travel on the you screen at least briefly.",
-    "Screens: you = lifelong patterns, opening with the most distinctive combination or contrast; past = a continuous timeline covering every past window, saying what changed from the one before and fitting the person's life stage then. Give important turning points their own insight. Less important neighbouring periods may share one insight: set window to the earliest and through to the latest of up to three consecutive past windows. Keep the most recent past window on its own; future = what changes next, with at least one insight each for the coming month, the coming year and the major chapters ahead; calendar = a few actionable timing insights for specific purposes.",
-    "Each insight belongs to one screen only. Never repeat the same idea elsewhere.",
-    "meaning: the interpretation in plain English with no astrology terms, as possibilities rather than certainties. For lead and full insights include how it shows up in ordinary life and any contrast inside it. reasoning: the chart logic that connects the facts, in one or two lines. facts: ids of the supporting facts. limitations: what weakens or qualifies it, or empty.",
-    "advice: one specific practical step only when genuinely useful, else empty. Never on past. remedy: a planet from the remedy list only when a traditional practice truly fits that period or area, else none.",
+    "Start by finding the strongest combinations in this chart: the dominant planets, the strongest or most telling yogas, and the clearest contrasts. Those combinations get the most depth and may take more than one insight when they show up differently in different parts of life. There is no fixed number of insights per category. Cover each of work, money, relationships, family, children, learning and travel on the you screen, keeping weak areas brief.",
+    "Screens: you = lifelong patterns, opening with the most distinctive combination or contrast. This is where the reader should feel recognised, so make it specific enough that it could not describe just anyone. past = a continuous timeline covering every past window, saying what changed from the one before and fitting the person's life stage then. Give important turning points their own insight. Less important neighbouring periods may share one insight: set window to the earliest and through to the latest of up to three consecutive past windows. Keep the most recent past window on its own. future = what changes next, with at least one insight each for the coming month, the coming year and the major chapters ahead. calendar = a few timing insights for specific purposes.",
+    "For every timed insight, read what the period lord and sub-period lord switch on in the birth chart, then how the transits sharpen or soften that. Name the life area that is actually active and what is different from the stretch before.",
+    "Each insight belongs to one screen only and says something no other insight says. Do not reuse the same trait, such as responsibility or recognition, across several categories or periods.",
+    INSIGHT_RULES,
     "window: the id of the timing window for past, future and calendar; empty for you. through: empty unless grouping past windows.",
-    "Do not invent life events, promise outcomes, or give medical or financial guarantees. Facts marked uncertain must not carry a lifelong insight. For timing windows whose dates are uncertain, still describe that stretch broadly and support it with the certain placements of the planets involved.",
+    "Facts marked uncertain must not carry a lifelong insight. For timing windows whose dates are uncertain, still describe that stretch broadly and support it with the certain placements of the planets involved.",
     "Traditional rules:\n" + RULES,
-    "Nakshatras in this chart (deity; symbol; nature; gana; themes):\n" + starRules(f),
+    "Nakshatras in this chart (deity; symbol; nature; gana; themes; behaviour):\n" + starRules(f),
   ].join("\n\n");
 }
 
 function factLine(x: Fact) { return `${x.id}${x.certainty === "certain" ? "" : ` [${x.certainty}]`}: ${x.text}`; }
 
 export function interpretPayload(f: DeepFacts) {
+  const timed = (x: Fact) => TIMED_KINDS.has(x.kind);
   return JSON.stringify({
     today: isoDay(f.now, f.zone), age: f.age, birth_details: f.mode, date_precision: f.dates,
-    facts: f.facts.map(factLine),
+    yogas: f.facts.filter((x) => x.kind === "yoga").map(factLine),
+    chart: f.facts.filter((x) => !timed(x) && x.kind !== "yoga" && x.kind !== "category").map(factLine),
+    life_areas: f.facts.filter((x) => x.kind === "category").map(factLine),
+    timing: f.facts.filter(timed).map(factLine),
     windows: f.windows.map((w) => `${w.id} | ${w.horizon} | ${whenLabel(w, f, "en")} | ${ageLabel(w, f)}${w.certainty === "certain" ? "" : ` | ${w.certainty}`} | ${w.facts.join(" ")}`),
     remedies: remedyOptions(),
   });
@@ -140,7 +154,7 @@ export function interpretPayload(f: DeepFacts) {
 const PLAN_SCHEMA = obj({
   insights: arr(obj({
     category: en(CATEGORIES), screen: en(SCREENS), depth: en(["lead", "full", "brief"]), window: str, through: str,
-    meaning: str, reasoning: str, facts: arr(str, 1, 10), limitations: str, advice: str, remedy: en(["none", ...GRAHA_KEYS]),
+    meaning: str, reasoning: str, facts: arr(str, 1, 14), limitations: str, advice: str, remedy: en(["none", ...GRAHA_KEYS]),
   }), 8, 44),
 });
 
@@ -219,11 +233,11 @@ export function normalizePlan(raw: unknown, f: DeepFacts): DeepPlan {
       if (!limitations) limitations = "Without an exact birth time this timing is broad.";
     }
     const depth = (["lead", "full", "brief"].includes(txt(it.depth)) ? txt(it.depth) : "full") as Depth;
-    const remedy = screen !== "past" && (GRAHA_KEYS as readonly string[]).includes(txt(it.remedy)) ? txt(it.remedy) : "";
+    const remedy = screen !== "past" && screen !== "you" && (GRAHA_KEYS as readonly string[]).includes(txt(it.remedy)) ? txt(it.remedy) : "";
     const key = screen === "past" ? window : `${screen}_${category}${window ? "_" + window.split("_").pop() : ""}`;
     count[key] = (count[key] ?? 0) + 1;
     const id = screen === "past" ? key : `${key}_${count[key]}`;
-    out.push({ id, category, screen, depth, window, ...(through ? { through } : {}), meaning, reasoning: txt(it.reasoning), facts, limitations, advice: screen === "past" ? "" : txt(it.advice), remedy });
+    out.push({ id, category, screen, depth, window, ...(through ? { through } : {}), meaning, reasoning: txt(it.reasoning), facts, limitations, advice: screen === "past" || screen === "you" ? "" : txt(it.advice), remedy });
   }
   const rank: Record<Depth, number> = { lead: 0, full: 1, brief: 2 };
   const ws = (i: Insight) => wins.get(i.window)?.s ?? 0;
@@ -244,7 +258,7 @@ export function normalizePlan(raw: unknown, f: DeepFacts): DeepPlan {
 }
 
 export async function interpret(f: DeepFacts, gen: Generate): Promise<DeepPlan | null> {
-  const raw = await gen("en", "deep_plan", interpretPrompt(f), interpretPayload(f), PLAN_SCHEMA, 24000);
+  const raw = await gen("en", "deep_plan", interpretPrompt(f), interpretPayload(f), PLAN_SCHEMA, 32000);
   if (!raw) return null;
   let plan = normalizePlan(raw, f);
   if (!plan.insights.length) return null;
@@ -262,7 +276,7 @@ export async function interpret(f: DeepFacts, gen: Generate): Promise<DeepPlan |
       }),
       obj({ insights: arr(obj({
         category: en(CATEGORIES), screen: en(["past", "future"]), depth: en(["lead", "full", "brief"]), window: en(wins.map((w) => w.id)), through: str,
-        meaning: str, reasoning: str, facts: arr(str, 1, 10), limitations: str, advice: str, remedy: en(["none", ...GRAHA_KEYS]),
+        meaning: str, reasoning: str, facts: arr(str, 1, 14), limitations: str, advice: str, remedy: en(["none", ...GRAHA_KEYS]),
       }), 1, Math.max(1, wins.length)) }), 8000);
     if (more && Array.isArray(more.insights)) plan = normalizePlan({ insights: [...plan.insights, ...more.insights] }, f);
   }
@@ -271,15 +285,20 @@ export async function interpret(f: DeepFacts, gen: Generate): Promise<DeepPlan |
 
 // ------------------------------------------------------------------ 3. native-language writing
 const VOICE: Record<DeepLocale, string> = {
-  en: "Write in warm, natural Indian English, like a trusted elder talking to this person across the table. No corporate or self-help language.",
-  te: "నేరుగా తెలుగులోనే ఆలోచించి రాయండి, ఇంగ్లీష్ నుంచి అనువదించకండి. విజయవాడ, గుంటూరు, గోదావరి, వైజాగ్ వైపు ఇంట్లో మాట్లాడే సహజమైన ఆంధ్ర తెలుగు వాడండి. ఎప్పుడూ గౌరవంగా మీరు, -ండి. ప్లాన్, ఆఫీస్, టైమ్, టెన్షన్ లాంటి రోజువారీ మాటలు వాడొచ్చు. గ్రాంథికం, బిగుసుకుపోయిన అనువాద పదాలు (యొక్క, మరియు, తద్వారా, ప్రణాళిక, కలదు) వద్దు. తెలుగు లిపి మాత్రమే. అంకెలు 2026 లాగా రాయండి.",
+  en: "Write in warm, natural Indian English, like a trusted elder talking to this person across the table. Use plain everyday words and natural contractions. No corporate, productivity-blog or self-help language (no navigate, embrace, journey, momentum, follow-through, clarity, alignment, resilience, 'a sense of').",
+  te: "TELUGU SCRIPT ONLY (U+0C00–U+0C7F) for every word. ZERO Tamil, Kannada, Malayalam, Devanagari or Latin letters. నేరుగా తెలుగులోనే ఆలోచించి రాయండి, ఇంగ్లీష్ నుంచి అనువదించకండి. విజయవాడ, గుంటూరు, గోదావరి, వైజాగ్ వైపు ఇంట్లో మాట్లాడే సహజమైన ఆంధ్ర తెలుగు వాడండి. ఎప్పుడూ గౌరవంగా మీరు, -ండి. ప్లాన్, ఆఫీస్, టైమ్, టెన్షన్, ఫ్యామిలీ లాంటి రోజువారీ మాటలు వాడొచ్చు. గ్రాంథికం, బిగుసుకుపోయిన అనువాద పదాలు (యొక్క, మరియు, తద్వారా, ప్రణాళిక, కలదు, ఆందోళన, తదుపరి, అధ్యాయం) వద్దు. అంకెలు 2026 లాగా రాయండి.",
   hi: "सीधे हिंदी में सोचकर लिखें, अंग्रेज़ी से अनुवाद न करें। रोज़मर्रा की सहज, गर्मजोशी भरी हिंदी, आप के साथ। भारी संस्कृत शब्द नहीं। सिर्फ़ देवनागरी। अंक 2026 जैसे लिखें।",
 };
+const STRAIGHT: Record<DeepLocale, string> = {
+  en: "Say it straight. Describe the pattern plainly ('You take on the family's money matters yourself') instead of hedging with may, might, could, perhaps, likely or 'you may find'.",
+  te: "సూటిగా చెప్పండి. 'బహుశా', 'కావచ్చు', 'ఉండొచ్చు', 'అనిపించొచ్చు' లాంటి సందేహపు మాటలు ప్రతి వాక్యంలో వాడకండి. 'మీరు ఇలా ఉంటారు', 'ఆ రోజుల్లో ఇలా జరిగేది' అన్నట్టు నేరుగా రాయండి.",
+  hi: "सीधी बात कहें। शायद, हो सकता है, संभवतः जैसे शब्दों से हर वाक्य को कमज़ोर न करें।",
+};
 const SCREEN_LINE: Record<Screen, string> = {
-  you: "You screen: lifelong patterns. The first card is the opening and should feel strikingly personal.",
-  past: "Past screen: look back on how those years may have felt for someone of that age. No advice. Do not end every card the same way.",
-  future: "Future screen: what may change in this stretch compared with before. Speak of possibilities.",
-  calendar: "Calendar: what this stretch is good for, or what to hold off on, for a specific purpose.",
+  you: "You screen: who this person is. Show their habits and reactions in everyday situations so they feel recognised. The first card is the opening and should feel strikingly personal. No advice.",
+  past: "Past screen: look back on what those years were like for someone of that age, in the past tense. Describe the pressures, moods and focus of that stretch, never an invented event. No advice. Vary how cards begin and end.",
+  future: "Future screen: what changes in this stretch compared with before, and where it shows up in daily life. Describe the direction and the pressure clearly without guaranteeing any result.",
+  calendar: "Calendar: what this stretch suits, or what to hold off on, for one specific purpose.",
 };
 
 export function writerPrompt(L: DeepLocale, screen: Screen) {
@@ -287,11 +306,13 @@ export function writerPrompt(L: DeepLocale, screen: Screen) {
     "Write these approved insights for someone who knows nothing about astrology.",
     VOICE[L],
     SCREEN_LINE[screen],
-    "Stay faithful to the approved meaning and its limitations. Use the reasoning and supporting chart facts to unfold that same insight in depth: how it shows up in ordinary life, and where two sides of it pull against each other. Do not add unrelated claims or new advice.",
-    "No astrology terms. No forced metaphors, motivational filler, invented life events, guaranteed outcomes, or medical or financial promises. Honest uncertainty such as may or likely is welcome.",
-    "Let depth decide length: lead and full cards can run to a few paragraphs, brief cards stay short. Titles are short and specific.",
-    "Dates appear on the card already, so do not repeat them. Fill advice and remedy only when the insight supplies them, otherwise leave them empty.",
-  ].join("\n");
+    STRAIGHT[L],
+    "The approved meaning is the whole content of the card. Express every point in it, in the same order of importance, so every language version says the same thing. Use the reasoning and chart facts only to understand that meaning. Do not add new claims, examples that change the point, or your own interpretation.",
+    "Keep the body descriptive. No tips, suggestions or 'it helps to' lines in the body. No disclaimers or meta lines such as 'this does not mean', 'this is not a guarantee' or 'the chart cannot tell'. No astrology terms, forced metaphors, motivational filler, invented life events, guaranteed outcomes, or medical or financial promises. No ratings or scores.",
+    "Let depth decide length: lead cards unfold every point fully, full cards cover each point with its everyday behaviour, brief cards stay short. Titles are short and specific to this card. Do not open or close cards with the same pattern.",
+    "Dates appear on the card already, so do not repeat them. Fill advice and remedy only when the insight supplies them, keeping the same action, otherwise leave them empty.",
+    L === "te" ? TE_TAIL : "",
+  ].filter(Boolean).join("\n");
 }
 
 function remedyFor(p: string, L: DeepLocale) {
@@ -303,8 +324,14 @@ function remedyFor(p: string, L: DeepLocale) {
 const usable = (x: Fact | undefined): x is Fact => !!x && !x.text.includes("do not use");
 
 /** Cited facts plus the timing facts of the insight's window. */
+const FACT_MAPS = new WeakMap<DeepFacts, Map<string, Fact>>();
+function factMap(f: DeepFacts) {
+  let m = FACT_MAPS.get(f);
+  if (!m) { m = new Map(f.facts.map((x) => [x.id, x])); FACT_MAPS.set(f, m); }
+  return m;
+}
 export function evidenceLines(i: Insight, f: DeepFacts) {
-  const byId = new Map(f.facts.map((x) => [x.id, x]));
+  const byId = factMap(f);
   const w = windowOf(i, f);
   const cited = i.facts.map((id) => byId.get(id)).filter(usable).map(factLine);
   const timing = (w?.facts ?? []).filter((id) => !i.facts.includes(id)).map((id) => byId.get(id)).filter(usable).map(factLine);
@@ -315,7 +342,7 @@ function writerItem(i: Insight, f: DeepFacts, L: DeepLocale) {
   const w = windowOf(i, f);
   const ev = evidenceLines(i, f);
   return {
-    id: i.id, category: i.category, depth: i.depth, meaning: i.meaning, limitations: i.limitations,
+    id: i.id, category: i.category, depth: i.depth, meaning: i.meaning,
     reasoning: i.reasoning, facts: ev.cited,
     advice: i.advice, remedy: remedyFor(i.remedy, L),
     ...(w ? { when: whenLabel(w, f, L), horizon: w.horizon, age: ageLabel(w, f), timing: ev.timing } : {}),
@@ -347,24 +374,48 @@ export async function pool<T, R>(items: T[], n: number, fn: (x: T) => Promise<R>
 }
 
 const WRITE_CHUNK = 5;
+const TE_CHUNK = 4;
+
+const offScript = (t: string, L: DeepLocale) => FOREIGN[L].test(t) || (L === "te" && (/[\u0900-\u0bff\u0c80-\u0dff]/.test(t) || /[ఱఴ౦-౯]/u.test(t)));
+
+/** One small call that rewrites only the Telugu lines that drifted into another script. Lines still drifted stay flagged. */
+export async function fixScript(cards: DeepCard[], L: DeepLocale, gen: Generate): Promise<DeepCard[]> {
+  if (L !== "te") return cards;
+  const out = cards.map((c) => ({ ...c, body: [...c.body] }));
+  const bad: { text: string; set: (t: string) => void }[] = [];
+  for (const c of out) {
+    for (const k of ["title", "advice", "remedy"] as const) if (c[k] && offScript(c[k], L)) bad.push({ text: c[k], set: (t) => { c[k] = t; } });
+    c.body.forEach((b, n) => { if (offScript(b, L)) bad.push({ text: b, set: (t) => { c.body[n] = t; } }); });
+  }
+  if (!bad.length) return cards;
+  const raw = await gen(L, "deep_script_fix", TE_FIX_SYS + "\n" + STRAIGHT.te + "\nReturn each index exactly once.",
+    JSON.stringify({ lines: bad.map((b, i) => ({ i, text: b.text })) }),
+    obj({ lines: arr(obj({ i: { type: "integer" }, text: str }), bad.length, bad.length) }), Math.min(12000, 1500 + bad.length * 900));
+  for (const g of (Array.isArray(raw?.lines) ? raw.lines : []) as { i: number; text: string }[]) {
+    const b = bad[g.i], t = txt(g.text);
+    if (b && t && !offScript(t, L)) b.set(t);
+  }
+  return out;
+}
 
 export async function writeReading(c: Chart, f: DeepFacts, plan: DeepPlan, L: DeepLocale, gen: Generate): Promise<DeepReading | null> {
   const chunks: { s: Screen; items: Insight[] }[] = [];
   for (const s of SCREENS) {
     const items = plan.insights.filter((i) => i.screen === s);
-    for (let k = 0; k < items.length; k += WRITE_CHUNK) chunks.push({ s, items: items.slice(k, k + WRITE_CHUNK) });
+    const size = L === "te" ? TE_CHUNK : WRITE_CHUNK;
+    for (let k = 0; k < items.length; k += size) chunks.push({ s, items: items.slice(k, k + size) });
   }
   const parts = await pool(chunks, 4, async ({ s, items }) => {
     const others = plan.insights.filter((i) => i.screen === s && !items.includes(i)).map((i) => `${i.id}: ${i.meaning.slice(0, 160)}`);
     const raw = await gen(L, `deep_write_${s}`, writerPrompt(L, s) + "\nOther insights on this screen are listed only so you avoid repeating them.",
-      JSON.stringify({ birth_details: f.mode, insights: items.map((i) => writerItem(i, f, L)), others }),
-      obj({ cards: arr(obj({ id: en(items.map((i) => i.id)), ...CARD_PROPS }), items.length, items.length) }), 10000);
+      JSON.stringify({ insights: items.map((i) => writerItem(i, f, L)), others }),
+      obj({ cards: arr(obj({ id: en(items.map((i) => i.id)), ...CARD_PROPS }), items.length, items.length) }), 12000);
     if (!raw) return null;
     const got = new Map(((raw.cards ?? []) as Record<string, unknown>[]).map((x) => [txt(x.id), x]));
     return items.map((i) => toCard(i, got.get(i.id), f, L));
   });
   if (parts.some((p) => !p)) return null;
-  const all = (parts as DeepCard[][]).flat();
+  const all = await fixScript((parts as DeepCard[][]).flat(), L, gen);
   const of = (s: Screen) => all.filter((x) => x.screen === s);
   return { version: DEEP_VERSION, locale: L, now: plan.now, ...(plan.source ? { source: plan.source } : {}), exact: c.exact, dates: f.dates, you: of("you"), past: of("past"), future: of("future"), calendar: of("calendar"), chart: chartSnap(c) };
 }
@@ -386,7 +437,7 @@ export function cardIssues(card: DeepCard, L: DeepLocale, f?: DeepFacts, i?: Ins
   const push = (kind: string, issue: string) => out.push({ id: card.id, locale: L, kind, issue });
   if (!card.title || !Array.isArray(card.body) || !card.body.length) { push("structure", "Title or body is missing."); return out; }
   const all = [card.title, ...card.body, card.advice, card.remedy].filter(Boolean).join(" ");
-  if (FOREIGN[L].test(all) || (L === "te" && /[ఱఴ౦-౯]/u.test(all))) push("script", "Contains letters from another script.");
+  if (offScript(all, L)) push("script", "Contains letters from another script. Rewrite those lines in this language's own script.");
   const j = all.match(JARGON[L]);
   if (j) push("jargon", `Uses the astrology term "${j[0]}".`);
   if (card.screen === "past" && (card.advice || card.remedy)) push("structure", "Past cards carry no advice.");
@@ -424,16 +475,21 @@ export function deepChecks(r: DeepReading, f?: DeepFacts, plan?: DeepPlan): Issu
   return out;
 }
 
-const REVIEW_KINDS = ["facts", "timing", "unsupported", "certainty", "repetition", "meaning", "language"] as const;
-const REVIEW_PROMPT = [
-  "Review this whole personal reading against its chart evidence. Report only real problems, one entry per failing card and language.",
+const REVIEW_KINDS = ["facts", "timing", "unsupported", "certainty", "repetition", "generic", "hedging", "disclaimer", "filler", "meaning", "language"] as const;
+export const REVIEW_PROMPT = [
+  "Review this whole personal reading against its chart evidence and the quality expected of a detailed professional reading written in plain everyday language. Report real problems, one entry per failing card and language, naming the most important problem.",
   "facts: the card or its insight contradicts the cited chart facts, the timing evidence or traditional rules.",
   "timing: wrong dates or age, or more precision than the birth details allow.",
-  "unsupported: an invented life event or a claim the evidence does not support. certainty: a guaranteed outcome, or a medical or financial promise.",
-  "repetition: the card repeats the idea of another card; flag the weaker one.",
-  "meaning: this language version says something different from the approved insight or the other languages.",
-  "language: unnatural, translated-sounding or jargon-filled wording.",
-  "Set fix_insight true when the approved insight itself is wrong, unsupported or repeats another insight; otherwise false.",
+  "unsupported: an invented life event or a claim the evidence does not support. certainty: a guaranteed outcome, or a medical or financial promise. A plainly stated pattern or tendency is not a certainty problem.",
+  "repetition: the card repeats the idea of another card, or reuses the same phrasing pattern; flag the weaker one.",
+  "generic: vague or abstract content that could fit almost anyone, or a card that drops the specific points of its insight or fails to reflect the combination in its evidence.",
+  "hedging: the card keeps softening with may, might, could, perhaps, likely or their equivalents instead of stating the pattern directly.",
+  "disclaimer: the card contains a disclaimer or a comment about what the reading cannot tell, such as 'this does not mean' or 'this is not a guarantee'.",
+  "filler: advice or motivational lines inside the body, or advice that is generic and not tied to this combination and timing. When the supplied advice itself is generic, set fix_insight true so it can be replaced or removed.",
+  "meaning: this language version says something different from the approved insight or the other languages, or leaves out one of its points.",
+  "language: unnatural, translated-sounding, archaic, corporate or jargon-filled wording, or letters from another script.",
+  "limitations is an internal note and must never appear in a card.",
+  "Set fix_insight true when the approved insight itself is wrong, unsupported, generic, hedged, repetitive or carries filler advice; otherwise false.",
   "For each problem say exactly what is wrong and what to change. Return an empty list if the reading is sound.",
   "Traditional rules:\n" + RULES,
 ].join("\n");
@@ -442,7 +498,7 @@ function evidenceFor(i: Insight, f: DeepFacts) {
   const w = windowOf(i, f);
   const ev = evidenceLines(i, f);
   return {
-    id: i.id, screen: i.screen, category: i.category, meaning: i.meaning, reasoning: i.reasoning, limitations: i.limitations,
+    id: i.id, screen: i.screen, category: i.category, depth: i.depth, meaning: i.meaning, reasoning: i.reasoning, limitations: i.limitations,
     advice: i.advice, remedy: i.remedy ? remedyOptions()[i.remedy as P] : "",
     when: w ? `${whenLabel(w, f, "en")} (${ageLabel(w, f)}, ${w.certainty})` : "",
     evidence: ev.cited,
@@ -464,7 +520,7 @@ export async function review(f: DeepFacts, plan: DeepPlan, readings: DeepReading
   };
   // A non-English context keeps quoted Telugu or Hindi from triggering the English-script retry.
   const raw = await gen(readings.find((r) => r.locale !== "en")?.locale ?? "en", only ? "deep_recheck" : "deep_review", REVIEW_PROMPT, JSON.stringify(payload),
-    obj({ issues: arr(obj({ id: en(items.map((i) => i.id)), locale: en(readings.map((r) => r.locale)), kind: en(REVIEW_KINDS), issue: str, fix_insight: { type: "boolean" } }), 0, 40) }), 10000);
+    obj({ issues: arr(obj({ id: en(items.map((i) => i.id)), locale: en(readings.map((r) => r.locale)), kind: en(REVIEW_KINDS), issue: str, fix_insight: { type: "boolean" } }), 0, 40) }), 14000);
   if (!raw) return null;
   const ids = new Set(items.map((i) => i.id));
   return ((raw.issues ?? []) as Issue[]).filter((x) => ids.has(x.id) && readings.some((r) => r.locale === x.locale) && (!only || only.has(`${x.locale}:${x.id}`)));
@@ -472,7 +528,7 @@ export async function review(f: DeepFacts, plan: DeepPlan, readings: DeepReading
 
 // ------------------------------------------------------------------ 5. targeted repair
 const REPAIR_CONCURRENCY = 3;
-const INSIGHT_KINDS = new Set(["facts", "timing", "unsupported", "certainty", "repetition"]);
+const INSIGHT_KINDS = new Set(["facts", "timing", "unsupported", "certainty", "repetition", "generic", "hedging", "disclaimer", "filler"]);
 
 /** Corrects one faulty insight from its own evidence and the natal chart, keeping its id, screen and window. */
 async function fixInsight(f: DeepFacts, plan: DeepPlan, i: Insight, xs: Issue[], gen: Generate): Promise<Insight | null> {
@@ -480,13 +536,14 @@ async function fixInsight(f: DeepFacts, plan: DeepPlan, i: Insight, xs: Issue[],
   const raw = await gen("en", "deep_fix_insight", [
     "You are a knowledgeable traditional Indian Jyotishi. Correct this one insight so the listed problems are gone.",
     MODE_LINE[f.mode],
-    "Keep the same life area and timing. meaning in plain English with no astrology terms, as possibilities. reasoning: the chart logic. facts: ids of supporting facts. advice and remedy only if genuinely useful.",
-    "Do not repeat the other insights. Do not invent life events or promise outcomes.",
+    "Keep the same life area, timing and depth. Do not repeat the other insights.",
+    INSIGHT_RULES,
     "Traditional rules:\n" + RULES,
+    "Nakshatras in this chart:\n" + starRules(f),
   ].join("\n"), JSON.stringify({
     insight: evidenceFor(i, f), problems: xs.map((x) => `${x.kind}: ${x.issue}`), other_facts: natal,
     other_insights: plan.insights.filter((y) => y.id !== i.id).map((y) => `${y.id}: ${y.meaning.slice(0, 160)}`),
-  }), obj({ meaning: str, reasoning: str, facts: arr(str, 1, 10), limitations: str, advice: str, remedy: en(["none", ...GRAHA_KEYS]) }), 5000);
+  }), obj({ meaning: str, reasoning: str, facts: arr(str, 1, 14), limitations: str, advice: str, remedy: en(["none", ...GRAHA_KEYS]) }), 6000);
   if (!raw) return null;
   const one = normalizePlan({ insights: [{ ...i, ...raw, id: i.id, category: i.category, screen: i.screen, depth: i.depth, window: i.window, through: i.through ?? "" }] }, f).insights[0];
   return one ? { ...one, id: i.id } : null;
@@ -524,11 +581,12 @@ export async function repair(f: DeepFacts, plan: DeepPlan, readings: DeepReading
     const at = list.findIndex((c) => c.id === id);
     const ev = evidenceLines(i, f);
     const raw = await gen(locale, "deep_repair",
-      writerPrompt(locale, i.screen) + "\nRewrite only this one card to fix the listed problems. Stay within the cited evidence and timing.",
-      JSON.stringify({ insight: writerItem(i, f, locale), evidence: [...ev.cited, ...ev.timing], reasoning: i.reasoning, current: at >= 0 ? cardText(list[at]) : null, problems: xs.map((x) => `${x.kind}: ${x.issue}`) }),
+      writerPrompt(locale, i.screen) + "\nRewrite only this one card to fix the listed problems. Stay within the approved meaning, the cited evidence and timing. Match the content of the other language versions when they are given.",
+      JSON.stringify({ insight: writerItem(i, f, locale), evidence: [...ev.cited, ...ev.timing], reasoning: i.reasoning, current: at >= 0 ? cardText(list[at]) : null, problems: xs.map((x) => `${x.kind}: ${x.issue}`),
+        other_languages: Object.fromEntries(readings.filter((o) => o.locale !== locale && !groups.has(`${o.locale}:${id}`)).map((o) => { const c = o[i.screen].find((y) => y.id === id); return [o.locale, c ? cardText(c) : null]; })) }),
       obj(CARD_PROPS), 5000);
     if (!raw) return;
-    const card = toCard(i, raw, f, locale);
+    const [card] = await fixScript([toCard(i, raw, f, locale)], locale, gen);
     if (at >= 0) list[at] = card; else list.push(card);
     fixed.add(k);
   });
@@ -604,6 +662,11 @@ export function canonical(r: DeepReading, c: Chart, f: DeepFacts, plan: DeepPlan
   return { version: DEEP_VERSION, locale: r.locale, now: plan.now, ...(plan.source ? { source: plan.source } : {}), exact: c.exact, dates: f.dates, you: of("you"), past: of("past"), future: of("future"), calendar: of("calendar"), chart: chartSnap(c) };
 }
 
+/** Chart horizon that still covers every transit and event the deep facts use. */
+export function deepHorizon(birth: number, now: number) {
+  return Math.min(90, Math.max(30, Math.ceil((now - birth) / YR) + 22));
+}
+
 export async function writeDeep(admin: SupabaseClient, readingIds: string[], opts: DeepOpts = {}) {
   const t0 = Date.now();
   const stage = opts.stage as Stage;
@@ -636,7 +699,7 @@ export async function writeDeep(admin: SupabaseClient, readingIds: string[], opt
   const nowMs = nowIso ? Date.parse(nowIso) : Date.now();
   if (!Number.isFinite(nowMs)) return { ok: false, error: "bad_now" };
   const now = new Date(nowMs).toISOString();
-  const c = await chartForReading(admin, birthId);
+  const c = await chartForReading(admin, birthId, (birth) => deepHorizon(birth, nowMs));
   if (!c) return { ok: false, error: "no_birth_input" };
   if (c.resolution?.state === "conflict") return { ok: false, error: "birth_conflict" };
   const f = buildFacts(c, nowMs);

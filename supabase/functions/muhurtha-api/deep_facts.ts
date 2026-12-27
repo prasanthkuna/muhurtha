@@ -5,7 +5,7 @@
 import { DateTime } from "luxon";
 import { GRAHA_KEYS, siderealLon } from "./grahas.ts";
 import {
-  type Chart, DASHA_ORDER, dignity, KARAKA_HOUSES, NAK_EN, natFriend, nth, type P, SIGN_EN, vargaSign, YR,
+  type Chart, DASHA_ORDER, dignity, KARAKA_HOUSES, LORD, NAK_EN, natFriend, nth, type P, SIGN_EN, vargaSign, YR,
 } from "./vedic_core.ts";
 import { avastha, charaKarakas, conjuncts, dashaGeo, karakamsha, pada as arudha, windows as transitWindows } from "./classical.ts";
 import { affliction, strengthLite } from "./remedy_engine.ts";
@@ -197,6 +197,14 @@ const YOGA_RULE: Record<string, string> = {
   budha_aditya: "intellect joined with self-expression, skill with words and ideas",
   chandra_mangala: "enterprise, earning through one's own effort, strong feelings",
   mahapurusha: "one of the five great-person yogas: that planet's qualities mark the whole personality",
+  "mahapurusha:Mars": "Ruchaka: courage, physical drive, command in a crisis, a quick temper when crossed",
+  "mahapurusha:Mercury": "Bhadra: quick wit, persuasive speech, skill in trade, learning and negotiation",
+  "mahapurusha:Jupiter": "Hamsa: respected counsel, fairness, learning and a teacher-like standing",
+  "mahapurusha:Venus": "Malavya: charm, taste for comfort and beauty, ease in relationships and dealings",
+  "mahapurusha:Saturn": "Sasa: endurance, discipline, authority earned slowly, command over groups of workers",
+  "vipareeta:6": "Harsha: overcomes rivals, debts and obstacles through persistence",
+  "vipareeta:8": "Sarala: resilience through sudden upheaval, gains from research or hidden matters",
+  "vipareeta:12": "Vimala: frugality, independence, gains that come through expenses or foreign links",
   yogakaraka: "the single most helpful planet for this Lagna",
   raja: "rise in standing when effort and fortune work together",
   dhana: "wealth-building combination",
@@ -279,7 +287,7 @@ export function buildFacts(c: Chart, now: number): DeepFacts {
 
   if (c.exact) {
     const ll = c.lagna * 30 + c.lagnaDeg;
-    add("lagna", "lagna", "certain", `Lagna ${SIGN_EN[c.lagna]} ${deg(c.lagnaDeg)}, ${NAK_EN[nakOf(ll)]} pada ${padaOf(ll)} (${PADA_AIM[padaOf(ll) - 1]} pada, star lord ${DASHA_ORDER[nakOf(ll) % 9]}). Lagna lord ${c.lords[1]} in H${c.planets[c.lords[1]].house}. D9 Lagna ${SIGN_EN[vargaSign(ll, "D9")]}, D10 Lagna ${SIGN_EN[vargaSign(ll, "D10")]}.`);
+    add("lagna", "lagna", "certain", `Lagna ${SIGN_EN[c.lagna]} ${deg(c.lagnaDeg)}, ${NAK_EN[nakOf(ll)]} pada ${padaOf(ll)} (${PADA_AIM[padaOf(ll) - 1]} pada, star lord ${DASHA_ORDER[nakOf(ll) % 9]}). Lagna lord ${c.lords[1]} in H${c.planets[c.lords[1]].house}. D9 Lagna ${SIGN_EN[vargaSign(ll, "D9")]} (lord ${LORD[vargaSign(ll, "D9")]}), D10 Lagna ${SIGN_EN[vargaSign(ll, "D10")]} (lord ${LORD[vargaSign(ll, "D10")]}).`);
   } else {
     const signs = c.resolution?.plausibleSigns ?? sp.Moon?.signs ?? [c.moonSign];
     const naks = c.resolution?.plausibleNaks ?? sp.Moon?.naks ?? [c.moonNak];
@@ -315,7 +323,8 @@ export function buildFacts(c: Chart, now: number): DeepFacts {
       const vd = vargaDignity(p, vs);
       const vh = c.exact ? `, ${v} house ${nth(vargaSign(c.lagna * 30 + c.lagnaDeg, v), vs)}` : "";
       const vg = v === "D9" && x.vargottama ? ", vargottama" : "";
-      add(`${k}.${key}`, key, "certain", `${p} in ${v} ${SIGN_EN[vs]}${vd ? ` (${vd})` : ""}${vh}${vg}.`);
+      const withV = GRAHA_KEYS.filter((q) => q !== p && !varies(q, key) && vargaSign(c.planets[q].lon, v) === vs);
+      add(`${k}.${key}`, key, "certain", `${p} in ${v} ${SIGN_EN[vs]}${vd ? ` (${vd})` : ""}${vh}${vg}. ${v} sign lord ${LORD[vs]}. With in ${v}: ${list(withV)}.`);
     }
   }
 
@@ -344,7 +353,7 @@ export function buildFacts(c: Chart, now: number): DeepFacts {
     const base = y.key.split(":")[0];
     const q = yogaQuality(c, y, (p) => varies(p, "d9"));
     const yc: Certainty = y.planets.some((p) => varies(p, "sign")) || (["gajakesari", "kemadruma", "chandra_mangala"].includes(base) && moonVaries) ? "uncertain" : c.exact ? "certain" : "approximate";
-    add(`yoga.${slug(y.key)}`, "yoga", yc, `${y.name} (${q.grade}) via ${y.planets.join(" + ")}: ${y.cond}. Traditional meaning: ${YOGA_RULE[base] ?? "see condition"}. Weaknesses: ${list(q.weak)}. ${q.checked}`);
+    add(`yoga.${slug(y.key)}`, "yoga", yc, `${y.name} (${q.grade}) via ${y.planets.join(" + ")}: ${y.cond}. Traditional meaning: ${YOGA_RULE[y.key] ?? YOGA_RULE[base] ?? "see condition"}. Weaknesses: ${list(q.weak)}. ${q.checked}`);
   }
 
   // ---------------------------------------------------------------- timing
@@ -362,16 +371,23 @@ export function buildFacts(c: Chart, now: number): DeepFacts {
   const mdId = (m: { lord: P; s: number }) => `md.${m.lord.toLowerCase()}_${new Date(m.s).getUTCFullYear()}`;
   const adId = (a: { md: P; ad: P; s: number }) => `ad.${a.md.toLowerCase()}_${a.ad.toLowerCase()}_${new Date(a.s).getUTCFullYear()}`;
 
+  // What a period lord switches on: its own natal promise, so timing is read from the birth chart.
+  const yogaIds = (p: P) => c.yogas.filter((y) => y.planets.includes(p)).map((y) => `yoga.${slug(y.key)}`);
+  const activates = (p: P) => {
+    const x = c.planets[p];
+    const ys = yogaIds(p);
+    return `${p} switches on ${H(x.house)}${x.rules.length ? ` and its ruled ${x.rules.map(H).join(", ")}` : ""}${ys.length ? `; carries ${ys.join(", ")}` : ""}.`;
+  };
   for (const m of c.mds) {
     if (m.e <= c.birth || m.s > horizonEnd) continue;
     add(mdId(m), "mahadasha", dc, dates === "stage"
       ? `Mahadasha ${m.lord}, broadly during ${ageTxt(Math.max(m.s, c.birth), m.e)}. Timing is uncertain${ds.sameSequence ? "" : " and the sequence itself may differ"}.`
-      : `Mahadasha ${m.lord} ${dlabel(Math.max(m.s, c.birth))} to ${dlabel(m.e)}.`);
+      : `Mahadasha ${m.lord} ${dlabel(Math.max(m.s, c.birth))} to ${dlabel(m.e)}. ${activates(m.lord)}`);
     if (dates === "stage") continue;
     for (const a0 of m.ads) {
       if (a0.e <= c.birth || a0.s > horizonEnd) continue;
       const g = dashaGeo(c, m.lord, a0.lord);
-      add(adId({ md: m.lord, ad: a0.lord, s: a0.s }), "antardasha", dc, `Antardasha ${m.lord}-${a0.lord} ${dlabel(Math.max(a0.s, c.birth))} to ${dlabel(a0.e)} (${ageTxt(Math.max(a0.s, c.birth), a0.e)}). ${a0.lord} is ${g.adHouseFromMd} from ${m.lord} (${g.pair}), natural relation ${natFriend(m.lord, a0.lord)}.`);
+      add(adId({ md: m.lord, ad: a0.lord, s: a0.s }), "antardasha", dc, `Antardasha ${m.lord}-${a0.lord} ${dlabel(Math.max(a0.s, c.birth))} to ${dlabel(a0.e)} (${ageTxt(Math.max(a0.s, c.birth), a0.e)}). ${a0.lord} is ${g.adHouseFromMd} from ${m.lord} (${g.pair}), natural relation ${natFriend(m.lord, a0.lord)}. ${activates(a0.lord)}`);
     }
   }
 
@@ -446,7 +462,7 @@ export function buildFacts(c: Chart, now: number): DeepFacts {
   // Future: coming month, coming year, major chapters.
   const monthEnd = now + 31 * DAY, yearEnd = now + 365 * DAY;
   const pds = ads.flatMap((a) => a.pds.map((q) => ({ md: a.md, ad: a.ad, pd: q.lord, s: q.s, e: q.e }))).filter((q) => q.e > now && q.s < yearEnd);
-  const pdId = (q: typeof pds[number]) => add(`pd.${q.ad.toLowerCase()}_${q.pd.toLowerCase()}_${stamp(q.s, zone)}`, "pratyantar", dc, `Pratyantardasha ${q.md}-${q.ad}-${q.pd} ${day(q.s)} to ${day(q.e)}.`);
+  const pdId = (q: typeof pds[number]) => add(`pd.${q.ad.toLowerCase()}_${q.pd.toLowerCase()}_${stamp(q.s, zone)}`, "pratyantar", dc, `Pratyantardasha ${q.md}-${q.ad}-${q.pd} ${day(q.s)} to ${day(q.e)}. ${activates(q.pd)}`);
   if (dates === "month") {
     const cut = pds.map((q) => q.s).find((t) => t - now > 7 * DAY && monthEnd - t > 7 * DAY);
     const parts: [number, number][] = cut ? [[now, cut], [cut, monthEnd]] : [[now, monthEnd]];
@@ -508,7 +524,8 @@ export function buildFacts(c: Chart, now: number): DeepFacts {
     if (karakaStable && cat === "work") ps.add(ck.AmK);
     if (karakaStable && cat === "relationships") ps.add(ck.DK);
     if (karakaStable && cat === "children") ps.add(ck.PK);
-    add(`cat.${cat}`, "category", houseC, `${cat}: houses ${houses.map((h) => `h${h}`).join(", ")}; planets ${[...ps].join(", ")}${cat === "work" ? "; refine with D10" : cat === "relationships" ? "; refine with D9" : ""}.`);
+    const ys = [...new Set([...ps].flatMap(yogaIds))];
+    add(`cat.${cat}`, "category", houseC, `${cat}: houses ${houses.map((h) => `h${h}`).join(", ")}; planets ${[...ps].join(", ")}; refine with D9${cat === "work" || cat === "money" ? " and D10" : ""}${ys.length ? `; yogas ${ys.join(", ")}` : ""}.`);
   }
 
   const used = new Set(windows.flatMap((w) => w.facts));

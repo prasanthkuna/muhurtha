@@ -17,7 +17,8 @@ export const RULES = [
   "Dignity and strength: exalted, moolatrikona and own signs give results readily; enemy and debilitated signs give them with friction unless cancelled. Combustion, affliction and low bindus reduce delivery.",
   "Nakshatra: colours how a planet expresses itself; the nakshatra lord's placement and dignity show where that expression leads. Read the presiding deity, symbol and nature of the star together with the planet. Pada: each pada is one navamsa. Traditionally pada 1 leans to dharma (purpose), 2 to artha (material security), 3 to kama (desire and relationships), 4 to moksha (release and inner life). Use pada as a nuance, with the navamsa sign it falls in.",
   "D9 (Navamsa) refines the D1 promise, shows inner strength and marriage, and how results mature with age. Vargottama strengthens a planet. D10 (Dasamsa) refines work and public standing only. Neither replaces D1.",
-  "Yogas: weigh by grade and weaknesses. Merge yogas that promise the same thing.",
+  "Yogas: a yoga is a combination that colours the whole life area of its planets. Weigh it by grade and weaknesses, and say how a weakness or cancellation changes the result (delayed, mixed, or turned around). Merge yogas that promise the same thing. A yoga shows most in the periods of its planets.",
+  "Behaviour: translate every combination into what the person does, wants, avoids or struggles with in ordinary situations at work, at home, with money and with people.",
   "Jaimini: Atmakaraka shows the soul's drive, Amatyakaraka the career helper, Darakaraka the spouse, Putrakaraka children. Arudha Lagna is how the world sees the person; Upapada concerns marriage.",
   "Vimshottari: a period activates the natal promise of its lord (houses ruled, occupied, aspected, signified). The sub-period lord works inside the main period. 6/8 and 2/12 relations between the two lords bring friction or expense; 5/9 and 3/11 flow more easily.",
   "Transits: from the natal Moon, Jupiter is favourable in 2, 5, 7, 9, 11 and Saturn in 3, 6, 11. Saturn in 12, 1, 2, 4 or 8 from the Moon is testing, softened by good bindus. A house touched by both Jupiter and Saturn is more likely to be active. Transits time what the dasha has switched on.",
@@ -55,10 +56,41 @@ export const STAR_RULES: Record<string, string> = {
   Revati: "Pushan; fish; soft; Deva. Safe passage, nourishment, compassion, guidance.",
 };
 
+/** How each star tends to show in everyday behaviour. Reference notes, not sentences to copy. */
+export const STAR_BEHAVIOUR: Record<string, string> = {
+  "Ashwini": "Acts first; can start more than they finish.",
+  "Bharani": "Carries heavy duty; holds resentment when limits are crossed.",
+  "Krittika": "Blunt and exacting; can sound harsh while trying to improve things.",
+  "Rohini": "Builds comfort steadily; clings to what is familiar.",
+  "Mrigashira": "Keeps exploring options; delays the decision.",
+  "Ardra": "Thinks through upheaval; can brood in mental storms.",
+  "Punarvasu": "Restarts after setbacks; can repeat old cycles.",
+  "Pushya": "Looks after others; over-gives and tires.",
+  "Ashlesha": "Reads hidden motives; can turn guarded or suspicious.",
+  "Magha": "Wants dignity and respect; hurt when it is missing.",
+  "Purva Phalguni": "Warm and pleasure-loving; puts off hard choices.",
+  "Uttara Phalguni": "Keeps commitments; can feel bound by promises made too soon.",
+  "Hasta": "Fixes details with skill; over-corrects and fusses.",
+  "Chitra": "Cares about design and polish; can favour appearance over substance.",
+  "Swati": "Values freedom and adapts; drifts without an anchor.",
+  "Vishakha": "Pursues a target relentlessly; impatience and rivalry.",
+  "Anuradha": "Loyal friend; carries loyalty even when it weighs.",
+  "Jyeshtha": "Takes charge under pressure; can become controlling.",
+  "Mula": "Digs to the root; can tear down before rebuilding.",
+  "Purva Ashadha": "Persuades with conviction; overstates before proof.",
+  "Uttara Ashadha": "Wins slowly by principle; can turn rigid with duty.",
+  "Shravana": "Listens and remembers; worries about what people say.",
+  "Dhanishta": "Coordinates people and money; pushes the pace too hard.",
+  "Shatabhisha": "Diagnoses quietly; isolates instead of asking for help.",
+  "Purva Bhadrapada": "Intense ideals; swings to extremes when disappointed.",
+  "Uttara Bhadrapada": "Calm depth; holds feelings in for too long.",
+  "Revati": "Guides and protects others; can be too trusting."
+};
+
 /** Only the nakshatras this chart actually uses. */
 export function starRules(f: DeepFacts) {
   const used = NAK_EN.filter((n) => f.facts.some((x) => (x.kind === "nakshatra" || x.kind === "lagna") && x.text.includes(n)));
-  return used.map((n) => `- ${n}: ${STAR_RULES[n] ?? ""}`).join("\n");
+  return used.map((n) => `- ${n}: ${STAR_RULES[n] ?? ""} In behaviour: ${STAR_BEHAVIOUR[n] ?? ""}`).join("\n");
 }
 
 /** Safe, free traditional practices per planet. No gemstones. */
