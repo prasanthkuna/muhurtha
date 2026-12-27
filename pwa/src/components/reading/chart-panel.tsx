@@ -4,7 +4,6 @@ import { useMemo } from "react";
 import { ExplainableKundli } from "@/components/reading/explainable-kundli";
 import { Surface } from "@/components/ui/surface";
 import { useOptionalAppData } from "@/context/app-data-context";
-import { useLocale } from "@/context/locale-context";
 import type { Consultation } from "@/lib/consultation";
 import { buildChartModelFromBook } from "@/lib/kundli-engine";
 import { planetName, signNames, tr, type Loc } from "./labels";
@@ -64,7 +63,6 @@ export function ChartPanel({
   onBack?: () => void;
 }) {
   const views = useOptionalAppData()?.views;
-  const { locale } = useLocale();
   const model = useMemo(() => buildChartModelFromBook(book, views?.v7, null), [book, views?.v7]);
 
   return (
@@ -77,7 +75,7 @@ export function ChartPanel({
       </div>
       <ExplainableKundli
         model={model}
-        locale={locale || loc}
+        locale={loc}
         selectedHouse={selected}
         onSelectHouse={onSelect}
         highlight={highlight}
