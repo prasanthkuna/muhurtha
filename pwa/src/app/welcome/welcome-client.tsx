@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { StarTeaser } from "@/components/welcome/star-teaser";
 import { OAuthButtons } from "@/components/auth/oauth-buttons";
 import { cn } from "@/components/ui/cn";
 import { ShieldCheck } from "@phosphor-icons/react";
 import { useLocale } from "@/context/locale-context";
 import { signInWithGoogle } from "@/lib/auth/google";
 import { resolveInitialAppPath } from "@/lib/auth/routing";
+import { safeAppNext } from "@/lib/auth/next-path";
 import { clock } from "@/lib/bond";
 import { tithiLabel } from "@/lib/cal-text";
 import { APP_LOCALES, LOCALE_STORAGE_KEY, localeLabel, type AppLocale } from "@/lib/locale";
@@ -209,7 +211,7 @@ export function WelcomeScreen({ panchang }: { panchang: PublicPanchang | null })
   const [next, setNext] = useState("/calendar");
   useEffect(() => {
     const n = new URLSearchParams(window.location.search).get("next");
-    if (n && n.startsWith("/") && !n.startsWith("//")) setNext(n);
+    if (n) setNext(safeAppNext(n));
   }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -232,7 +234,7 @@ export function WelcomeScreen({ panchang }: { panchang: PublicPanchang | null })
     if (!viewed.current) {
       viewed.current = true;
       const q = new URLSearchParams(window.location.search);
-      logProduct("welcome_view", { how, src: q.get("src") ?? "", next: q.get("next") ?? "" });
+      logProduct("welcome_view", { how, src: q.get("src") ?? "", next: safeAppNext(q.get("next")).split("?")[0] });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -244,7 +246,7 @@ export function WelcomeScreen({ panchang }: { panchang: PublicPanchang | null })
       const { data } = await supabase.auth.getSession();
       if (!data.session) return;
       const n = new URLSearchParams(window.location.search).get("next");
-      const dest = n && n.startsWith("/") && !n.startsWith("//") ? n : "/calendar";
+      const dest = safeAppNext(n);
       router.replace(await resolveInitialAppPath(supabase, dest));
     })();
   }, [router]);
@@ -289,6 +291,8 @@ export function WelcomeScreen({ panchang }: { panchang: PublicPanchang | null })
             </p>
           </div>
         </section>
+
+        <StarTeaser surface="welcome" onSave={() => void google("teaser")} />
 
         {/* 3 Crisp Proof Pillars */}
         <section className="space-y-2.5" aria-label={copy.eyebrow} data-testid="welcome-pillars">

@@ -1,126 +1,85 @@
 "use client";
-
-import { ReadingUnavailable } from "@/components/shell/reading-unavailable";
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { PageHeader } from "@/components/editorial/page-header";
-import { LoadingState } from "@/components/editorial/loading-state";
-import { ShareCardButton } from "@/components/share/share-button";
-import { Glyph } from "@/components/ui/glyph";
-import { useAppData } from "@/context/app-data-context";
 import { useLocale } from "@/context/locale-context";
-import { grahaName } from "@/design-system/graha";
-import { formatPeriod } from "@/lib/format-date";
-import { formatWindowRange } from "@/lib/format-time";
-import { clip, grahaGlyph, rashiGlyph } from "@/lib/share/builders";
-import { CARD_LABELS, type CardData, type CardType } from "@/lib/share/card-types";
-import type { GlyphName } from "@/lib/glyphs";
-import { currentPeriod, readingForDate, v7User } from "@/lib/v7";
-import { edition } from "@/lib/consultation";
+import { listShareCards, revokeShareCard, type SharedCardRecord } from "@/lib/share/share-client";
+import { Glyph } from "@/components/ui/glyph";
+import { logProduct } from "@/lib/product-events";
 
-/** Share hub: every shareable card for the chart on screen, each opening the card sheet. */
+const COPY = {
+  en: { title: "My shared cards", subtitle: "Manage the links you created. Turning a link off does not erase saved images or cached social previews.", loading: "Loading cards…", failed: "Could not load or update cards.", retry: "Try again", empty: "No shared links yet. Create one from You, Past, Future, Bond or Calendar.", open: "View card", revoke: "Turn off link", revoked: "Link off", expired: "Expired", active: "Active", copy: "Copy link", copied: "Copied", view: "Explore my reading", unknown: "Shared card", confirm: "Turn off this link?", cancel: "Cancel", done: "Link turned off." },
+  te: { title: "నేను షేర్ చేసిన కార్డులు", subtitle: "మీరు చేసిన షేర్ లింకులు ఇక్కడ చూడండి. లింక్ ఆపినా ఇప్పటికే సేవ్ చేసిన ఇమేజ్‌లు లేదా ప్రివ్యూలు ఉండవచ్చు.", loading: "కార్డులు లోడ్ అవుతున్నాయి…", failed: "కార్డులు తెరవలేకపోయాం లేదా మార్చలేకపోయాం.", retry: "మళ్లీ ప్రయత్నించండి", empty: "ఇంకా షేర్ లింకులు లేవు. మీ రీడింగ్, బంధం లేదా క్యాలెండర్ నుంచి షేర్ చేయండి.", open: "కార్డ్ చూడండి", revoke: "లింక్ ఆపండి", revoked: "లింక్ ఆఫ్", expired: "గడువు ముగిసింది", active: "లింక్ ఆన్", copy: "లింక్ కాపీ", copied: "కాపీ అయింది", view: "నా రీడింగ్ చూడండి", unknown: "షేర్ కార్డ్", confirm: "ఈ లింక్ ఆపాలా?", cancel: "వద్దు", done: "లింక్ ఆపేశాం." },
+  hi: { title: "मेरे शेयर किए कार्ड", subtitle: "अपने बनाए लिंक प्रबंधित करें। लिंक बंद करने से पहले सेव किए गए चित्र या कैश किए गए पूर्वावलोकन नहीं मिटते।", loading: "कार्ड लोड हो रहे हैं…", failed: "कार्ड लोड या अपडेट नहीं हो पाए।", retry: "फिर कोशिश करें", empty: "अभी कोई शेयर लिंक नहीं है। अपना, अतीत, भविष्य, रिश्ता या कैलेंडर से शेयर करें।", open: "कार्ड देखें", revoke: "लिंक बंद करें", revoked: "लिंक बंद", expired: "अवधि समाप्त", active: "सक्रिय", copy: "लिंक कॉपी", copied: "कॉपी हुआ", view: "अपनी रीडिंग देखें", unknown: "शेयर कार्ड", confirm: "यह लिंक बंद करें?", cancel: "रद्द करें", done: "लिंक बंद किया गया।" },
+} as const;
+
 export default function SharePage() {
-  const { t, locale } = useLocale();
-  const { views, today, loading, error, pack, userId } = useAppData();
+  const { locale } = useLocale();
+  const lang = locale === "te" || locale === "hi" ? locale : "en";
+  const c = COPY[lang];
+  const [cards,setCards] = useState<SharedCardRecord[] | null>(null);
+  const [nextOffset,setNextOffset] = useState<number | null>(null);
+  const [paging,setPaging] = useState(false);
+  const [error,setError] = useState(false);
+  const [busy,setBusy] = useState<string | null>(null);
+  const [confirm,setConfirm] = useState<string | null>(null);
+  const [note,setNote] = useState("");
+  const [manual,setManual] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    setError(false);
+    try { const page = await listShareCards(); setCards(page.cards); setNextOffset(page.nextOffset); } catch { setError(true); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
 
-  if (loading && !views) return <LoadingState message={t("share.loading")} />;
-  if (error || !views) return <ReadingUnavailable title={t("share.title")} />;
-
-  const L = CARD_LABELS[locale === "te" || locale === "hi" ? locale : "en"];
-  const luck = views.natalLuck;
-  const v = v7User(userId) && views.v7?.locale === locale ? views.v7 : null;
-  const portrait = edition(v?.book, locale)?.chapters[0];
-  const day = v && today?.date ? readingForDate(v, today.date) : null;
-  const period = currentPeriod(v);
-  const chapter = views.currentChapter();
-  const best = today?.goodWindows?.[0];
-
-  const items: { type: CardType; glyph: GlyphName; title: string; build: () => CardData | null }[] = [];
-  if (today) {
-    items.push({
-      type: "today",
-      glyph: "sunrise",
-      title: day?.title || views.playbookFor(today.date)?.title?.toString() || today.oneLine || L.eyebrow.today,
-      build: () => ({
-        title: clip(day?.title || views.playbookFor(today.date)?.title?.toString() || L.eyebrow.today, 88) ?? L.eyebrow.today,
-        value: best ? `${t("today.firstGood")}: ${formatWindowRange(best.start, best.end)}` : undefined,
-        subtitle: luck?.moonSignLabel || undefined,
-        body: clip(day?.text || views.playbookFor(today.date)?.one_line?.toString() || today.oneLine, 230),
-        glyph: "sunrise",
-      }),
-    });
+  async function loadMore() {
+    if (nextOffset === null || paging) return;
+    setPaging(true);
+    try {
+      const page = await listShareCards(nextOffset);
+      setCards(prev => [...(prev ?? []), ...page.cards.filter(c => !prev?.some(p => p.id === c.id))]);
+      setNextOffset(page.nextOffset);
+    } catch { setError(true); }
+    finally { setPaging(false); }
   }
-  if (best) {
-    items.push({
-      type: "window",
-      glyph: "goodWindow",
-      title: formatWindowRange(best.start, best.end),
-      build: () => ({
-        title: best.label || t("today.firstGood"),
-        value: formatWindowRange(best.start, best.end),
-        body: clip(best.whyItWorks, 200),
-        glyph: "goodWindow",
-        verdict: "good",
-      }),
-    });
+  async function revoke(card: SharedCardRecord) {
+    if (busy) return;
+    setBusy(card.id); setError(false); setNote("");
+    try {
+      await revokeShareCard(card.id);
+      logProduct("share_revoked", { type: card.type, locale: card.locale, card_id: card.id });
+      setCards(prev => prev?.map(x => x.id === card.id ? {...x, revokedAt: new Date().toISOString()} : x) ?? null);
+      setConfirm(null); setNote(c.done);
+    } catch { setError(true); }
+    finally { setBusy(null); }
   }
-  if (period) {
-    const { ad, md } = period;
-    items.push({
-      type: "chapter", glyph: grahaGlyph(md.planet), title: ad.title,
-      build: () => ({
-        title: ad.title, body: clip(ad.story, 230),
-        subtitle: [md.planet, ad.planet].map(p => grahaName(p, locale)).join(" · "),
-        glyph: grahaGlyph(md.planet),
-      }),
-    });
-  } else if (chapter) {
-    items.push({
-      type: "chapter",
-      glyph: grahaGlyph(chapter.mahadashaLord),
-      title: chapter.title,
-      build: () => ({
-        title: chapter.title,
-        value: formatPeriod(chapter.periodLabel, chapter.periodStart, chapter.periodEnd, locale),
-        subtitle: [chapter.mahadashaLord, chapter.antardashaLord].filter(Boolean).map((l) => grahaName(l, locale)).join(" · ") || undefined,
-        body: clip(chapter.highlight || chapter.shareHook, 230),
-        glyph: grahaGlyph(chapter.mahadashaLord),
-      }),
-    });
+  async function copy(card: SharedCardRecord) {
+    try { await navigator.clipboard.writeText(card.url); setNote(c.copied); }
+    catch { setManual(card.id); }
   }
-  items.push({
-    type: "decode",
-    glyph: rashiGlyph(luck?.moonSignKey || luck?.moonSymbol) ?? "decode",
-    title: portrait?.title || v?.decode?.title.text || views.displayHook || pack?.displayName || L.eyebrow.decode,
-    build: () => ({
-      title: clip(portrait?.title || v?.decode?.title.text || views.displayHook, 88) ?? L.eyebrow.decode,
-      value: luck?.moonSignLabel || undefined,
-      body: clip(portrait?.paragraphs[0] || v?.decode?.hook.text || views.identitySummary, 230),
-      glyph: rashiGlyph(luck?.moonSignKey || luck?.moonSymbol) ?? "decode",
-    }),
-  });
-
-  return (
-    <div className="space-y-4">
-      <PageHeader eyebrow={t("share.eyebrow")} title={t("shareCard.title")} subtitle={t("shareCard.privacyNote")} />
-      <ul className="space-y-3">
-        {items.map((it) => (
-          <li
-            key={it.type}
-            className="flex items-center gap-3 rounded-[1.25rem] border border-line bg-paper shadow-card px-4 py-3"
-          >
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gold-wash text-gold-text">
-              <Glyph name={it.glyph} size={22} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-xs font-semibold uppercase tracking-wide text-gold-text">
-                {L.eyebrow[it.type]}
-              </span>
-              <span className="block truncate font-serif text-base text-ink">{it.title}</span>
-            </span>
-            <ShareCardButton type={it.type} build={it.build} />
-          </li>
-        ))}
-      </ul>
-      <p className="text-center text-xs text-ink-tertiary">{t("share.privacy")}</p>
-    </div>
-  );
+  return <div className="space-y-4" data-testid="my-shared-cards">
+    <PageHeader title={c.title} subtitle={c.subtitle}/>
+    {note ? <p className="text-sm text-success-ink" role="status">{note}</p> : null}
+    {error ? <div role="alert" className="rounded-xl bg-sunken p-3 text-sm text-warning-ink">{c.failed} <button onClick={() => void load()} className="min-h-11 font-semibold underline">{c.retry}</button></div> : null}
+    {!cards && !error ? <p className="t-muted">{c.loading}</p> : null}
+    {cards?.length === 0 ? <section className="rounded-2xl border border-line bg-paper p-5"><p className="t-body">{c.empty}</p><Link href="/you" className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-gold-button px-4 font-semibold text-white">{c.view}</Link></section> : null}
+    {cards?.map(card => {
+      const expired = !!card.expiresAt && Date.parse(card.expiresAt) <= Date.now();
+      const active = !expired && !card.revokedAt;
+      return <article key={card.id} className="rounded-2xl border border-line bg-paper p-4 shadow-card space-y-2">
+        <div className="flex gap-2 items-center justify-between">
+          <span className="t-meta">{new Date(card.createdAt).toLocaleDateString(lang === "en" ? "en-IN" : lang === "te" ? "te-IN" : "hi-IN")}</span>
+          <span className={`rounded-full px-2 py-1 text-xs font-semibold ${active ? "bg-sunken text-success-ink" : "bg-sunken text-ink-secondary"}`}>{card.revokedAt ? c.revoked : expired ? c.expired : c.active}</span>
+        </div>
+        <h2 className="t-h2 break-words">{card.title || c.unknown}</h2>
+        {active ? <div className="flex flex-wrap gap-2 text-sm">
+          <a href={card.url} target="_blank" rel="noopener noreferrer" className="btn-share min-h-11"><Glyph name="link" size={15}/>{c.open}</a>
+          <button onClick={() => void copy(card)} className="btn-share min-h-11">{c.copy}</button>
+          <button onClick={() => setConfirm(card.id)} className="min-h-11 px-2 text-warning-ink">{c.revoke}</button>
+        </div> : null}
+        {manual === card.id && active ? <input readOnly value={card.url} onFocus={e => e.currentTarget.select()} className="w-full rounded-lg border border-line p-2 text-sm" aria-label={c.copy}/> : null}
+        {confirm === card.id && active ? <div className="space-y-2 rounded-lg border border-line bg-sunken p-3"><p className="text-sm">{c.confirm}</p><div className="flex gap-2"><button onClick={() => void revoke(card)} disabled={busy !== null} className="btn-share min-h-11 text-warning-ink">{c.revoke}</button><button onClick={() => setConfirm(null)} disabled={busy !== null} className="btn-share min-h-11">{c.cancel}</button></div></div> : null}
+      </article>;
+    })}
+    {nextOffset !== null ? <button className="btn-share w-full min-h-11" disabled={paging} onClick={() => void loadMore()}>{paging ? c.loading : lang === "te" ? "మరిన్ని కార్డులు" : lang === "hi" ? "और कार्ड" : "Load more cards"}</button> : null}
+  </div>;
 }

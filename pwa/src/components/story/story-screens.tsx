@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ExplainableKundli } from "@/components/reading/explainable-kundli";
 import { ShareCardButton } from "@/components/share/share-button";
+import { clip, exactCardChart } from "@/lib/share/builders";
+import { shareActionLabel } from "@/lib/share/card-types";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Surface } from "@/components/ui/surface";
 import { useLocale } from "@/context/locale-context";
@@ -33,6 +35,7 @@ export function StoryYou({ story, v7 }: { story: StoryView; v7?: V7View | null }
   const [selectedHouse, setSelectedHouse] = useState<number | null>(1);
   const book = chartBook(story);
   const chartModel = useMemo(() => (book ? buildChartModelFromBook(book, v7, null) : null), [book, v7]);
+  const exportChart = story.chart ? exactCardChart(story.chart.lagna, story.chart.planets, story.exact) : undefined;
 
   return (
     <div className="space-y-4 pb-2" data-testid="you-loaded" lang={locale}>
@@ -44,11 +47,13 @@ export function StoryYou({ story, v7 }: { story: StoryView; v7?: V7View | null }
         ))}
         <div className="flex justify-end">
           <ShareCardButton
-            type="quote"
+            type="decode"
+            source="you"
+            label={shareActionLabel("you", locale)}
             build={() => ({
               title: story.you.portrait.title,
-              value: story.you.portrait.paragraphs[0] ?? "",
-              subtitle: t("shareCard.privacyNote"),
+              body: clip(story.you.portrait.paragraphs[0], 340),
+              approximate: !story.exact,
               glyph: "decode",
             })}
           />
@@ -60,17 +65,7 @@ export function StoryYou({ story, v7 }: { story: StoryView; v7?: V7View | null }
           <Surface key={area.id} className="space-y-2">
             <h2 className="t-h2">{area.title}</h2>
             <p className="t-body text-ink-secondary">{area.text}</p>
-            <div className="flex justify-end">
-              <ShareCardButton
-                type="quote"
-                build={() => ({
-                  title: area.title,
-                  value: area.text,
-                  subtitle: t("shareCard.privacyNote"),
-                  glyph: "decode",
-                })}
-              />
-            </div>
+
           </Surface>
         ))}
       </section>
@@ -95,6 +90,9 @@ export function StoryYou({ story, v7 }: { story: StoryView; v7?: V7View | null }
               onClearHighlight={() => undefined}
             />
           ) : null}
+          {chartOpen && exportChart ? <div className="flex justify-end">
+            <ShareCardButton type="decode" source="chart" label={shareActionLabel("chart", locale)} build={() => ({ title: t("fc.seeChart"), chart: exportChart, glyph: "decode" })} />
+          </div> : null}
         </Surface>
       ) : null}
     </div>
@@ -103,12 +101,27 @@ export function StoryYou({ story, v7 }: { story: StoryView; v7?: V7View | null }
 
 export function StoryPast({ story }: { story: StoryView }) {
   const { t, locale } = useLocale();
+  const [selectedPhase, setSelectedPhase] = useState(story.past.phases[0]?.id ?? "");
+  const phaseToShare = story.past.phases.find(p => p.id === selectedPhase) ?? story.past.phases[0];
+  const selectLabel = locale === "te" ? "పంచుకోవాలనుకున్న దశ" : locale === "hi" ? "शेयर करने का दौर" : "Chapter to share";
   return (
     <div className="space-y-4 pb-4" data-testid="past-loaded" lang={locale}>
       <Surface variant="hero" className="space-y-2">
         <p className="t-eyebrow">{t("nav.past")}</p>
         <h1 className="t-h1">{t("fc.pastTitle")}</h1>
         <p className="t-body text-ink-secondary">{t("fc.storyPastLead")}</p>
+        {phaseToShare ? <div className="flex flex-wrap items-end justify-between gap-2 pt-2">
+          <label className="min-w-0 flex-1 text-xs text-ink-secondary">{selectLabel}
+            <select className="mt-1 block min-h-11 w-full rounded-xl border border-line bg-paper px-3 text-sm text-ink" value={phaseToShare.id} onChange={e=>setSelectedPhase(e.currentTarget.value)}>
+              {story.past.phases.map(phase => <option key={phase.id} value={phase.id}>{phase.title}</option>)}
+            </select>
+          </label>
+          <ShareCardButton type="chapter" source="past" label={shareActionLabel("past", locale)}
+            build={() => ({
+              title: phaseToShare.title, body: clip(phaseToShare.felt, 300),
+              subtitle: story.dates_exact ? phaseToShare.years : undefined, approximate: !story.dates_exact, glyph: "chapter",
+            })} />
+        </div> : null}
       </Surface>
       <section className="space-y-3" aria-label={t("fc.pastTimeline")}>
         {story.past.phases.map((phase) => (
@@ -121,17 +134,7 @@ export function StoryPast({ story }: { story: StoryView }) {
             <p className="t-body text-ink">{phase.felt}</p>
             <p className="t-meta font-semibold text-gold-text">{t("fc.leftYou")}</p>
             <p className="t-body text-ink-secondary">{phase.left}</p>
-            <div className="flex justify-end">
-              <ShareCardButton
-                type="quote"
-                build={() => ({
-                  title: phase.title,
-                  value: phase.felt,
-                  subtitle: phase.years,
-                  glyph: "decode",
-                })}
-              />
-            </div>
+
           </Surface>
         ))}
       </section>
@@ -162,6 +165,14 @@ export function StoryForecast({ story, isPro = false, onUnlock }: { story: Story
           {isPro ? <p className="t-meta">{story.forecast.next.months}</p> : null}
           <p className="t-body text-ink-secondary">{story.forecast.next.text}</p>
         </div>
+        <div className="flex justify-end">
+          <ShareCardButton type="chapter" source="forecast" label={shareActionLabel("forecast", locale)} build={() => ({
+            title: story.forecast.now.title, body: clip(story.forecast.now.text, 200),
+            subtitle: isPro && story.dates_exact ? story.forecast.now.months : undefined,
+            transition: { title: story.forecast.next.title, body: clip(story.forecast.next.text, 200), period: isPro && story.dates_exact ? story.forecast.next.months : undefined },
+            approximate: !story.dates_exact, glyph: "chapter",
+          })} />
+        </div>
       </Surface>
       <section className="space-y-3">
         <p className="t-eyebrow px-1">{t("fc.thisYear")}</p>
@@ -174,17 +185,7 @@ export function StoryForecast({ story, isPro = false, onUnlock }: { story: Story
             <p className="t-body text-ink">{area.text}</p>
             {isPro ? <p className="t-body text-ink-secondary"><span className="font-semibold text-gold-text">{t("fc.oneAction")}: </span>{area.action}</p> : unlock}
             <p className="t-body text-ink-secondary"><span className="font-semibold text-gold-text">{t("fc.practiceLabel")}: </span>{area.practice}</p>
-            <div className="flex justify-end">
-              <ShareCardButton
-                type="quote"
-                build={() => ({
-                  title: area.title,
-                  value: isPro ? area.action : area.text,
-                  subtitle: isPro ? area.months : t("shareCard.privacyNote"),
-                  glyph: "decode",
-                })}
-              />
-            </div>
+
           </Surface>
         ))}
       </section>

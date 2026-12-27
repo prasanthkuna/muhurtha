@@ -2,35 +2,15 @@ import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
 import { APP_MODE_COOKIE, CANONICAL_ORIGIN, isLegacyHost } from "@/lib/site";
 
-const APP_PREFIXES = [
-  "/you",
-  "/decode",
-  "/me",
-  "/past",
-  "/forecast",
-  "/glossary",
-  "/today",
-  "/life",
-  "/timing",
-  "/ask",
-  "/settings",
-  "/onboarding",
-  "/traditions",
-  "/plans",
-  "/share",
-  "/bond",
-  "/calendar",
-];
+import { isAppDestination, safeAppNext } from "@/lib/auth/next-path";
 
 function isAppRoute(pathname: string) {
-  return APP_PREFIXES.some(
-    (p) => pathname === p || pathname.startsWith(`${p}/`),
-  );
+  return pathname === "/onboarding" || isAppDestination(pathname);
 }
 
 /** Paths that always forward from an old host, even inside the installed app, so cards
  *  and match links that were already shared keep working on the new address. */
-const SHARE_PREFIXES = ["/s/", "/match"];
+const SHARE_PREFIXES = ["/s/", "/match", "/join/"];
 
 function hasCodeVerifier(request: NextRequest) {
   return request.cookies.getAll().some((c) => c.name.startsWith("sb-") && c.name.endsWith("-code-verifier"));
@@ -88,6 +68,7 @@ export async function middleware(request: NextRequest) {
     if (moved) return moved;
   }
 
+  if (request.nextUrl.pathname === "/.well-known/assetlinks.json") return NextResponse.next();
   const supabaseResponse = await updateSession(request);
   const { pathname } = request.nextUrl;
 
@@ -104,8 +85,14 @@ export async function middleware(request: NextRequest) {
   url.pathname = "/welcome";
   const src = url.searchParams.get("src");
   url.search = "";
-  url.searchParams.set("next", pathname);
-  if (src) url.searchParams.set("src", src);
+  // Preserve every approved local query (date, intent, shared-event context, src/ref).
+  const target = pathname === "/onboarding"
+    ? safeAppNext(request.nextUrl.searchParams.get("next"), "/past?welcome=1")
+    : safeAppNext(pathname + request.nextUrl.search);
+  url.searchParams.set("next", target);
+  if (src && /^[a-z0-9_:-]{1,64}$/i.test(src)) url.searchParams.set("src", src);
+  const ref = request.nextUrl.searchParams.get("ref");
+  if (ref && /^[0-9a-f-]{36}$/i.test(ref)) url.searchParams.set("ref", ref);
   return NextResponse.redirect(url);
 }
 

@@ -19,6 +19,9 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Surface } from "@/components/ui/surface";
 import { storyOf } from "@/lib/story";
 import { StoryForecast } from "@/components/story/story-screens";
+import { ShareCardButton } from "@/components/share/share-button";
+import { clip } from "@/lib/share/builders";
+import { shareActionLabel } from "@/lib/share/card-types";
 
 const COLS: AreaId[] = ["money", "career", "relationship", "children", "health"];
 const BOOK_CHAPTER_FOR_AREA: Record<AreaId, string> = {
@@ -115,6 +118,19 @@ export default function ForecastPage() {
             </p>
           </div>
         ) : null}
+        <div className="flex justify-end">
+          <ShareCardButton type="chapter" source="forecast" label={shareActionLabel("forecast",locale)} build={() => ({
+            title: period?.ad.title || [pick(forecast.running.planet,locale),pick(forecast.running.sub,locale)].join(" · "),
+            body: clip(period?.ad.story || pick(forecast.running.line,locale), 220),
+            approximate: !forecast.identity.lagna,
+            transition: nextAd || forecast.next ? {
+              title: nextAd?.title || (forecast.next ? pick(forecast.next.planet,locale) : t("ui.nextChapter")),
+              body:clip(nextAd?.story || (forecast.next ? pick(forecast.next.line,locale) : undefined),220),
+              period: isPro && forecast.identity.lagna ? nextAd ? v7MonthYear(nextAd.start_iso,locale) : forecast.next ? formatMonthYear(forecast.next.from,locale as AppLocale) : undefined : undefined,
+            } : undefined,
+            glyph:"chapter",
+          })} />
+        </div>
       </Surface>
 
       {/* 2. Your Best Stretch Ahead */}

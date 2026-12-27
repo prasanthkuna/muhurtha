@@ -148,7 +148,7 @@ function CalendarSchedulerInner() {
   const searchParams = useSearchParams();
   const { locale } = useLocale();
   const lang = toCalLang(locale);
-  const { userId, isPro, loading: appLoading } = useAppData();
+  const { userId, isPro, loading: appLoading, pack } = useAppData();
   const { openPaywall } = usePaywall();
 
   const initialIntent = useMemo(
@@ -156,6 +156,12 @@ function CalendarSchedulerInner() {
     [searchParams],
   );
   const initialDateParam = searchParams.get("date");
+  const sharedRef = searchParams.get("src") === "share_calendar" && /^[0-9a-f-]{36}$/i.test(searchParams.get("ref") ?? "") ? searchParams.get("ref") : null;
+  const contextCopy = {
+    en: { note: "This calendar uses your own chart and city, not the sender's. The shared time is only a reference.", open: "See the original event" },
+    te: { note: "ఈ క్యాలెండర్ మీ జాతకం, మీ ఊరి ప్రకారం ఉంటుంది. షేర్ చేసిన సమయం కేవలం సూచన.", open: "షేర్ చేసిన అసలు కార్యక్రమం చూడండి" },
+    hi: { note: "यह कैलेंडर आपकी कुंडली और शहर से बना है। साझा समय केवल संदर्भ है।", open: "मूल साझा कार्यक्रम देखें" },
+  }[lang];
 
   const [eventType, setEventType] = useState<CalEventType>(initialIntent);
   const [clockFmt, setClockFmt] = useState<ClockFmt>("12h");
@@ -595,6 +601,10 @@ function CalendarSchedulerInner() {
 
   return (
     <div className="space-y-4 pb-6" data-testid="calendar-page">
+      {sharedRef && <aside className="rounded-2xl border border-line bg-paper p-3" data-testid="shared-calendar-context">
+        <p className="text-sm text-ink-secondary">{contextCopy.note}</p>
+        <Link className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-gold-text" href={`/s/${sharedRef}`}>{contextCopy.open} →</Link>
+      </aside>}
       {/* Page Title & Live Right-Now Status Strip */}
       <section className="space-y-2.5">
         <div className="flex items-end justify-between gap-3">
@@ -1198,6 +1208,7 @@ function CalendarSchedulerInner() {
         dateIso={selectedDay?.date ?? todayIso}
         dateLabel={selectedDay ? shortDate(selectedDay.date, lang) : ""}
         timezone={zone}
+        city={pack?.locationLabel || undefined}
         eventType={eventType}
         clockFmt={clockFmt}
         lang={lang}

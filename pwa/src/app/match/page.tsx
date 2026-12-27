@@ -12,17 +12,25 @@ import { useLocale } from "@/context/locale-context";
 import type { Band } from "@/lib/bond";
 import { logProduct } from "@/lib/product-events";
 import { readTeaser } from "@/lib/teaser";
+import { CANONICAL_ORIGIN } from "@/lib/site";
+import { LOCALE_STORAGE_KEY } from "@/lib/locale";
 
 type R = { total: number; band: Band; approximate: boolean };
 
 function MatchInner() {
-  const { t } = useLocale();
+  const { t, locale, previewLocale } = useLocale();
   const [names, setNames] = useState(["", ""]);
   const [a, setA] = useState<PersonInput>(emptyPerson);
   const [b, setB] = useState<PersonInput>(emptyPerson);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [res, setRes] = useState<R | null>(null);
+  const [shareStatus, setShareStatus] = useState<"shared" | "failed" | null>(null);
+  const copy = { en: { text: "Try a traditional compatibility check on Muhūrta", invite: "Invite a friend to check", shared: "Ready to send or copied", failed: "Could not share. Try the WhatsApp button.", note: "A traditional estimate, not a decision about marriage." }, te: { text: "ముహూర్తలో మీ బంధం గురించి తెలుసుకోండి", invite: "మిత్రులను ఆహ్వానించండి", shared: "షేర్ చేయడానికి సిద్ధం", failed: "షేర్ అవ్వలేదు. WhatsApp బటన్ ప్రయత్నించండి.", note: "సంప్రదాయ అంచనా మాత్రమే. వివాహ నిర్ణయం కాదు." }, hi: { text: "मुहूर्त पर अपना पारंपरिक मिलान जाँचें", invite: "दोस्त को बुलाएँ", shared: "भेजने के लिए तैयार या कॉपी हुआ", failed: "शेयर नहीं हुआ। WhatsApp आज़माएँ।", note: "पारंपरिक अनुमान है, विवाह का निर्णय नहीं।" } }[locale];
+  useEffect(() => {
+    const lang = new URLSearchParams(window.location.search).get("lang");
+    try { if (!localStorage.getItem(LOCALE_STORAGE_KEY) && (lang === "en" || lang === "te" || lang === "hi")) { localStorage.setItem(LOCALE_STORAGE_KEY, lang); previewLocale(lang); } } catch { /* private mode */ }
+  }, [previewLocale]);
   // "You" prefilled from the Welcome / shared-link star teaser on this device.
   useEffect(() => {
     const tz = readTeaser();
@@ -53,8 +61,9 @@ function MatchInner() {
     }
   }
 
-  const shareText = res ? `${t(`bond.band.${res.band}`)}. ${t("match.title")}` : "";
-  const shareUrl = typeof window !== "undefined" ? `${window.location.origin}/match?src=match_share` : "/match";
+  // Anonymous checks are intentionally not published. Invite someone to calculate their own result.
+  const shareText = copy.text;
+  const shareUrl = `${CANONICAL_ORIGIN}/match?src=match_share&lang=${locale}`;
 
   return (
     <PublicShell>
@@ -68,10 +77,12 @@ function MatchInner() {
             <a href={`https://wa.me/?text=${encodeURIComponent(`${shareText} ${shareUrl}`)}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center justify-center rounded-full bg-wa-green hover:bg-wa-green-hover text-sm font-semibold text-white" data-testid="public-share-wa">
               {t("bond.invite.whatsapp")}
             </a>
-            <button type="button" onClick={() => void shareLink(shareText, shareUrl)} className="inline-flex min-h-11 items-center justify-center rounded-full border border-line text-sm font-semibold text-ink">
-              {t("bond.shareMatch")}
+            <button type="button" onClick={async () => { setShareStatus(null); try { if (await shareLink(shareText, shareUrl)) setShareStatus("shared"); } catch { setShareStatus("failed"); } }} className="inline-flex min-h-11 items-center justify-center rounded-full border border-line text-sm font-semibold text-ink">
+              {copy.invite}
             </button>
           </div>
+          {shareStatus && <p className="mt-2 text-center text-xs text-ink-secondary" role="status">{copy[shareStatus]}</p>}
+          <p className="mt-2 text-center text-xs text-ink-tertiary">{copy.note}</p>
           <div className="mt-5 rounded-2xl bg-gold-wash/40 px-4 py-4 text-center">
             <p className="font-serif text-lg text-ink">{t("match.full")}</p>
             <p className="mt-1 text-sm text-ink-secondary">{t("match.fullSub")}</p>

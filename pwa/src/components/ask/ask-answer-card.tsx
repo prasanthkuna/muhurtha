@@ -6,10 +6,9 @@ import { useLocale } from "@/context/locale-context";
 import type { AskAi, AskAnswerResult } from "@/lib/engine-parsers";
 import { Glyph } from "@/components/ui/glyph";
 import { GRAHA_GLYPHS } from "@/lib/glyphs";
-import { formatTimesInString, formatWindowRange } from "@/lib/format-time";
-import { ShareUnit } from "@/components/share/share-unit";
-import type { CardData } from "@/lib/share/card-types";
+import { formatTimesInString } from "@/lib/format-time";
 import { clip } from "@/lib/share/builders";
+import { AskShareExcerpt } from "@/components/ask/ask-share-excerpt";
 import { useState } from "react";
 import Link from "next/link";
 import { savePlan } from "@/lib/saved-plans";
@@ -109,43 +108,11 @@ export function AskAnswerCard({
   const [saved, setSaved] = useState<Record<string, boolean>>({});
   const [reminded, setReminded] = useState(false);
 
-  const buildFull = (): CardData | null => {
-              if (ai) {
-                const w = ai.when.find((x) => x.good) ?? ai.when[0];
-                const lead = ai.why.find((x) => x.planet !== "none")?.planet.toLowerCase();
-                return {
-                  title: clip(ai.headline, 88) ?? t("ask.answerLabel"),
-                  value: w ? rangeLabel(w.from, w.to, locale) : undefined,
-                  body: clip(ai.why.map((x) => x.text).join(" "), 280),
-                  glyph: GRAHA_GLYPHS[lead ?? ""] ?? "ask",
-                };
-              }
-              const w = result.goodWindows[0];
-              return {
-                title: clip(question || result.directAnswer, 88) ?? t("ask.answerLabel"),
-                value: w ? formatWindowRange(w.start, w.end) : undefined,
-                body: clip(
-                  question
-                    ? [result.directAnswer, result.simpleWhy ? formatTimesInString(result.simpleWhy) : ""].filter(Boolean).join(" ")
-                    : formatTimesInString(result.simpleWhy ?? result.actionLine),
-                  280,
-                ),
-                glyph: "ask",
-              };
-  };
-
   const best = formatTimesInString(result.bestTime);
   const caution = formatTimesInString(result.cautionTime);
 
   return (
     <div data-testid="ask-answer" className="mr-1 space-y-3">
-      <ShareUnit
-        source="ask"
-        title={t("ask.answerLabel")}
-        line={ai?.headline || result.directAnswer}
-        planet={ai?.why.find((x) => x.planet !== "none")?.planet}
-        sheet={{ type: "ask", build: buildFull }}
-      >
       <ProseBlock>
         <p className="text-xs font-semibold uppercase tracking-wide text-gold-text">
           {t("ask.answerLabel")}
@@ -175,7 +142,7 @@ export function AskAnswerCard({
           </p>
         ) : null}
       </ProseBlock>
-      </ShareUnit>
+      <AskShareExcerpt answer={ai ? [ai.headline, ...ai.why.map(w => w.text), ai.tip].filter(Boolean).join("\n") : [result.directAnswer, result.simpleWhy].filter(Boolean).join("\n")} />
 
       {!ai && (result.goodWindows.length > 0 || best) && (
         <div className="rounded-2xl border border-success-ink/15 bg-success-wash/40 px-4 py-3">

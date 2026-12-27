@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { onboardingPath, safeAppNext } from "./next-path";
 
 /** Mirrors Flutter `ProfileRepository.initialSignedInRoute`. */
 export async function resolveInitialAppPath(
@@ -8,7 +9,8 @@ export async function resolveInitialAppPath(
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return "/welcome";
+  const next = safeAppNext(fallbackNext);
+  if (!user) return "/welcome?next=" + encodeURIComponent(next);
 
   const { data: profile } = await supabase
     .from("profiles")
@@ -16,7 +18,7 @@ export async function resolveInitialAppPath(
     .eq("user_id", user.id)
     .maybeSingle();
 
-  if (!profile?.id) return "/onboarding";
+  if (!profile?.id) return onboardingPath(next);
 
   const { data: birth } = await supabase
     .from("birth_inputs")
@@ -27,13 +29,7 @@ export async function resolveInitialAppPath(
     .limit(1)
     .maybeSingle();
 
-  if (!birth?.id) return "/onboarding";
+  if (!birth?.id) return onboardingPath(next);
 
-  const next =
-    fallbackNext.startsWith("/") &&
-    !fallbackNext.startsWith("/auth") &&
-    !fallbackNext.startsWith("/welcome")
-      ? fallbackNext
-      : "/calendar";
   return next;
 }

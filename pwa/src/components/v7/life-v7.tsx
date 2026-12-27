@@ -169,7 +169,7 @@ export function ChapterSheetV7({ v, id, backHref = "/life" }: { v: V7View; id: n
     <>
       <div className="space-y-4" data-testid="v7-chapter-sheet">
         <Link href={backHref} className="inline-flex items-center gap-1 text-sm font-semibold text-gold-text"><ChevronLeft className="h-4 w-4" aria-hidden />{c("lifeBack")}</Link>
-        <ShareUnit source="life" title={ch.title} line={ch.text || ch.title || ""} planet={ch.ad || ch.md}>
+        <ShareUnit source={past ? "past" : "life"} title={ch.title} line={ch.text || ch.title || ""} planet={ch.ad || ch.md}>
         <section className={cn("rounded-2xl border px-4 py-4", cur ? "border-gold-accent/50 bg-gradient-to-br from-paper via-paper to-gold-wash/40" : "border-line bg-paper")}>
           <div className="flex items-center gap-3">
             <IconMedallion kind="force" id={ch.ad || ch.md || ""} size="lg" active={cur} />
@@ -189,7 +189,6 @@ export function ChapterSheetV7({ v, id, backHref = "/life" }: { v: V7View; id: n
         </section>
         </ShareUnit>
         {sh ? (
-          <ShareUnit source="life" title={ch.title || c("story")} line={paras[0] ?? ""} planet={ch.ad || ch.md}>
           <section className={v7Tile} data-testid="v7-sheet-story">
             <div className="flex items-center justify-between gap-2">
               <p className={label}>{c("story")}</p>
@@ -197,7 +196,6 @@ export function ChapterSheetV7({ v, id, backHref = "/life" }: { v: V7View; id: n
             <p className="mt-2 text-body leading-relaxed text-ink-secondary">{paras.slice(0, half).join(" ")}</p>
             {paras.length > 2 ? <p className="mt-2 text-body leading-relaxed text-ink-secondary">{paras.slice(half).join(" ")}</p> : null}
           </section>
-          </ShareUnit>
         ) : null}
         {ch.topics?.length ? (
           <section className={v7Tile} data-testid="v7-sheet-topics">

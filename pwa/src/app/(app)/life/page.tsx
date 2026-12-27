@@ -263,12 +263,10 @@ function JumpToNow({ label }: { label: string }) {
 function StoryCard({ text, t }: { text: string; t: (key: string) => string }) {
   if (!text) return null;
   return (
-    <ShareUnit source="life" title={t("life5.storyTitle")} line={text}>
     <section className="rounded-[1.25rem] border border-line bg-paper shadow-card px-5 py-4" data-testid="life-story">
       <p className="text-xs font-semibold uppercase tracking-[0.12em] text-gold-text">{t("life5.storyTitle")}</p>
       <p className="mt-2 font-serif text-lead leading-relaxed text-ink">{text}</p>
     </section>
-    </ShareUnit>
   );
 }
 
@@ -298,7 +296,7 @@ function NowCard({ c, locale, t, plain }: { c: ChapterView; locale: AppLocale; t
     .filter(Boolean).map((l) => (plain ? forceName(l, locale) : grahaName(l, locale))).join(" · ");
   const next = c.themeOnly ? "" : c.periodEnd ? chapterMonth(c.periodEnd, locale, c.approxDates) : "";
   return (
-    <ShareUnit source="life" title={c.title} line={c.highlight || c.title} planet={c.mahadashaLord}>
+    <ShareUnit source="life" title={c.title} line={c.highlight || c.title} planet={c.mahadashaLord} sheet={{ type:"chapter", build:() => ({title:c.title,body:c.highlight,approximate:!!c.approxDates || !!c.themeOnly,glyph:"chapter"}) }}>
     <Link
       href={`/life/${c.id}`}
       prefetch

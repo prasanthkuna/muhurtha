@@ -1,6 +1,9 @@
 "use client";
 
 import { Fragment, useState } from "react";
+import { ShareCardButton } from "@/components/share/share-button";
+import { shareActionLabel } from "@/lib/share/card-types";
+import { clip } from "@/lib/share/builders";
 import Link from "next/link";
 import { OrbitBackdrop } from "@/components/celestial/orbit-backdrop";
 import { SignMedallion } from "@/components/celestial/sign-medallion";
@@ -41,6 +44,9 @@ export function ReadingBook({ book, period }: { book: Consultation; readerKey?: 
   const clear = () => { setHighlight(null); setActiveKey(null); };
   const back = origin ? () => { go(origin); } : undefined;
 
+  const personalityShare = book.chapters[0] ? <div className="flex justify-end"><ShareCardButton type="decode" source="you" label={shareActionLabel("you",loc)} build={() => ({
+    title: book.chapters[0].title, body:clip(book.chapters[0].paragraphs[0],340), glyph:"decode",
+  })}/></div> : null;
   const chart = <ChartPanel book={book} loc={loc} selected={selected} onSelect={setSelected} highlight={highlight} onClear={clear} onBack={back} />;
   const footer = (
     <footer>
@@ -56,6 +62,7 @@ export function ReadingBook({ book, period }: { book: Consultation; readerKey?: 
     return (
       <article className="reading-book space-y-4" data-testid="decode-loaded" data-decode-version={book.version} lang={loc} id="reading">
         <ReadingHero book={book} card={portrait} onChip={c => showChip(c, "portrait")} activeChip={activeKey?.startsWith("portrait:") ? activeKey.slice(9) : null} />
+        {personalityShare}
         {chart}
         {rest.map(ch => (
           <Fragment key={ch.id}>
@@ -87,6 +94,7 @@ export function ReadingBook({ book, period }: { book: Consultation; readerKey?: 
           </div>
         </div>
       </div>
+      {personalityShare}
       {chart}
       <nav aria-label={tr(loc, "chapters")}>
         <label className="sr-only" htmlFor="jump">{tr(loc, "chapters")}</label>

@@ -18,7 +18,7 @@ import { useLocale } from "@/context/locale-context";
 import { APP_LOCALES, localeLabel, type AppLocale } from "@/lib/locale";
 import { fill } from "@/lib/messages-bond";
 import { logProduct } from "@/lib/product-events";
-import { readTeaser } from "@/lib/teaser";
+import { clearTeaser, readTeaser } from "@/lib/teaser";
 import { clearEngineCache } from "@/lib/engine-cache";
 import { startChartGeneration } from "@/lib/onboarding/pack-generation";
 import {
@@ -26,6 +26,7 @@ import {
   saveOnboardingDraft,
 } from "@/lib/onboarding/save-onboarding";
 import { createClient } from "@/lib/supabase/client";
+import { safeAppNext } from "@/lib/auth/next-path";
 
 const emptyValues: BirthDetailsValues = {
   displayName: "",
@@ -60,7 +61,10 @@ export function OnboardingScreen() {
       setValues((v) => ({
         ...v,
         dateOfBirth: v.dateOfBirth || teaser.dob,
-        ...(teaser.timeBucket === "unknown"
+        ...(teaser.nakshatra ? { janmaNakshatra: teaser.nakshatra } : {}),
+        ...(teaser.exactTime
+          ? { timeMode: "exact" as const, exactTime: teaser.exactTime }
+          : teaser.timeBucket === "unknown"
           ? { timeMode: "unknown" as const }
           : teaser.timeBucket
             ? { timeMode: "bucket" as const, timeBucket: teaser.timeBucket }
@@ -131,7 +135,8 @@ export function OnboardingScreen() {
       // Start the reading, then hand off to Decode right away: its Navagraha loader shows the
       // real job progress. Never hold the user here for more than a few seconds.
       await Promise.race([startChartGeneration(locale), new Promise((r) => setTimeout(r, 12_000))]);
-      router.replace("/past?welcome=1");
+      clearTeaser();
+      router.replace(safeAppNext(new URLSearchParams(window.location.search).get("next"), "/past?welcome=1"));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("onboarding.saveFailed"));
       setBusy(false);
@@ -142,7 +147,8 @@ export function OnboardingScreen() {
   async function signOut() {
     const supabase = createClient();
     if (supabase) await supabase.auth.signOut();
-    window.location.assign("/welcome");
+    const next = safeAppNext(new URLSearchParams(window.location.search).get("next"), "/past?welcome=1");
+    window.location.assign("/welcome?next=" + encodeURIComponent(next));
   }
 
   if (!localeReady) return <LoadingState message={t("common.loading")} />;

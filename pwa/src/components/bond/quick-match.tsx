@@ -68,10 +68,12 @@ export function QuickMatch({ myName, onSave, renderExtra, hideSave = false }: { 
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
           <ShareCardButton
             type="match"
+            source="bond"
             label={t("bond.shareMatch")}
             build={() => ({
               title: t(`bond.band.${result.band}`),
-              value: plainV7 ? undefined : `${result.total} / 36`,
+              value: plainV7 || result.approximate ? undefined : `${result.total} / 36`,
+              approximate: result.approximate,
               body: t(`bond.bandLine.${result.band}`),
               glyph: "bond",
             })}

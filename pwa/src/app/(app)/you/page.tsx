@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { LoadingState } from "@/components/editorial/loading-state";
 import { L } from "@/components/forecast/bits";
@@ -10,6 +10,10 @@ import { ReadingCard } from "@/components/reading/reading-card";
 import type { Highlight } from "@/components/reading/rashi-chart";
 import { YogaList } from "@/components/reading/yoga-list";
 import { ShareCardButton } from "@/components/share/share-button";
+import { clip, exactCardChart } from "@/lib/share/builders";
+import { shareActionLabel } from "@/lib/share/card-types";
+import { pick } from "@/lib/forecast-types";
+import { fetchBirthContext } from "@/lib/cal-cache";
 import { CertaintyPill } from "@/components/ui/pill";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Surface } from "@/components/ui/surface";
@@ -120,9 +124,18 @@ export default function YouPage() {
   const lang: Lang = locale === "te" || locale === "hi" ? locale : "en";
   const copy = COPY[lang];
 
-  const { views, userId, activeLifeStage } = useAppData();
+  const { views, userId, activeLifeStage, activeChartProfileId } = useAppData();
   const { forecast, error, loading } = useForecast();
 
+  const [chartConfirmed, setChartConfirmed] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    setChartConfirmed(false);
+    if (userId && !activeChartProfileId) fetchBirthContext(userId).then(({certainty}) => {
+      if (alive) setChartConfirmed(certainty?.time === "exact" && certainty.star_status === "confirmed" && certainty.time_dependent_ok);
+    }).catch(() => undefined);
+    return () => { alive=false; };
+  }, [userId, activeChartProfileId]);
   const [selectedHouse, setSelectedHouse] = useState<number | null>(1);
   const [highlight, setHighlight] = useState<Highlight>(null);
   const [activeKey, setActiveKey] = useState<string | null>(null);
@@ -163,6 +176,7 @@ export default function YouPage() {
   const id = forecast.identity;
   const portrait = book?.chapters.find((c) => c.id === "portrait");
   const period = currentPeriod(v7);
+  const exportChart = !isChild && chartModel ? exactCardChart(chartModel.lagna, chartModel.planets.map(p => ({ name:p.graha, sign:p.sign })), chartConfirmed && !!id.lagna) : undefined;
   const domainReports = views
     ? (isChild
         ? views.domainReports().filter((d) => !ADULT_ONLY_DOMAINS.has(d.key))
@@ -280,6 +294,13 @@ export default function YouPage() {
           <Fact k={t("fc.yoni")} v={<L tri={id.yoni} />} />
           <Fact k={t("fc.gana")} v={<L tri={id.gana} />} />
         </dl>
+        {!isChild && !activeChartProfileId ? <div className="flex justify-end">
+          <ShareCardButton type="decode" source="you" label={shareActionLabel("you", locale)} build={() => ({
+            title: portrait?.title || v7Decode?.title.text || pick(id.line,locale),
+            body: clip(portrait?.paragraphs[0] || portrait?.gist || v7Decode?.hook.text || pick(id.essence,locale), 340),
+            approximate: !id.lagna, glyph: "decode",
+          })} />
+        </div> : null}
       </Surface>
 
       {/* 2. CHART */}
@@ -299,17 +320,9 @@ export default function YouPage() {
             onClearHighlight={clearHighlight}
             onBackHighlight={backToOrigin}
           />
-          <div className="flex justify-end pt-1">
-            <ShareCardButton
-              type="quote"
-              build={() => ({
-                title: copy.shareChartQuote,
-                value: "Muhūrta · Kundli",
-                subtitle: t("shareCard.privacyNote"),
-                glyph: "decode",
-              })}
-            />
-          </div>
+          {exportChart ? <div className="flex justify-end pt-1">
+            <ShareCardButton type="decode" source="chart" label={shareActionLabel("chart",locale)} build={() => ({ title:copy.chartTitle, chart:exportChart, glyph:"decode" })} />
+          </div> : null}
         </Surface>
       ) : null}
 
@@ -338,6 +351,7 @@ export default function YouPage() {
                     period={{ md: period?.md.planet, ad: period?.ad.planet }}
                     onShow={(h, key) => showHighlight(h, "yoga:" + key, "patterns")}
                     activeKey={activeKey?.startsWith("yoga:") ? activeKey.slice(5) : null}
+                    allowShare={!isChild && !activeChartProfileId && chartConfirmed && !!id.lagna}
                   />
                 );
                 return (
@@ -373,17 +387,7 @@ export default function YouPage() {
             </div>
           )}
 
-          <div className="flex justify-end">
-            <ShareCardButton
-              type="quote"
-              build={() => ({
-                title: portrait?.gist || portrait?.title || copy.shareTraitsQuote,
-                value: "Muhūrta · " + copy.traitsTitle,
-                subtitle: t("shareCard.privacyNote"),
-                glyph: "decode",
-              })}
-            />
-          </div>
+
         </section>
       ) : v7Decode ? (
         <section className="space-y-3" data-testid="you-traits">

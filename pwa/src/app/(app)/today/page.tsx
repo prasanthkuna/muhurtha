@@ -19,6 +19,7 @@ import { ShareCardButton } from "@/components/share/share-button";
 import { InstallChip } from "@/components/pwa/install-chip";
 import { formatWindowRange } from "@/lib/format-time";
 import { clip } from "@/lib/share/builders";
+import { shareActionLabel } from "@/lib/share/card-types";
 import { useAppData } from "@/context/app-data-context";
 import { useLocale } from "@/context/locale-context";
 import { isChildStage } from "@/lib/life-stage";
@@ -376,18 +377,6 @@ export default function TodayPage() {
               why={bodyShown ? "" : calWhy}
               favours={calFavours}
               avoid={calAvoid}
-              sheet={() => {
-              const best = cal?.best ?? goodWindows[0];
-              const short = (xs: string[]) => xs.filter((x) => x.length <= 28).slice(0, 2);
-              return {
-                title: clip(cardTitle, 88) ?? t("nav.today"),
-                value: best ? `${t(cal?.bestKind === "calm" ? "verdict.calm" : "verdict.best")}: ${formatWindowRange(best.start, best.end)}` : undefined,
-                subtitle: [dateLabel, luck?.moonSignLabel].filter(Boolean).join(" · "),
-                body: clip(mainAdvice || detailedBody, 230),
-                chips: short(betterFor),
-                glyph: "sunrise",
-              };
-}}
             />
           ) : panchangLine ? (
             <p className="text-xs text-ink-tertiary" data-testid="today-panchang">{panchangLine}</p>
@@ -446,28 +435,16 @@ export default function TodayPage() {
       {!dayLoading && !dayError && !cardMissing ? (
         <div className="flex flex-wrap items-center justify-end gap-2" data-testid="today-share-row">
           {isToday ? <InstallChip className="mr-auto" /> : null}
-          {isToday && (cal?.best ?? goodWindows[0]) && cal?.tone !== "rest" ? (
-            <ShareCardButton
-              type="window"
-              label={t("verdict.best")}
-              build={() => {
-                const best = cal?.best ?? goodWindows[0];
-                const caution = cautionWindows[0];
-                const win = goodWindows.find((w) => w.start === best?.start);
-                return {
-                  title: win?.label || t("verdict.best"),
-                  value: formatWindowRange(best!.start, best!.end),
-                  subtitle: dateLabel,
-                  body: clip(scrub(win?.whyItWorks) || mainAdvice, 200),
-                  chips: caution
-                    ? [`${t("today.firstCaution")} ${formatWindowRange(caution.start, caution.end)}`]
-                    : undefined,
-                  glyph: "goodWindow",
-                  verdict: "good",
-                };
-              }}
-            />
-          ) : null}
+          {!childChart ? <ShareCardButton type="today" source="today" label={shareActionLabel("today",locale)} build={() => {
+            const entry = v7On && v7 ? readingForDate(v7,date) : null;
+            const best = day?.locationVerified ? cal?.best ?? goodWindows[0] : undefined;
+            return {
+              title: clip(entry?.title || cardTitle,105) || t("nav.today"),
+              body: clip(entry?.text || mainAdvice || detailedBody,330),
+              event:{ date, start:best?.start,end:best?.end,timezone:day?.locationVerified ? profileTimezone : undefined,city:day?.locationVerified ? day.locationLabel : undefined },
+              approximate: !day?.locationVerified, glyph:"sunrise", verdict:cal?.tone==="supportive"?"good":cal?.tone==="rest"?"avoid":"mixed",
+            };
+          }} /> : null}
         </div>
       ) : null}
 

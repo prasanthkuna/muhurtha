@@ -4,21 +4,17 @@ import { useCallback, useState, type ReactNode } from "react";
 import { Glyph } from "@/components/ui/glyph";
 import { cn } from "@/components/ui/cn";
 import { ShareSheet } from "@/components/share/share-sheet";
+import { useOptionalAppData } from "@/context/app-data-context";
 import { useLocale } from "@/context/locale-context";
 import { GRAHA_GLYPHS } from "@/lib/glyphs";
-import type { CardData, CardType } from "@/lib/share/card-types";
+import type { CardData, CardType, CardSource } from "@/lib/share/card-types";
 import { clip } from "@/lib/share/builders";
 
 export type ShareSource = "decode" | "life" | "bond" | "today" | "calendar" | "ask" | "past";
 
 /** Natural friend-to-friend WhatsApp message (pure so it can be tested). */
 export function waMessage(title: string, line: string, url: string, locale: string = "en"): string {
-  const intro =
-    locale === "te"
-      ? "ఈ వేద జ్యోతిష్య యాప్‌ను నా గతంతో సరిచూసుకున్నాను — చాలా కచ్చితంగా వచ్చింది. మీది కూడా ఒకసారి చూసి చెప్పండి:"
-      : locale === "hi"
-        ? "मैंने इस वैदिक ऐप को अपने अतीत पर क्रॉस-चेक किया — काफ़ी सटीक निकला। आप भी अपना जाँचिए:"
-        : "Tested this Vedic app against my chart and it nailed it — cross-check yours and tell me if it’s accurate:";
+  const intro = locale === "te" ? "ముహూర్తలో ఇది చదివాను. మీది కూడా చూసుకోండి:" : locale === "hi" ? "मुहूर्त में यह पढ़ा। अपना भी देखें:" : "I read this in Muhūrta. Discover yours:";
   const head = title.trim();
   const quote = line.trim();
   return [intro, head ? `${head}: “${quote}”` : `“${quote}”`, "", url].filter((x, i) => x || i === 2).join("\n");
@@ -63,6 +59,7 @@ export function ShareUnit({
   children: ReactNode;
 }) {
   const { t } = useLocale();
+  const app = useOptionalAppData();
   const [data, setData] = useState<{ type: CardType; data: CardData } | null>(null);
 
   const quoteData = useCallback((): CardData | null => {
@@ -71,8 +68,8 @@ export function ShareUnit({
     if (!text) return null;
     const head = (withoutNames(title, ns) || withoutNames(fallbackTitle, ns)).replace(/\s+/g, " ").trim().slice(0, 90);
     return {
-      title: text,
-      value: head && head !== text ? head : undefined,
+      title: head || text,
+      body: head && head !== text ? text : undefined,
       subtitle: t(`shareWa.from.${source === "past" ? "life" : source}`),
       glyph: GRAHA_GLYPHS[(planet ?? "").toLowerCase()] ?? "decode",
     };
@@ -88,7 +85,9 @@ export function ShareUnit({
     if (q) setData({ type: "quote", data: q });
   }, [sheet, quoteData]);
 
+  if (app?.activeChartProfileId && source !== "calendar") return <>{children}</>;
   if (typeof line === "string" && !line.trim()) return <>{children}</>;
+  const cardSource: CardSource = source === "decode" ? "you" : source === "life" ? "forecast" : source === "past" ? "past" : source;
   const label = t("shareCard.share");
 
   return (
@@ -106,7 +105,7 @@ export function ShareUnit({
           <span>{label}</span>
         </button>
       </div>
-      {data ? <ShareSheet open onClose={() => setData(null)} type={data.type} data={data.data} /> : null}
+      {data ? <ShareSheet open onClose={() => setData(null)} type={data.type} source={cardSource} data={data.data} /> : null}
     </div>
   );
 }

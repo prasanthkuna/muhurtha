@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LoadingState } from "@/components/editorial/loading-state";
 import { resolveInitialAppPath } from "@/lib/auth/routing";
+import { safeAppNext } from "@/lib/auth/next-path";
 import { createClient } from "@/lib/supabase/client";
 
 /** Magic-link / implicit flow (#access_token=). Google OAuth uses /auth/callback?code= (server route). */
@@ -24,7 +25,7 @@ export default function AuthFinishPage() {
         return;
       }
 
-      const next = params.get("next") ?? "/calendar";
+      const next = safeAppNext(params.get("next"));
 
       // Magic links may return PKCE ?code= — server exchange lives on /auth/callback.
       if (params.get("code") && typeof window !== "undefined") {
@@ -64,7 +65,7 @@ export default function AuthFinishPage() {
     return (
       <div className="mx-auto max-w-lg px-6 py-16">
         <p className="text-sm text-warning-ink">{error}</p>
-        <a href="/auth" className="mt-4 inline-block text-sm text-gold-text">
+        <a href={`/auth?next=${encodeURIComponent(safeAppNext(params.get("next")))}`} className="mt-4 inline-block text-sm text-gold-text">
           Back to sign in
         </a>
       </div>

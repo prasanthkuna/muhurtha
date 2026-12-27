@@ -861,10 +861,11 @@ export async function handleBondAction(
     const existing = await activeLinkFor(admin, profileId);
     if (existing) throw new BondError("already_linked", "You are already linked with a partner", 409);
     const now = new Date().toISOString();
-    const { error } = await admin.from("partner_links").update({
+    const { data: accepted, error } = await admin.from("partner_links").update({
       partner_profile_id: profileId, status: "linked", linked_at: now, invite_token_hash: null, invite_expires_at: null, updated_at: now,
-    }).eq("id", link.id).eq("status", "invited");
-    if (error) throw error;
+    }).eq("id", link.id).eq("status", "invited").eq("invite_token_hash", hash).gt("invite_expires_at", now).select("id").maybeSingle();
+    if (error) { if (error.code === "23505") throw new BondError("already_linked", "You are already linked with a partner", 409); throw error; }
+    if (!accepted) throw new BondError("invite_expired", "This invite is no longer valid", 410);
     const owner = await loadProfile(admin, link.owner_profile_id);
     return { linked: true, partner_name: firstName(owner?.display_name, "Partner") };
   }
@@ -941,9 +942,11 @@ export async function handleBondAction(
     if (found.link.status === "linked") throw new BondError("already_linked", "Your partner already joined", 409);
     const token = randomToken();
     const expires = new Date(Date.now() + INVITE_DAYS * 86400_000).toISOString();
-    await admin.from("partner_links").update({
+    const { data: invited, error } = await admin.from("partner_links").update({
       invite_token_hash: await sha256Hex(token), invite_expires_at: expires, status: "invited", updated_at: new Date().toISOString(),
-    }).eq("id", found.link.id);
+    }).eq("id", found.link.id).eq("status", found.link.status).select("id").maybeSingle();
+    if (error) throw error;
+    if (!invited) throw new BondError("invite_invalid", "Invitation state changed; refresh and retry", 409);
     return { token, expires_at: expires, path: `/join/${token}` };
   }
 

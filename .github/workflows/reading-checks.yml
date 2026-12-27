@@ -11,7 +11,7 @@ permissions:
 jobs:
   reader:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: pwa
@@ -24,9 +24,13 @@ jobs:
           bun-version: 1.3.4
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
-      - run: bun test scripts/reading.test.ts
+      - run: bun test scripts/reading.test.ts scripts/share-privacy.test.ts scripts/share-recipient.test.ts
+      - run: node scripts/check-share-cards.cjs
       # Mount the fixture only inside this temporary CI checkout.
-      - run: mkdir -p src/app/reading-check && cp scripts/reading-fixture.tsx src/app/reading-check/page.tsx
+      - run: |
+          mkdir -p src/app/reading-check src/app/share-fixture
+          cp scripts/reading-fixture.tsx src/app/reading-check/page.tsx
+          cp scripts/share-fixture.tsx src/app/share-fixture/page.tsx
       - run: bun run build
         env:
           NEXT_TELEMETRY_DISABLED: "1"
@@ -36,6 +40,7 @@ jobs:
           trap 'kill "$server"' EXIT
           curl --retry 12 --retry-connrefused --retry-delay 1 --fail -sS http://127.0.0.1:3100/reading-check -o /dev/null
           node scripts/reading-smoke.mjs
+          SHARE_TEST_URL=http://127.0.0.1:3100/share-fixture node scripts/share-smoke.mjs
   writer:
     runs-on: ubuntu-latest
     timeout-minutes: 10

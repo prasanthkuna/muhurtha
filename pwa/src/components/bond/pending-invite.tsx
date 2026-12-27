@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAppData } from "@/context/app-data-context";
 import { useLocale } from "@/context/locale-context";
@@ -13,28 +13,32 @@ export function PendingInviteAccept() {
   const { t } = useLocale();
   const router = useRouter();
   const [note, setNote] = useState<string | null>(null);
+  const inFlight = useRef(false);
   useEffect(() => {
-    if (!userId) return;
+    if (!userId || inFlight.current) return;
     let token: string | null = null;
     try {
-      token = localStorage.getItem(PENDING_INVITE_KEY);
+      token = sessionStorage.getItem(PENDING_INVITE_KEY);
+      // Retire old persistent bearer tokens. Only newly consented same-tab invites are accepted.
+      localStorage.removeItem(PENDING_INVITE_KEY);
     } catch {
       return;
     }
     if (!token) return;
+    inFlight.current = true;
     void (async () => {
       try {
         const r = await bondPost<{ partner_name: string }>("partner_invite_accept", { token });
-        localStorage.removeItem(PENDING_INVITE_KEY);
+        sessionStorage.removeItem(PENDING_INVITE_KEY);
         setNote(fill(t("join.accepted"), { name: r.partner_name }));
         router.push("/bond?src=invite");
       } catch (e) {
         const code = (e as { code?: string }).code ?? "";
         if (["invite_invalid", "invite_expired", "invite_own", "already_linked"].includes(code)) {
-          localStorage.removeItem(PENDING_INVITE_KEY);
+          sessionStorage.removeItem(PENDING_INVITE_KEY);
           setNote(t(code === "invite_own" ? "join.own" : code === "already_linked" ? "join.already" : code === "invite_expired" ? "join.expired" : "join.invalid"));
-        }
-      }
+        } else { setNote(t("bond.failed")); }
+      } finally { inFlight.current = false; }
     })();
   }, [userId, router, t]);
   if (!note) return null;

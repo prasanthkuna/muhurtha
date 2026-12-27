@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/config/env.dart';
 import '../features/auth/sign_in_screen.dart';
 import '../features/home/home_shell.dart';
+import '../features/links/shared_card_screen.dart';
 import '../features/onboarding/concern_screen.dart';
 import '../features/onboarding/birth_basics_screen.dart';
 import '../features/onboarding/nakshatra_screen.dart';
@@ -34,7 +35,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
     initialLocation: '/splash',
     redirect: (context, state) {
       final path = state.matchedLocation;
-      if (path == '/splash') return null;
+      if (path == '/splash' || path == '/shared/:id' || path.startsWith('/shared/')) return null;
 
       if (!Env.hasSupabase) return null;
 
@@ -49,6 +50,10 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
+      muhGoRoute(
+        path: '/shared/:id',
+        builder: (context, state) => SharedCardScreen(id: state.pathParameters['id'] ?? ''),
+      ),
       muhGoRoute(
         path: '/splash',
         transition: MuhRouteTransition.fade,

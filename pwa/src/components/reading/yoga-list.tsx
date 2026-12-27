@@ -6,6 +6,9 @@ import { YogaMark } from "@/components/celestial/marks";
 import type { BookYoga, Consultation } from "@/lib/consultation";
 import type { Highlight } from "./rashi-chart";
 import { tr, type Loc } from "./labels";
+import { ShareCardButton } from "@/components/share/share-button";
+import { clip } from "@/lib/share/builders";
+import { shareActionLabel } from "@/lib/share/card-types";
 
 export type ReadingPeriod = { md?: string; ad?: string };
 
@@ -15,12 +18,14 @@ export function YogaList({
   period,
   onShow,
   activeKey,
+  allowShare = false,
 }: {
   book: Consultation;
   loc: Loc;
   period?: ReadingPeriod;
   onShow: (h: NonNullable<Highlight>, key: string) => void;
   activeKey: string | null;
+  allowShare?: boolean;
 }) {
   const yogas = book.yogas ?? [];
   if (!yogas.length) return null;
@@ -36,10 +41,15 @@ export function YogaList({
       <ul className="space-y-3">
         {yogas.map((y) => (
           <li key={y.key + y.planets.join()} className="rounded-[1.25rem] border border-line bg-paper shadow-card p-4">
-            <h3 className="flex items-start gap-2.5 font-serif text-lg font-medium leading-snug text-ink">
-              <YogaMark className="mt-1.5 text-gold-accent" size={18} />
-              <span>{y.name}</span>
-            </h3>
+            <div className="flex items-start justify-between gap-3">
+              <h3 className="flex items-start gap-2.5 font-serif text-lg font-medium leading-snug text-ink">
+                <YogaMark className="mt-1.5 text-gold-accent" size={18} />
+                <span>{y.name}</span>
+              </h3>
+              {allowShare ? <ShareCardButton type="decode" source="yoga" variant="icon" label={shareActionLabel("yoga",loc)} build={() => ({
+                title:y.name, body:clip(y.meaning,220), subtitle:clip(y.limit,90), glyph:"lotus",
+              })} /> : null}
+            </div>
             <p className="mt-1.5 text-body leading-relaxed text-ink">{y.meaning}</p>
             <div className="mt-2 space-y-2 border-t border-line pt-2 text-sm leading-relaxed text-ink-secondary">
               <p>

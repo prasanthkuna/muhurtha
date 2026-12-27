@@ -7,6 +7,7 @@ import { OAuthButtons } from "@/components/auth/oauth-buttons";
 import { Button } from "@/components/ui/button";
 import { MuhField, MuhInput } from "@/components/ui/form-fields";
 import { resolveInitialAppPath } from "@/lib/auth/routing";
+import { safeAppNext } from "@/lib/auth/next-path";
 import { createClient } from "@/lib/supabase/client";
 import { useLocale } from "@/context/locale-context";
 import { signInWithGoogle as startGoogle } from "@/lib/auth/google";
@@ -69,7 +70,7 @@ export default function AuthPage() {
   const c = AUTH_COPY[lang];
   const router = useRouter();
   const params = useSearchParams();
-  const nextPath = params.get("next") || "/calendar";
+  const nextPath = safeAppNext(params.get("next"));
   const urlError = params.get("error");
   const urlErrorDesc = params.get("error_description");
 
@@ -191,7 +192,7 @@ export default function AuthPage() {
         )}
 
         <div className="mt-4 text-center">
-          <Link href="/welcome" className="inline-flex min-h-11 items-center text-xs font-medium text-ink-tertiary hover:text-gold-text">
+          <Link href={`/welcome?next=${encodeURIComponent(nextPath)}`} className="inline-flex min-h-11 items-center text-xs font-medium text-ink-tertiary hover:text-gold-text">
             ← {c.back}
           </Link>
         </div>

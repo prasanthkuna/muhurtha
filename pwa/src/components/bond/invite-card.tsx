@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useLocale } from "@/context/locale-context";
 import { bondPost, type LinkView } from "@/lib/bond";
 import { fill } from "@/lib/messages-bond";
+import { CANONICAL_ORIGIN } from "@/lib/site";
+import { shareLink } from "@/lib/share/share-client";
 
 /** Owner-only: create the partner invite link and send it (WhatsApp / share / copy). */
 export function InviteCard({ link, myName, onChanged }: { link: LinkView; myName: string; onChanged: () => void }) {
@@ -11,15 +13,17 @@ export function InviteCard({ link, myName, onChanged }: { link: LinkView; myName
   const [url, setUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [error, setError] = useState(false);
   if (link.role !== "owner" || link.status === "linked") return null;
 
   async function create() {
-    setBusy(true);
+    setBusy(true); setError(false);
     try {
       const r = await bondPost<{ path: string }>("partner_invite_create");
-      setUrl(`${window.location.origin}${r.path}`);
+      if (!/^\/join\/[a-zA-Z0-9_-]{16,160}$/.test(r.path)) throw new Error("Invalid invitation");
+      setUrl(`${CANONICAL_ORIGIN}${r.path}`);
       onChanged();
-    } finally {
+    } catch { setError(true); } finally {
       setBusy(false);
     }
   }
@@ -30,6 +34,7 @@ export function InviteCard({ link, myName, onChanged }: { link: LinkView; myName
       <h3 className="font-serif text-lg text-ink">{fill(t("bond.invite.title"), { name: link.partner_name })}</h3>
       <p className="mt-1 text-sm text-ink-secondary">{t("bond.invite.sub")}</p>
       {link.status === "invited" && !url ? <p className="mt-2 text-xs font-medium text-gold-text">{fill(t("bond.invite.pending"), { name: link.partner_name })}</p> : null}
+      {error && <p className="mt-2 text-sm text-danger-ink" role="alert">{t("bond.failed")}</p>}
       {url ? (
         <div className="mt-3 space-y-2">
           <a
@@ -44,12 +49,9 @@ export function InviteCard({ link, myName, onChanged }: { link: LinkView; myName
           <button
             type="button"
             onClick={async () => {
-              if (navigator.share) {
-                await navigator.share({ text: message }).catch(() => undefined);
-                return;
-              }
-              await navigator.clipboard?.writeText(url);
-              setCopied(true);
+              setError(false);
+              try { if (await shareLink(message.replace(url, "").trim(), url)) setCopied(true); }
+              catch { setError(true); }
             }}
             className="inline-flex min-h-11 w-full items-center justify-center rounded-full border border-line text-sm font-semibold text-ink"
           >

@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bell, BellRinging, CalendarPlus, CheckCircle, ShareNetwork } from "@phosphor-icons/react";
+import { Bell, BellRinging, CalendarPlus, CheckCircle } from "@phosphor-icons/react";
 import { Sheet, SheetHeader } from "@/components/ui/sheet";
+import { ShareCardButton } from "@/components/share/share-button";
 import { Button } from "@/components/ui/button";
 import type { CalEventType, CalSlot } from "@/lib/bond";
 import { CAL_UI, EVENT_TYPES, slotCopyFor, type CalLang } from "@/lib/calendar-copy";
@@ -22,6 +23,7 @@ export function LockMomentSheet({
   dateIso,
   dateLabel,
   timezone,
+  city,
   eventType,
   clockFmt,
   lang,
@@ -35,6 +37,7 @@ export function LockMomentSheet({
   dateIso: string;
   dateLabel: string;
   timezone: string;
+  city?: string;
   eventType: CalEventType;
   clockFmt: ClockFmt;
   lang: CalLang;
@@ -98,24 +101,6 @@ export function LockMomentSheet({
     });
     downloadIcsFile(`muhurtha-${dateIso}-${slot.code}.ics`, ics);
     onToast(CAL_UI.icsReady[lang]);
-  };
-
-  const handleShare = async () => {
-    const text = `${resolvedTitle}\n${dateLabel} · ${rangeStr}\n${slotCopy.name[lang]} — ${slotCopy.reason[lang]}\nhttps://muhurtha-app.vercel.app/calendar?date=${dateIso}&intent=${eventType}`;
-    if (typeof navigator !== "undefined" && navigator.share) {
-      try {
-        await navigator.share({ title: resolvedTitle, text });
-        return;
-      } catch {
-        /* fallback to clipboard */
-      }
-    }
-    try {
-      await navigator.clipboard?.writeText(text);
-      onToast(CAL_UI.shareCopied[lang]);
-    } catch {
-      onToast(CAL_UI.shareCopied[lang]);
-    }
   };
 
   return (
@@ -234,15 +219,20 @@ export function LockMomentSheet({
             <CalendarPlus size={18} weight="regular" aria-hidden />
             <span>{CAL_UI.addIcs[lang]}</span>
           </button>
-          <button
-            type="button"
-            onClick={handleShare}
-            data-testid="share-slot-btn"
-            className="btn-share w-full hover:border-gold-accent/50 hover:bg-gold-wash/40 hover:text-gold-text"
-          >
-            <ShareNetwork size={18} weight="regular" aria-hidden />
-            <span>{CAL_UI.shareSlot[lang]}</span>
-          </button>
+          <ShareCardButton
+            type="calendar"
+            source="calendar"
+            label={CAL_UI.shareSlot[lang]}
+            className="w-full"
+            build={() => ({
+              title: eventDef.label[lang],
+              value: rangeStr,
+              subtitle: [dateLabel, city || timezone].filter(Boolean).join(" · "),
+              body: slotCopy.name[lang],
+              glyph: "findDate",
+              event: { date: dateIso, start: slot.start.padStart(5,"0"), end: slot.end.padStart(5,"0"), timezone, city, intent: eventType },
+            })}
+          />
         </div>
       </div>
     </Sheet>

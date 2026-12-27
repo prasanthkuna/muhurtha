@@ -283,7 +283,8 @@ function BondInner() {
     <div className="space-y-5">
       <ShareUnit source="bond" title={t(`bond.band.${m.band}`)} names={[m.a_name, m.b_name]} line={t(`bond.bandLine.${m.band}`)} sheet={{ type: "match", build: (): CardData | null => ({
               title: t(`bond.band.${m.band}`),
-              value: v7 ? undefined : `${m.total} / 36`,
+              value: v7 || m.approximate ? undefined : `${m.total} / 36`,
+              approximate: m.approximate,
               body: t(`bond.bandLine.${m.band}`),
               glyph: "bond",
             }) }}>

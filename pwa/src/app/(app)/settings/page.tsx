@@ -321,7 +321,7 @@ export default function SettingsPage() {
           <SettingsRow
             href="/share"
             icon={<Share2 className="h-4 w-4" />}
-            title={t("settings.share")}
+            title={locale === "te" ? "నేను షేర్ చేసిన కార్డులు" : locale === "hi" ? "मेरे शेयर किए कार्ड" : "My shared cards"}
           />
         </SettingsGroup>
       </Section>

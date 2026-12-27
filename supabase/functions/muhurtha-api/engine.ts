@@ -6575,62 +6575,40 @@ async function _handleInternal(
   }
 
   if (action === "share_card_generate") {
+    // Older Android binaries called this action before showing their confirmation.
+    // Do not create a public row. Return a local-only preview with a generic invitation;
+    // updated Android and PWA use the explicit-consent /api/share endpoint instead.
     const profile = requireProfile(prof, action);
     const locale = requestLocale(body, profile);
     const sourceType = String(body.source_type ?? "").trim();
-    if (!sourceType) {
-      throw new ActionError(
-        "missing_source_type",
-        "source_type required",
-        400,
-      );
+    if (!sourceType) throw new ActionError("missing_source_type", "source_type required", 400);
+    if (sourceType === "ask_answer" || body.chart_profile_id) {
+      throw new ActionError("upgrade_to_share", "Update Muhūrta to share private readings safely.", 409);
     }
     const payloadRaw = body.payload;
-    if (
-      payloadRaw == null || typeof payloadRaw !== "object" ||
-      Array.isArray(payloadRaw)
-    ) {
-      throw new ActionError(
-        "invalid_share_payload",
-        "payload must be an object",
-        400,
-      );
+    if (payloadRaw == null || typeof payloadRaw !== "object" || Array.isArray(payloadRaw)) {
+      throw new ActionError("invalid_share_payload", "payload must be an object", 400);
     }
     const sourceId = body.source_id == null ? null : String(body.source_id);
-    const shareId = crypto.randomUUID();
-    const payload = payloadRaw as Record<string, unknown>;
-    const shareSiteBase = Deno.env.get("SHARE_SITE_URL")?.trim() ||
-      "https://muhurta-legal.vercel.app";
-    const built = buildShareCard(shareId, locale, sourceType, payload, {
-      shareSiteBase,
-      referrerProfileId: profile.id,
-    });
-    const { error } = await supabase.from("share_cards").insert({
-      id: shareId,
-      profile_id: profile.id,
-      source_type: sourceType,
-      source_id: sourceId,
-      share_title: built.shareTitle,
-      share_body: built.shareBody,
-      share_context: built.shareContext,
-      share_text: built.shareText,
-      deep_link: built.deepLink,
-      brand_variant: built.brandVariant,
-      language_code: locale,
-      raw_payload: payload,
-    });
-    if (error) throw error;
+    const previewId = crypto.randomUUID();
+    const built = buildShareCard(previewId, locale, sourceType, payloadRaw as Record<string, unknown>);
+    const previewText = [built.shareTitle, built.shareBody, built.shareContext].join(" ").normalize("NFKC");
+    // Legacy callers have no server-backed approved preview, so reject obvious sensitive
+    // strings rather than trying to infer redactions. No raw payload is persisted.
+    const privateText = /[\w.+-]+@[\w.-]+\.[a-z]{2,}|https?:\/\/|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?:\d[ .()+-]?){10}|date of birth|birth date|birth time|birthplace|born on|born at|aadhaar|bank account|phone number|పుట్టిన\s*(తేదీ|తేది|సమయం|చోటు|ఊరు)|జన్మ\s*(తేదీ|సమయం)|जन्म\s*(तिथि|तारीख|समय|स्थान)/iu;
+    const ownerName = String(profile.display_name ?? "").trim().split(/\s+/)[0] ?? "";
+    if (privateText.test(previewText) || (ownerName.length >= 3 && previewText.toLocaleLowerCase().includes(ownerName.toLocaleLowerCase()))) {
+      throw new ActionError("upgrade_to_share", "Update Muhūrta to share private readings safely.", 409);
+    }
+    const deepLink = "https://muhurtha-app.vercel.app/welcome?src=legacy_share";
+    const invite = locale === "te" ? "మీ రీడింగ్ కూడా చూడండి" : locale === "hi" ? "अपनी रीडिंग देखें" : "Explore your own reading";
     return {
-      id: shareId,
-      sourceType,
-      sourceId,
-      shareTitle: built.shareTitle,
-      shareBody: built.shareBody,
-      shareContext: built.shareContext,
-      shareText: built.shareText,
-      deepLink: built.deepLink,
-      brandVariant: built.brandVariant,
-      locale,
+      id: previewId, sourceType, sourceId,
+      shareTitle: built.shareTitle.slice(0, 110),
+      shareBody: built.shareBody.slice(0, 360),
+      shareContext: built.shareContext.slice(0, 100),
+      shareText: `${invite}\n${deepLink}`,
+      deepLink, brandVariant: built.brandVariant, locale, localOnly: true,
     };
   }
 

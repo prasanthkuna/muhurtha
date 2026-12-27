@@ -884,12 +884,6 @@ class _AskTabState extends State<_AskTab> {
         sourceId: result.answerId,
         payload: {
           'title': _tx('share_title'),
-          'question': _controller.text.trim(),
-          'directAnswer': result.directAnswer,
-          'bestTime': result.bestTime,
-          'cautionTime': result.cautionTime,
-          'betterOption': result.betterOption,
-          'actionLine': result.actionLine,
           'shareHook': result.shareHook,
         },
       );

@@ -110,7 +110,6 @@ export function DecodeV6({ d6, luck, footer }: { d6: Decode6View; luck: NatalLuc
       </section>
 
       {/* Gift and shadow */}
-      <ShareUnit source="decode" title={t("d6.superpower")} line={p.superpower} planet="Sun" sheet={{ type: "decode", build: buildFull }}>
       <section className={`${tile} space-y-3`} data-testid="decode6-trio">
         <div ><Row title={t("d6.superpower")} body={p.superpower} /></div>
         {p.hidden_strength ? <Row title={t("d6.hidden")} body={p.hidden_strength} /> : null}
@@ -125,7 +124,6 @@ export function DecodeV6({ d6, luck, footer }: { d6: Decode6View; luck: NatalLuc
           ) : null}
         </div>
       </section>
-      </ShareUnit>
 
       <Topics d6={d6} />
 
