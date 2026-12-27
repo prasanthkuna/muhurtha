@@ -10,6 +10,9 @@ import { PLANET_HOUSE_HINT } from "./v7_meanings.ts";
 import { chartForReading } from "./life_guide.ts";
 import { call, type Ctx } from "./v7.ts";
 import { type VoiceLocale } from "./plain_voice.ts";
+import {
+  ADULT_CATS, comingAdWindows, comingYearCats, helpFromPeriod, pastAdPhases, periodNotes, portraitNotes, previousAd, youCategoryNotes,
+} from "./story_notes.ts";
 
 export const STORY_VERSION = "story1";
 export const STORY_TRIAL_DEFAULT = "d03368e2-0e1a-4587-a540-0bc26c697893";
@@ -240,19 +243,19 @@ const ENGINEISH = /\b(this side of you|this force|often shows up through|mixed t
 const LABELISH = /\b(how you carry yourself|family and savings|courage, siblings and your own initiative|home and inner peace|learning, children and creative ideas|daily work, routines and health|sudden change and shared money|teachers, faith and luck|work and reputation|income and friendships|rest, spending and far places)\b/i;
 const ADULTISH = /\b(career|salary|marriage|romance|invest|office|partner|reputation|shared money|joint money|public role|status|workplace)\b/i;
 
-export type PlanNote = { id: string; area: string; strength: string; notes: string[] };
+export type PlanNote = { id: string; area: string; strength: string; notes: string[]; claims: string[] };
 export type PlanPhase = {
   id: string; years: string; ages: string; age: number; ageEnd: number; stage: string; tone: string;
-  areas: string[]; notes: string[]; start: number; end: number;
+  areas: string[]; notes: string[]; claims: string[]; start: number; end: number;
 };
 export type StoryPlan = {
   exact: boolean; datesExact: boolean; ageNow: number; moonBased: boolean;
   themes: PlanNote[];
   youAreas: PlanNote[];
   past: PlanPhase[];
-  now: { months: string; areas: string[]; notes: string[]; tone: string };
-  next: { months: string; areas: string[]; notes: string[]; tone: string };
-  yearAreas: { id: string; area: string; months: string; tone: string; notes: string[] }[];
+  now: { months: string; areas: string[]; notes: string[]; claims: string[]; tone: string; change: boolean; until: string };
+  next: { months: string; areas: string[]; notes: string[]; claims: string[]; tone: string; change: boolean; from: string };
+  yearAreas: { id: string; area: string; months: string; tone: string; notes: string[]; claims: string[]; help: string; inner: boolean }[];
 };
 
 function datesSettled(c: Chart) {
@@ -340,7 +343,7 @@ function adultNotesFor(c: Chart, h: number) {
   else if (lord) notes.push(dignityFeel(lord.dignity));
   if (p?.strength === "weak") notes.push("progress here comes with patience, not a quick win");
   if (p?.strength === "strong") notes.push("this is one of the steadier supports in ordinary life");
-  const clean = uniq(notes.map((n) => scrubStoryNote(n) ?? n).filter((n) => n.length >= 18 && !/\d/.test(n)));
+  const clean = uniq(notes.map((n) => scrubStoryNote(n)).filter((n): n is string => !!n && n.length >= 18 && !/\d/.test(n)));
   return (clean.length ? clean : ["ordinary weeks and how they handle pressure"]).slice(0, 4);
 }
 
@@ -362,7 +365,8 @@ function forecastNotesFor(c: Chart, h: number, age: number, tone: string, lord: 
 
 function noteFor(c: Chart, h: number, age: number): PlanNote {
   const p = areaPromises(c).find((x) => x.h === h) ?? rankHouses(c)[0];
-  return { id: `a${h}`, area: areaName(h, age), strength: p.strength, notes: notesFor(c, h, age) };
+  const notes = notesFor(c, h, age);
+  return { id: `a${h}`, area: areaName(h, age), strength: p.strength, notes, claims: notes.slice(0, 2) };
 }
 
 function ageHouseBias(age: number) {
@@ -457,111 +461,41 @@ function mergeShortPhases(phases: PlanPhase[]): PlanPhase[] {
 }
 
 function pastPhases(c: Chart, nowMs: number, datesExact: boolean): PlanPhase[] {
-  const raw: { s: number; e: number; lord?: P; tone: string }[] = [];
-  if (datesExact) {
-    for (const m of c.mds) {
-      const s = Math.max(m.s, c.birth), e = Math.min(m.e, nowMs);
-      if (e - s < 120 * DAY) continue;
-      raw.push({ s, e, lord: m.lord, tone: toneOf(mdScore(c, m.lord)) });
-    }
-  } else {
-    for (const [a0, a1] of BANDS) {
-      const s = c.birth + a0 * YR, e = Math.min(c.birth + a1 * YR, nowMs);
-      if (e - s < 120 * DAY) continue;
-      raw.push({ s, e, tone: "mixed" });
-    }
-  }
-  const phases: PlanPhase[] = [];
-  let prevSecond = -1;
-  for (const span of raw) {
-    for (const piece of splitByStage(c.birth, span.s, span.e)) {
-      const age = ageAt(c.birth, piece.s), ageEnd = Math.max(age, ageAt(c.birth, piece.e - DAY));
-      const mid = Math.round((age + ageEnd) / 2);
-      const picked = housesFor(c, span.lord, mid, 2, prevSecond >= 0 ? [prevSecond] : []);
-      prevSecond = picked[1]?.h ?? picked[0]?.h ?? -1;
-      const phaseNotes = uniq([
-        ...picked.flatMap((x) => {
-          const n = notesFor(c, x.h, mid);
-          const specific = n.find((line, i) => i >= 2) ?? n[1];
-          return [n[0], specific].filter(Boolean);
-        }),
-        toneFeel(span.tone, "past"),
-        span.lord ? (mid < 18 ? CHILD_STRETCH[span.lord] : PAST_STRETCH[span.lord]) ?? "" : "",
-      ]).slice(0, 5);
-      phases.push({
-        id: `p${yr(piece.s)}_${age}`,
-        years: yearsOf(piece.s, piece.e),
-        ages: `${age}–${ageEnd}`,
-        age, ageEnd,
-        stage: stageSpan(age, ageEnd),
-        tone: span.tone,
-        areas: picked.map((x) => x.name),
-        notes: phaseNotes,
-        start: piece.s, end: piece.e,
-      });
-    }
-  }
-  phases.sort((a, b) => b.end - a.end);
-  let kept = phases;
-  if (kept.length > 8) {
-    const keep = kept.slice(0, 7);
-    const rest = kept.slice(7);
-    const oldest = rest[rest.length - 1], newestRest = rest[0];
-    keep.push({
-      ...oldest,
-      id: `p${yr(oldest.start)}_${oldest.age}`,
-      years: yearsOf(oldest.start, newestRest.end),
-      ages: `${oldest.age}–${newestRest.ageEnd}`,
-      ageEnd: newestRest.ageEnd,
-      stage: stageSpan(oldest.age, newestRest.ageEnd),
-      notes: oldest.ageEnd < 18 ? childNotesFor(c, 1, oldest.age) : oldest.notes,
-      end: newestRest.end,
-    });
-    kept = keep;
-  }
-  return mergeShortPhases(kept).map((p) => {
-    if (p.ageEnd >= 18) return p;
-    const safe = p.notes.filter((n) => !ADULTISH.test(n) && !/romance|naturally|career/i.test(n));
-    return { ...p, notes: (safe.length ? safe : childNotesFor(c, 4, p.age)).slice(0, 4) };
+  const drafts = pastAdPhases(c, nowMs, datesExact);
+  const chrono = [...drafts].sort((a, b) => a.start - b.start);
+  return drafts.map((piece) => {
+    const mid = Math.round((piece.age + piece.ageEnd) / 2);
+    const idx = chrono.findIndex((x) => x.id === piece.id);
+    const prev = idx > 0 ? chrono[idx - 1] : undefined;
+    const read = periodNotes(c, piece.md, piece.ad, mid, prev ? { md: prev.md, ad: prev.ad, age: Math.round((prev.age + prev.ageEnd) / 2) } : undefined);
+    const tone = piece.md ? toneOf(mdScore(c, piece.ad ?? piece.md)) : "mixed";
+    const notes = uniq([
+      ...read.notes,
+      toneFeel(tone, "past"),
+    ]).slice(0, 7);
+    const safe = piece.ageEnd < 18 ? notes.filter((n) => !ADULTISH.test(n) && !/romance|career|salary/i.test(n)) : notes;
+    return {
+      id: piece.id,
+      years: yearsOf(piece.start, piece.end),
+      ages: `${piece.age}–${piece.ageEnd}`,
+      age: piece.age, ageEnd: piece.ageEnd,
+      stage: stageSpan(piece.age, piece.ageEnd),
+      tone,
+      areas: read.areas.slice(0, 3),
+      notes: (safe.length ? safe : read.notes).slice(0, 7),
+      claims: read.areas.slice(0, 3),
+      start: piece.start, end: piece.end,
+    };
   });
 }
 
-type Win = { s: number; e: number; lord?: P };
-function comingWindows(c: Chart, nowMs: number, datesExact: boolean): { now: Win; next: Win; slots: Win[] } {
-  const horizon = nowMs + 365 * DAY;
-  if (!datesExact) {
-    const a = nowMs + 122 * DAY, b = nowMs + 243 * DAY;
-    return { now: { s: nowMs, e: a }, next: { s: a, e: b }, slots: [{ s: nowMs, e: a }, { s: a, e: b }, { s: b, e: horizon }] };
-  }
-  const ads = c.mds.flatMap((m) => m.ads.map((ad) => ({ s: ad.s, e: ad.e, lord: ad.lord })))
-    .filter((a) => a.e > nowMs && a.s < horizon)
-    .sort((a, b) => a.s - b.s);
-  const cur = ads[0];
-  const nowEnd = Math.min(horizon, nowMs + 120 * DAY, cur && cur.e > nowMs + 45 * DAY ? cur.e : nowMs + 120 * DAY);
-  const nextStart = nowEnd;
-  const later = ads.find((a) => a.s >= nextStart - DAY) ?? ads.find((a) => a.e > nextStart);
-  const nextEnd = Math.min(horizon, Math.max(nextStart + 60 * DAY, later ? Math.min(later.e, nextStart + 150 * DAY) : nextStart + 120 * DAY));
-  const slots: Win[] = [];
-  for (const ad of ads) {
-    const s = Math.max(ad.s, nowMs), e = Math.min(ad.e, horizon);
-    if (e - s >= 40 * DAY) slots.push({ s, e, lord: ad.lord });
-  }
-  const split: Win[] = [];
-  for (const slot of slots.length ? slots : [{ s: nowMs, e: horizon }]) {
-    if (slot.e - slot.s <= 150 * DAY) split.push(slot);
-    else {
-      const mid = slot.s + Math.floor((slot.e - slot.s) / 2);
-      split.push({ s: slot.s, e: mid, lord: slot.lord }, { s: mid, e: slot.e, lord: slot.lord });
-    }
-  }
-  slots.length = 0;
-  slots.push(...split);
-  if (slots.length < 3) {
-    const cuts = [nowMs, nowMs + 122 * DAY, nowMs + 243 * DAY, horizon];
-    for (let i = 0; i < 3; i++) if (!slots.some((w) => Math.abs(w.s - cuts[i]) < 20 * DAY)) slots.push({ s: cuts[i], e: cuts[i + 1] });
-  }
-  slots.sort((a, b) => a.s - b.s);
-  return { now: { s: nowMs, e: nowEnd, lord: cur?.lord }, next: { s: nextStart, e: Math.min(nextEnd, horizon), lord: later?.lord ?? cur?.lord }, slots };
+type Win = { s: number; e: number; lord?: P; md?: P; inner?: boolean; change?: boolean };
+
+const AREA_PLAIN_CLAIM = (h: number) =>
+  ["how they come across", "money", "courage", "home", "learning", "daily work", "close relationships", "shared money", "longer study", "work", "income", "travel"][h - 1] ?? "ordinary life";
+
+function notePack(id: string, area: string, notes: string[], strength = "mixed"): PlanNote {
+  return { id, area, strength, notes, claims: notes.slice(0, 3) };
 }
 
 /** Code plan: same chart in, same themes and windows out, in any language. No house numbers leave this function. */
@@ -569,44 +503,59 @@ export function buildStoryPlan(c: Chart, nowMs: number, lang: StoryLocale = "en"
   const ageNow = ageAt(c.birth, nowMs);
   const datesExact = datesSettled(c);
   const ranked = rankHouses(c);
-  const themes = ranked.slice(0, 4).map((p) => ({ ...noteFor(c, p.h, ageNow), id: `t${p.h}` }));
-  const youPick = ranked.filter((p) => p.h !== 1).slice(0, 4);
-  if (youPick.length < 4) for (const p of ranked) if (!youPick.some((x) => x.h === p.h) && youPick.length < 4) youPick.push(p);
-  const youAreas = [ranked.find((p) => p.h === 1) ?? ranked[0], ...youPick].slice(0, 5).map((p) => ({ ...noteFor(c, p.h, ageNow), id: `y${p.h}` }));
+  const portrait = portraitNotes(c);
+  const youAreas = [
+    notePack("y1", "how they come across", portrait, ranked.find((p) => p.h === 1)?.strength ?? "mixed"),
+    ...ADULT_CATS.map((cat) => notePack(cat.id, cat.title, youCategoryNotes(c, cat.id), ranked.find((p) => cat.houses.includes(p.h))?.strength ?? "mixed")),
+  ];
+  const themes = youAreas.slice(1, 5).map((a, i) => ({ ...a, id: `t${i + 1}` }));
   const past = pastPhases(c, nowMs, datesExact);
-  const win = comingWindows(c, nowMs, datesExact);
+  const win = comingAdWindows(c, nowMs, datesExact);
   const label = (s: number, e: number) => datesExact ? monthsOf(s, e, lang) : broadOf(s, e, lang);
-  const nowAreas = housesFor(c, win.now.lord, ageNow, 2);
-  const nextAreas = housesFor(c, win.next.lord, ageNow, 2, nowAreas.map((x) => x.h));
-  const nowTone = win.now.lord ? toneOf(mdScore(c, win.now.lord)) : "mixed";
-  const nextTone = win.next.lord ? toneOf(mdScore(c, win.next.lord)) : "mixed";
-  const usedHouse = new Set<number>();
-  const yearSlots = [...win.slots].sort((a, b) => a.s - b.s);
-  const yearPicks: { h: number; slot: Win }[] = [];
-  for (const slot of yearSlots) {
-    if (yearPicks.length >= 3) break;
-    const act = slot.lord ? activation(c, slot.lord) : {};
-    const pick = [...ranked].sort((a, b) => (act[b.h] ?? 0) - (act[a.h] ?? 0) || b.score - a.score || a.h - b.h)
-      .find((row) => !usedHouse.has(row.h));
-    if (!pick) continue;
-    usedHouse.add(pick.h);
-    yearPicks.push({ h: pick.h, slot });
-  }
-  for (const row of ranked) {
-    if (yearPicks.length >= 3) break;
-    if (usedHouse.has(row.h)) continue;
-    const slot = yearSlots[yearPicks.length] ?? yearSlots[0] ?? { s: nowMs, e: nowMs + 120 * DAY, lord: win.now.lord };
-    usedHouse.add(row.h);
-    yearPicks.push({ h: row.h, slot });
-  }
-  const yearAreas = yearPicks.slice(0, 3).map(({ h, slot }) => {
-    const tone = slot.lord ? toneOf(mdScore(c, slot.lord)) : toneOf(ranked.find((x) => x.h === h)?.score ?? 0);
+  const monthName = (t: number) => datesExact ? `${MON[lang][new Date(Math.max(t - DAY, 0)).getUTCMonth()]} ${new Date(Math.max(t - DAY, 0)).getUTCFullYear()}` : broadOf(t, t + DAY, lang);
+  const prev = datesExact ? previousAd(c, nowMs) : null;
+  const nowRead = periodNotes(c, win.now.md, win.now.ad, ageNow, prev ? { md: prev.md, ad: prev.ad, age: ageAt(c.birth, prev.s) } : undefined);
+  const nextRead = periodNotes(c, win.next.md, win.next.ad, ageNow, { md: win.now.md, ad: win.now.ad, age: ageNow });
+  const nowTone = win.now.ad ? toneOf(mdScore(c, win.now.ad)) : "mixed";
+  const nextTone = win.next.ad ? toneOf(mdScore(c, win.next.ad)) : "mixed";
+  const nowHelp = helpFromPeriod(c, win.now.md, win.now.ad, ageNow);
+  const nextHelp = helpFromPeriod(c, win.next.md, win.next.ad, ageNow);
+  const until = monthName(win.now.e);
+  const from = monthName(win.next.s);
+  const yearCats = comingYearCats(c, win.now.md, win.now.ad, ageNow);
+  const innerSlot = win.slots.find((s) => s.inner);
+  const yearAreas = yearCats.map((cat, i) => {
+    const house = cat.houses[0];
+    const helpMap: Record<string, string> = {
+      ycareer: "put one useful piece of work in front of the person who needs to see it",
+      ymoney: "sit once with the household numbers and decide what must be paid first",
+      ybond: "have one clear conversation with the person you share decisions with",
+      yfamily: "protect one quiet evening at home and leave the phone aside for that hour",
+      ychild: "give one unfinished piece of learning or creative work a real sitting",
+      ylearn: "ask one trusted elder or teacher for a straight view on the longer plan",
+      ytravel: "guard rest on two nights this week and pause one unnecessary spend",
+    };
+    const help = helpMap[cat.id] ?? helpFromPeriod(c, win.now.md, win.now.ad, ageNow);
+    const slot = i === 2 ? win.next : win.now;
+    const inner = !!(innerSlot && i === 0 && !win.next.change);
     return {
-      id: `f${h}`,
-      area: areaName(h, ageNow),
+      id: `f${i + 1}`,
+      area: cat.title,
       months: label(slot.s, slot.e),
-      tone,
-      notes: forecastNotesFor(c, h, ageNow, tone, slot.lord, Math.round((slot.s + slot.e) / 2)),
+      tone: slot.ad ? toneOf(mdScore(c, slot.ad)) : "mixed",
+      notes: uniq([
+        ...youCategoryNotes(c, cat.id).slice(0, 3),
+        i === 2 && win.next.change
+          ? `this card belongs to the following sub-period, after the change around ${from}`
+          : `this card stays inside the current sub-period until ${until}; a later calendar month is not a new period`,
+        inner ? "this is a shorter stretch inside the same sub-period, not a change of period" : "",
+        periodNotes(c, slot.md, slot.ad, ageNow).notes[0] ?? "",
+        `what helps: ${help}`,
+        `keep this card on ${cat.title}, not on another life area`,
+      ]).slice(0, 8),
+      claims: [cat.title, AREA_PLAIN_CLAIM(house)],
+      help,
+      inner,
     };
   });
   return {
@@ -614,15 +563,29 @@ export function buildStoryPlan(c: Chart, nowMs: number, lang: StoryLocale = "en"
     themes, youAreas, past,
     now: {
       months: label(win.now.s, win.now.e),
-      areas: nowAreas.map((x) => x.name),
-      notes: uniq(nowAreas.flatMap((x) => forecastNotesFor(c, x.h, ageNow, nowTone, win.now.lord, Math.round((win.now.s + win.now.e) / 2)))).slice(0, 5),
+      areas: nowRead.areas,
+      notes: uniq([
+        ...nowRead.notes.slice(0, 6),
+        datesExact ? `this current sub-period continues until ${until}; a later calendar month is not a new period unless the notes say the sub-period changes` : "dates are broad because birth time is not exact",
+        `what helps: ${nowHelp}`,
+      ]),
+      claims: nowRead.areas.slice(0, 3),
       tone: nowTone,
+      change: false,
+      until,
     },
     next: {
       months: label(win.next.s, win.next.e),
-      areas: nextAreas.map((x) => x.name),
-      notes: uniq(nextAreas.flatMap((x) => forecastNotesFor(c, x.h, ageNow, nextTone, win.next.lord, Math.round((win.next.s + win.next.e) / 2)))).slice(0, 5),
+      areas: nextRead.areas,
+      notes: uniq([
+        ...nextRead.notes.slice(0, 6),
+        win.next.change && datesExact ? `the sub-period changes around ${from}; until then the current emphasis continues` : "this is the following stretch",
+        `what helps: ${nextHelp}`,
+      ]),
+      claims: nextRead.areas.slice(0, 3),
       tone: nextTone,
+      change: !!win.next.change,
+      from,
     },
     yearAreas,
   };
@@ -711,7 +674,8 @@ export function textIssue(text: string, lang: StoryLocale, kind: "past" | "left"
   if (lang === "te" && TE_STIFF.test(t)) return "stiff";
   if (kind === "title" && SCREEN_LABEL[lang].some((x) => norm(t) === norm(x))) return "label";
   if (kind === "you" && (YEAR_RE.test(t) || MONTH_RE[lang].test(t) || (lang === "en" && /\bMay\b/.test(t)))) return "dates";
-  if ((kind === "past" || kind === "left" || kind === "forecast") && (YEAR_RE.test(t) || MONTH_RE[lang].test(t) || AGE_RE[lang].test(t) || (lang === "en" && /\bMay\b/.test(t)))) return "dates";
+  if ((kind === "past" || kind === "left") && (YEAR_RE.test(t) || MONTH_RE[lang].test(t) || AGE_RE[lang].test(t) || (lang === "en" && /\bMay\b/.test(t)))) return "dates";
+  if (kind === "forecast" && (YEAR_RE.test(t) || AGE_RE[lang].test(t))) return "dates";
   if (kind === "past" || kind === "left") {
     if (kind === "past" && PAST_PRESENT[lang].test(t)) return "tense";
     if (PAST_ADVICE[lang].test(t)) return "advice";
@@ -727,7 +691,8 @@ export function storyChecks(story: Story): { at: string; reason: string }[] {
   const walk = (at: string, text: string, kind: "past" | "left" | "other" | "you" | "forecast" | "title", ageEnd?: number) => {
     const issue = textIssue(text, story.locale, kind, ageEnd);
     if (issue) out.push({ at, reason: issue });
-    if (kind !== "title" && kind !== "other" && String(text ?? "").trim().length < 88) out.push({ at, reason: "short" });
+    const min = kind === "title" ? 8 : kind === "other" ? 24 : 48;
+    if (kind !== "title" && String(text ?? "").trim().length < min) out.push({ at, reason: "short" });
     const n = norm(text);
     if (kind === "title") {
       if (n && titles.has(n)) out.push({ at, reason: "repeat" });
@@ -774,6 +739,50 @@ export function storyReady(story: Story | null | undefined, locale: string): sto
     !!story.forecast?.now?.text && !!story.forecast?.next?.text && (story.forecast.areas?.length ?? 0) >= 2;
 }
 
+const CARD_TOPICS: Record<string, [RegExp, RegExp]> = {
+  ycareer: [/\b(work|career|profession|job)\b/i, /(పని|ఉద్యోగం|వృత్తి|కెరీర్)/u],
+  ymoney: [/\b(money|savings|income|earn)\b/i, /(డబ్బు|పొదుపు|సంపాదన|ఆదాయం)/u],
+  yfamily: [/\b(family|home)\b/i, /(కుటుంబం|ఇల్లు|ఇంటి)/u],
+  ychild: [/\b(child|children|care|younger)\b/i, /(పిల్లలు|చిన్నవాళ్లు|సంరక్షణ)/u],
+  ylearn: [/\b(learn|learning|study|teacher)\b/i, /(చదువు|నేర్చు|విద్య|గురువు|టీచర్)/u],
+  ytravel: [/\b(travel|distance|away|journey|rest)\b/i, /(ప్రయాణం|దూరం|వేరే ఊరు|విశ్రాంతి)/u],
+  ybond: [/\b(partner|relationship|bond|trust)\b/i, /(భాగస్వామి|బంధం|నమ్మకం|దగ్గర)/u],
+};
+
+/** Code check that English and Telugu keep the same card set, dates and life topics. */
+export function meaningDrift(en: Story, other: Story): { at: string; reason: string }[] {
+  const out: { at: string; reason: string }[] = [];
+  if (en.you.areas.map((a) => a.id).join() !== other.you.areas.map((a) => a.id).join()) out.push({ at: "you.areas", reason: "ids" });
+  if (en.past.phases.map((p) => p.id).join() !== other.past.phases.map((p) => p.id).join()) out.push({ at: "past.phases", reason: "dates" });
+  if (en.past.phases.map((p) => p.years).join() !== other.past.phases.map((p) => p.years).join()) out.push({ at: "past.years", reason: "dates" });
+  if (en.forecast.areas.map((a) => a.id).join() !== other.forecast.areas.map((a) => a.id).join()) out.push({ at: "forecast.areas", reason: "dates" });
+  if (other.locale === "te") {
+    for (const card of en.you.areas) {
+      const pair = CARD_TOPICS[card.id];
+      const te = other.you.areas.find((a) => a.id === card.id);
+      if (!pair || !te) continue;
+      const enHas = pair[0].test(`${card.title} ${card.text}`);
+      const teHas = pair[1].test(`${te.title} ${te.text}`);
+      if (enHas && !teHas) out.push({ at: `you.${card.id}`, reason: "te_missing_topic" });
+      if (!enHas && teHas) out.push({ at: `you.${card.id}`, reason: "te_extra_topic" });
+    }
+    const enMoney = en.you.areas.find((a) => a.id === "ymoney");
+    const teMoney = other.you.areas.find((a) => a.id === "ymoney");
+    const enPromise = /\b(joint money will grow|shared money will grow|joint money grows|money held with others can grow)\b/i.test(`${enMoney?.title ?? ""} ${enMoney?.text ?? ""}`);
+    const tePromise = /ఉమ్మడి డబ్బు పెరుగు|కలిసి ఉన్న డబ్బు పెరుగు/.test(`${teMoney?.title ?? ""} ${teMoney?.text ?? ""}`);
+    if (enPromise !== tePromise) out.push({ at: "meaning.money", reason: "promise_mismatch" });
+  }
+  return out;
+}
+
+export function meaningPayload(story: Story) {
+  return {
+    you: { portrait: story.you.portrait, areas: story.you.areas.map(({ id, title, text }) => ({ id, title, text })) },
+    past: story.past.phases.map(({ id, years, title, felt, left }) => ({ id, years, title, felt, left })),
+    forecast: story.forecast,
+  };
+}
+
 type Generate = (name: string, system: string, data: string, schema: Record<string, unknown>, budget: number) =>
   Promise<Record<string, unknown> | null>;
 
@@ -784,8 +793,8 @@ const arr = (items: unknown, min: number, max: number) => ({ type: "array", item
 const STORY_LANG: Record<StoryLocale, string> = {
   en: [
     "Write warm, grounded Indian English, like someone who knows this person well and is talking to them across a table.",
-    "Natural sentences. Concrete everyday situations a person would recognise: a delayed reply, a quiet evening at home, a pending bill, a conversation they keep postponing.",
-    "Each card is three to five sentences. Name the feeling and one ordinary scene. Do not stop at two short lines that only restate the note.",
+    "Natural sentences. Stay with the given notes. Do not invent a stock scene that the notes do not support.",
+    "Each card is three to five sentences.",
     "Emotional recognition without inventing a job, marriage, child, illness, purchase or past event.",
     "Say it straight. No may, might, perhaps, probably, tends to, or likely. Could is only allowed in a past-tense line.",
     "No horoscope fog, no scores, no house numbers, no planet names, no emoji, no semicolons.",
@@ -798,7 +807,7 @@ const STORY_LANG: Record<StoryLocale, string> = {
     "సహజమైన, మర్యాదపూర్వక ఆంధ్ర తెలుగు. ఎప్పుడూ మీరు/-ండి. నువ్వు, నీకు వాడకండి.",
     "రోజువారీ మాటలు రాయండి. గ్రాంథికం, బిగుసుకుపోయిన అనువాదం వద్దు. ప్లాన్, ఫ్యామిలీ, టెన్షన్, టైమ్, ఫోన్, ఆఫీస్, పెండింగ్ లాంటి సహజ పదాలు సరిపోతే వాడొచ్చు.",
     "ఈ బిగుసు మాటలు వద్దు: పనిమార్గం, ప్రణాళిక, సంరక్షణ, మార్గదర్శకత్వం, దీర్ఘకాలిక, మరియు, యొక్క. వాటి బదులు ప్లాన్, చూసుకోవడం, మంచి మాట, ఇంట్లో గడిపిన టైమ్ లాంటి మాటలు వాడండి.",
-    "ప్రతి కార్డు మూడు నుంచి ఐదు వాక్యాలు. ఒక రోజువారీ సన్నివేశం చెప్పండి. రెండు చిన్న వాక్యాలతో నోట్‌ను మళ్లీ రాయకండి.",
+    "ప్రతి కార్డు మూడు నుంచి ఐదు వాక్యాలు. ఇచ్చిన నోట్స్‌లో ఉన్న అర్థమే రాయండి. నోట్‌లో లేని స్టాక్ సన్నివేశం కల్పించకండి.",
     "ఏళ్లు, నెలలు, నిమిషాలు సాధారణ అంకెలతో రాయండి: 2026, 10. తెలుగు అంకెలు ౨౦౨౬ వాడకండి.",
     "బహుశా, కావచ్చు, ఉండొచ్చు వాడకండి. స్థిరత్వం లాంటి బిగుసు పదాల కంటే నిలకడ, ఓపిక లాంటి రోజువారీ మాటలు వాడండి.",
     "శీర్షికలు ఈ వ్యక్తి గురించి సహజమైన మాటలు. పైన ఉన్న లేబుల్‌ను మళ్లీ రాయకండి.",
@@ -812,9 +821,9 @@ const STORY_LANG: Record<StoryLocale, string> = {
 };
 
 const TONE: Record<StoryLocale, string> = {
-  en: "Tone only, never copy: People often take you for a quiet, serious person at first. Later they find out how much you notice and how reliably you get things done.",
-  te: "శైలి మాత్రమే, కాపీ చేయకండి: మిమ్మల్ని మొదట చూసినవాళ్లు మీరు కాస్త సీరియస్‌గా ఉంటారనుకుంటారు. దగ్గరైన తర్వాతే మీరు ఎంత గమనిస్తారో, ఎంత నమ్మకంగా పని చేస్తారో వాళ్లకు తెలుస్తుంది.",
-  hi: "सिर्फ़ लहजा, कॉपी न करें: पहले लोग आपको शांत और गंभीर समझते हैं। पास आने पर पता चलता है कि आप कितना ध्यान रखते हैं और काम कितनी भरोसे से पूरा करते हैं।",
+  en: "Tone only: warm, plain, specific. Never copy a sample sentence from these instructions.",
+  te: "శైలి మాత్రమే: వెచ్చగా, సూటిగా, ఈ వ్యక్తికి సరిపడేలా. ఈ సూచనల్లోని మాదిరి వాక్యాన్ని కాపీ చేయకండి.",
+  hi: "सिर्फ़ लहजा: गर्म, साफ़, इसी व्यक्ति के हिसाब से। इन निर्देशों का कोई नमूना वाक्य कॉपी न करें।",
 };
 
 function writer(lang: StoryLocale, screen: string, extra: string) {
@@ -833,35 +842,35 @@ function birthLine(plan: StoryPlan) {
   return plan.exact ? "exact" : "not exact: read from the Moon, no rising-sign claims, no false precision";
 }
 
-export function storyWriterBriefs(plan: StoryPlan, written?: { id: string; title: string; gist: string }[]) {
-  const themes = plan.themes.map(({ id, notes, strength }) => ({ id, notes, strength }));
-  const themeText = (written ?? []).map(({ id, title, gist }) => ({ id, title, gist }));
-  const pickTheme = (id: string) => themeText.find((t) => t.id === id) ?? themeText[0];
+export function storyWriterBriefs(plan: StoryPlan, written?: { id: string; title: string; gist: string }[], meaning?: unknown) {
+  const themes = plan.themes.map(({ id, notes, strength, claims }) => ({ id, notes, strength, claims }));
+  const themeText = (written ?? plan.themes.map((t) => ({ id: t.id, title: t.area, gist: t.notes[0] ?? t.area }))).map(({ id, title, gist }) => ({ id, title, gist }));
   return {
     themes: { age_now: plan.ageNow, birth_time: birthLine(plan), themes },
     you: {
       age_now: plan.ageNow,
       birth_time: birthLine(plan),
       portrait_notes: plan.youAreas[0]?.notes ?? [],
-      themes: themeText,
-      areas: plan.youAreas.map(({ id, notes, strength }) => ({ id, notes, strength, theme: pickTheme(id.replace(/^y/, "t")) })),
+      portrait_claims: plan.youAreas[0]?.claims ?? [],
+      areas: plan.youAreas.slice(1).map(({ id, area, notes, strength, claims }) => ({ id, topic: area, notes, strength, claims })),
+      meaning: meaning ?? null,
     },
     past: {
       birth_time: birthLine(plan),
-      themes: themeText,
-      phases: plan.past.map(({ id, stage, tone, notes, ageEnd }, i) => ({
-        id, stage, tone, notes, child: ageEnd < 16,
-        theme: themeText[i % Math.max(themeText.length, 1)] ?? null,
+      phases: plan.past.map(({ id, years, stage, tone, notes, claims, ageEnd }) => ({
+        id, years, stage, tone, notes, claims, child: ageEnd < 16,
       })),
+      meaning: meaning ?? null,
     },
     forecast: {
       birth_time: birthLine(plan),
-      dates: plan.datesExact ? "month windows stay on the screen labels" : "broad stretches stay on the screen labels",
-      themes: themeText,
-      now: { notes: plan.now.notes, tone: plan.now.tone, theme: themeText[0] ?? null },
-      next: { notes: plan.next.notes, tone: plan.next.tone, theme: themeText[1] ?? themeText[0] ?? null },
-      areas: plan.yearAreas.map(({ id, notes, tone }, i) => ({ id, notes, tone, theme: themeText[(i + 2) % Math.max(themeText.length, 1)] ?? null })),
+      dates: plan.datesExact ? "month windows stay on the screen labels; prose may name the month when the sub-period itself changes" : "broad stretches stay on the screen labels",
+      now: { notes: plan.now.notes, claims: plan.now.claims, tone: plan.now.tone, until: plan.now.until, change: plan.now.change },
+      next: { notes: plan.next.notes, claims: plan.next.claims, tone: plan.next.tone, from: plan.next.from, change: plan.next.change },
+      areas: plan.yearAreas.map(({ id, area, notes, claims, tone, help, inner, months }) => ({ id, topic: area, notes, claims, tone, help, inner, months })),
+      meaning: meaning ?? null,
     },
+    themeText,
   };
 }
 
@@ -879,45 +888,33 @@ async function rewrite(generate: Generate, lang: StoryLocale, name: string, fiel
   return next;
 }
 
-export async function composeStory(c: Chart, lang: StoryLocale, generate: Generate, nowMs = Date.now()): Promise<Story | null> {
-  return (await composeStoryResult(c, lang, generate, nowMs)).story;
+export async function composeStory(c: Chart, lang: StoryLocale, generate: Generate, nowMs = Date.now(), meaning?: unknown): Promise<Story | null> {
+  return (await composeStoryResult(c, lang, generate, nowMs, meaning)).story;
 }
 
-export async function composeStoryResult(c: Chart, lang: StoryLocale, generate: Generate, nowMs = Date.now()): Promise<StoryResult> {
-  const fail = (error: string, at?: string, flags?: StoryFail["flags"]): StoryResult => ({ story: null, fail: { error, at, flags } });
+export async function composeStoryResult(c: Chart, lang: StoryLocale, generate: Generate, nowMs = Date.now(), meaning?: unknown): Promise<StoryResult> {
+  const fail = (error: string, at?: string, flags?: StoryFail["flags"], story: Story | null = null): StoryResult => ({ story, fail: { error, at, flags } });
   if (c.resolution?.state === "conflict") return fail("birth_conflict");
   const plan = buildStoryPlan(c, nowMs, lang);
-  if (plan.themes.length < 3 || plan.youAreas.length < 4 || plan.past.length < 1) return fail("plan_incomplete");
-  const briefs0 = storyWriterBriefs(plan);
-
-  const themeOut = await generate("story_themes", writer(lang, "private theme notes", "Write 3 or 4 short character themes. Each gist is two or three sentences. No years, no ages, no month windows, no advice list. Keep every given id. These themes will be split across You, Past and Forecast, so keep each theme distinct."), JSON.stringify(briefs0.themes), obj({
-    themes: arr(obj({ id: str, title: str, gist: str }), 3, 4),
-  }), 3600);
-  let themes = (themeOut?.themes ?? []) as Story["themes"];
-  if (themes.length < 3 || themes.some((t) => !t?.id || !t.title || !t.gist)) return fail("themes_missing");
-  for (const t of themes) {
-    if (!textIssue(t.title, lang, "title") && !textIssue(t.gist, lang, "you")) continue;
-    const fixed = await rewrite(generate, lang, "story_fix_theme_" + t.id, { title: t.title, gist: t.gist }, textIssue(t.title, lang, "title") ?? textIssue(t.gist, lang, "you") ?? "rewrite", "Theme notes.");
-    if (fixed && !textIssue(fixed.title, lang, "title") && !textIssue(fixed.gist, lang, "you")) {
-      t.title = fixed.title;
-      t.gist = fixed.gist;
-    }
-  }
-  const briefs = storyWriterBriefs(plan, themes);
+  const cardAreas = plan.youAreas.slice(1);
+  if (plan.themes.length < 3 || cardAreas.length < 4 || plan.past.length < 1) return fail("plan_incomplete");
+  const themes: Story["themes"] = plan.themes.map((t) => ({ id: t.id, title: t.area, gist: t.notes.slice(0, 2).join(" ") }));
+  const briefs = storyWriterBriefs(plan, themes, meaning);
+  const meaningLine = meaning ? " Keep the same claims as the English reading in meaning. Do not add a promise the English text does not make." : "";
 
   const [youOut, pastOut, fcOut] = await Promise.all([
-    generate("story_you", writer(lang, "You screen: who this person is", "This screen is timeless. Describe who they are in ordinary life. Portrait: two full paragraphs, then exactly one card for every given id. Each card is three to five sentences with one everyday scene. Use the given themes so each card carries a different point. No past years, no ages, no coming months, no weekly homework. Portrait title must not repeat the screen label. Do not copy theme titles word for word."), JSON.stringify(briefs.you), obj({
+    generate("story_you", writer(lang, "You screen: who this person is", "This screen is timeless. Portrait: two full paragraphs about temperament, distinct from the first card. Then exactly one card for every given id, each on its own topic: work, money, close relationships, family and home, children, learning, travel. Career must name the kinds of work the chart favours. Do not drop money, family, children, learning or travel. Each card is three to five sentences. No past years, no ages, no coming months, no weekly homework. Portrait title must not repeat the screen label." + meaningLine), JSON.stringify(briefs.you), obj({
       portrait: obj({ title: str, paragraphs: arr(str, 2, 3) }),
-      areas: arr(obj({ id: str, title: str, text: str }), plan.youAreas.length, plan.youAreas.length),
-    }), 7200),
-    generate("story_past", writer(lang, "Past screen: how earlier phases felt", "Describe how each stretch felt and what it left behind. Each felt line is three to five sentences. The felt line stays in past tense. The left line may say what that stretch still means now. No advice. Match the given life stage. Newest first. Keep every given id. The screen already shows the years, so do not restate years, ages or date ranges. Childhood stretches stay about home, school, play and care, but each phase must use that phase's own notes. Do not reuse the same childhood sentence across phases. Use the given theme only as a quiet thread, never as a copied title."), JSON.stringify(briefs.past), obj({
+      areas: arr(obj({ id: str, title: str, text: str }), cardAreas.length, cardAreas.length),
+    }), 8200),
+    generate("story_past", writer(lang, "Past screen: how earlier phases felt", "Describe how each stretch felt and what it left behind. Each felt line is three to five sentences. Say what this stretch emphasised, how it differed from the previous one, and both the supportive and the harder side. The felt line stays in past tense. The left line may say what that stretch still means now. No advice. Match the given life stage. Newest first. Keep every given id. The screen already shows the years, so do not restate years, ages or date ranges. Childhood stretches stay about home, school, play and care. Do not claim sleep, homework or private habits the chart cannot know. Do not reuse the same childhood sentence across phases." + meaningLine), JSON.stringify(briefs.past), obj({
       phases: arr(obj({ id: str, title: str, felt: str, left: str }), plan.past.length, plan.past.length),
-    }), 8600),
-    generate("story_forecast", writer(lang, "Forecast screen: what is ahead and what to do", "Write now, next, then exactly one card for every given id. This screen is about what is likely to happen in each stretch and what to do. Do not restate personality or copy the You screen. Each area: what is ahead in ordinary life, one specific action, one personal practice. Practices must differ. Keep every given id. The screen already shows the month windows, so do not restate months or years in the prose. Do not reuse titles from a generic life-area list. Use the period notes, including what is likely and what helps."), JSON.stringify(briefs.forecast), obj({
+    }), 9800),
+    generate("story_forecast", writer(lang, "Forecast screen: what is ahead and what to do", "Write now, next, then exactly one card for every given id. Now is the current sub-period until it actually ends. Next is the following sub-period, and it must say what changes. A later calendar month is not a new chapter unless change is true. Each area follows its own dated notes, action and practice. Advice must follow that period's interpretation, not a generic productivity tip. Practices must differ. Keep every given id. The screen already shows the month windows. You may name the change month when the notes say the sub-period changes. Do not reuse titles from a generic life-area list." + meaningLine), JSON.stringify(briefs.forecast), obj({
       now: obj({ title: str, text: str }),
       next: obj({ title: str, text: str }),
       areas: arr(obj({ id: str, title: str, text: str, action: str, practice: str }), plan.yearAreas.length, plan.yearAreas.length),
-    }), 7600),
+    }), 8600),
   ]);
 
   const portrait = (youOut?.portrait ?? null) as Story["you"]["portrait"] | null;
@@ -938,7 +935,7 @@ export async function composeStoryResult(c: Chart, lang: StoryLocale, generate: 
 
   const draftedYou = ((youOut?.areas ?? []) as StoryCard[]);
   const areas: StoryCard[] = [];
-  for (const src of plan.youAreas) {
+  for (const src of cardAreas) {
     const d = draftedYou.find((x) => x.id === src.id);
     if (!d?.title || !d.text) return fail("you_area_missing", src.id);
     const fixed = await repairText("story_fix_" + src.id, { title: d.title, text: d.text }, (k) => k === "title" ? "title" : "you", undefined, "You screen.");
@@ -1080,8 +1077,8 @@ export async function composeStoryResult(c: Chart, lang: StoryLocale, generate: 
   }
 
   const flags = storyChecks(story);
-  if (!storyReady(story, lang)) return fail("story_incomplete", undefined, flags);
-  if (flags.length) return fail("checks_failed", flags[0]?.at, flags);
+  if (!storyReady(story, lang)) return fail("story_incomplete", undefined, flags, story);
+  if (flags.length) return fail("checks_failed", flags[0]?.at, flags, story);
   return { story, fail: null };
 }
 
@@ -1093,7 +1090,7 @@ function reviewedStory(raw: unknown, locale: string): Story | null {
   return story;
 }
 
-export async function writeStory(admin: SupabaseClient, readingIds: string[], opts: { dryRun?: boolean; now?: string; preview?: unknown } = {}) {
+export async function writeStory(admin: SupabaseClient, readingIds: string[], opts: { dryRun?: boolean; now?: string; preview?: unknown; englishPreview?: unknown } = {}) {
   const t0 = Date.now();
   const { data } = await admin.from("readings").select("id, profile_id, locale, status, content, birth_input_id, updated_at, is_child:facts->is_child").in("id", readingIds);
   const rows = ((data ?? []) as Row[]).filter((r) => r.status === "ready" && r.content && r.birth_input_id);
@@ -1106,29 +1103,48 @@ export async function writeStory(admin: SupabaseClient, readingIds: string[], op
   const results: { r: Row; story: Story | null; fail: StoryFail | null; cost: number; calls: number }[] = [];
   if (preview) {
     if (preview.length !== rows.length) return { ok: false, error: "preview_count_mismatch" };
+    const english = opts.englishPreview ? reviewedStory(opts.englishPreview, "en") : preview.map((p, i) => rows[i].locale === "en" ? reviewedStory(p, "en") : null).find(Boolean) ?? null;
     for (let i = 0; i < rows.length; i++) {
       const story = reviewedStory(preview[i], rows[i].locale);
-      results.push({ r: rows[i], story, fail: story ? null : { error: "preview_rejected" }, cost: 0, calls: 0 });
+      let fail: StoryFail | null = story ? null : { error: "preview_rejected" };
+      if (story && rows[i].locale === "te" && english) {
+        const drift = meaningDrift(english, story);
+        if (drift.length) fail = { error: "meaning_mismatch", at: drift[0]?.at, flags: drift };
+      }
+      results.push({ r: rows[i], story, fail, cost: 0, calls: 0 });
     }
   } else {
     const c = await chartForReading(admin, rows[0].birth_input_id!);
     if (!c) return { ok: false, error: "no_birth_input" };
-    for (const r of rows) {
+    const ordered = [...rows].sort((a, b) => (a.locale === "en" ? 0 : 1) - (b.locale === "en" ? 0 : 1));
+    let english: Story | null = opts.englishPreview ? reviewedStory(opts.englishPreview, "en") : null;
+    for (const r of ordered) {
       const tot = { cost: 0, calls: 0 };
       const ctx: Ctx = { admin, profileId: r.profile_id, readingId: r.id, L: r.locale, tot, ids: [] };
       const made = await composeStoryResult(c, r.locale, async (name, system, payload, schema, limit) =>
         (await call({ ...ctx, ids: [] }, system, payload, name, schema, limit, "medium", { guard: false })).out
-      , nowMs);
+      , nowMs, r.locale === "en" ? undefined : english ? meaningPayload(english) : undefined);
+      if (r.locale === "en" && made.story) english = made.story;
       results.push({ r, story: made.story, fail: made.fail, cost: tot.cost, calls: tot.calls });
     }
+    const en = results.find((x) => x.r.locale === "en")?.story ?? english;
+    const te = results.find((x) => x.r.locale === "te")?.story;
+    if (en && te) {
+      const drift = meaningDrift(en, te);
+      if (drift.length) {
+        const hit = results.find((x) => x.r.locale === "te");
+        if (hit) hit.fail = { error: "meaning_mismatch", at: drift[0]?.at, flags: drift };
+      }
+    }
+    results.sort((a, b) => readingIds.indexOf(a.r.id) - readingIds.indexOf(b.r.id));
   }
   const summary = {
     total_ms: Date.now() - t0,
     locales: results.map((x) => x.r.locale),
     failures: results.filter((x) => x.fail).map((x) => ({ locale: x.r.locale, ...x.fail })),
   };
-  if (opts.dryRun) return { ok: results.every((x) => x.story), dry_run: true, ...summary, preview: results.map((x) => x.story), flags: results.map((x) => x.fail?.flags ?? []) };
-  if (results.some((x) => !x.story)) return { ok: false, error: "generate_failed", ...summary };
+  if (opts.dryRun) return { ok: results.every((x) => x.story && !x.fail), dry_run: true, ...summary, preview: results.map((x) => x.story), flags: results.map((x) => x.fail?.flags ?? []) };
+  if (results.some((x) => !x.story || x.fail)) return { ok: false, error: "generate_failed", ...summary, preview: results.map((x) => x.story) };
   const saved: string[] = [];
   for (const x of results) {
     let cur = { content: x.r.content!, updated_at: x.r.updated_at };
